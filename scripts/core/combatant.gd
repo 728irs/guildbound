@@ -1,7 +1,7 @@
 class_name Combatant
 extends RefCounted
 ## One fighter in combat -- a recruited class member, a summoned pet, or a monster.
-## Monsters are just combatants with no resource and a single always-attack gambit.
+## Monsters are just combatants with no resource and a single always-attack tactic.
 
 var display_name: String
 var class_id: String = ""         # "" for monsters with no class
@@ -20,7 +20,7 @@ var shield: int = 0                # absorbs damage before HP does (Paladin's Sa
 var _resource_accum: float = 0.0  # fractional carry for passive resource regen (e.g. Mana)
 var timer: float = 0.0            # seconds accumulated toward this unit's next action
 var taunted_by: Combatant = null  # if set, this unit's next offensive action must target this attacker
-var gambits: Array = []           # Array[Gambit], evaluated top-down
+var tactics: Array = []           # Array[Tactic], evaluated top-down
 
 var is_pet := false
 var owner: Combatant = null   # set on a pet: the member who summoned it (one living pet per owner, see combat_engine.gd)

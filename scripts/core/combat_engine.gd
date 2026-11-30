@@ -4,10 +4,10 @@ extends RefCounted
 ## combatant accumulates its own attack timer and acts independently -- there's
 ## no shared turn order. step(dt) advances the whole fight by dt seconds.
 ##
-## On each action the actor's gambit list is walked top-to-bottom; the first
+## On each action the actor's tactic list is walked top-to-bottom; the first
 ## rule whose condition matches AND has a valid target fires. If nothing in
 ## the list has a valid target, the unit does nothing that tick (e.g. a
-## Cleric with only a Revival gambit and no dead ally just waits).
+## Cleric with only a Revival tactic and no dead ally just waits).
 
 const MANA_REGEN_PER_SECOND := 5.0
 
@@ -52,19 +52,19 @@ func step(dt: float) -> void:
 
 func _act(actor: Combatant, own_side: Formation) -> void:
 	var enemy_side: Formation = enemies if own_side == party else party
-	for gambit in actor.gambits:
-		if not gambit.matches(actor, own_side, enemy_side):
+	for tactic in actor.tactics:
+		if not tactic.matches(actor, own_side, enemy_side):
 			continue
-		var skill: Dictionary = actor.skills.get(gambit.skill_id, {})
+		var skill: Dictionary = actor.skills.get(tactic.skill_id, {})
 		if skill.is_empty():
 			continue
-		var target_rule: String = gambit.target_rule_override if gambit.target_rule_override != "" else skill.get("target_rule", "first")
+		var target_rule: String = tactic.target_rule_override if tactic.target_rule_override != "" else skill.get("target_rule", "first")
 		var target := _resolve_target(actor, skill, target_rule, own_side, enemy_side)
 		if target == null:
 			continue
 		_use_skill(actor, skill, target, own_side, enemy_side)
 		return
-	# No gambit matched with a valid target this tick -- the unit waits.
+	# No tactic matched with a valid target this tick -- the unit waits.
 
 
 func _target_pool(actor: Combatant, skill: Dictionary, own_side: Formation, enemy_side: Formation) -> Array:
@@ -187,7 +187,7 @@ func _summon_pet(summoner: Combatant, own_side: Formation) -> void:
 	if owned.size() >= cap:
 		return
 	var turret := Combatant.monster("%s's Turret" % summoner.display_name, {"hp": 20, "atk": 6, "def": 2, "mag": 0, "mdf": 2, "spe": 10}, summoner.level)
-	turret.gambits = [Gambit.always("attack")]
+	turret.tactics = [Tactic.always("attack")]
 	turret.owner = summoner
 	own_side.add_summon(turret)
 	log.append("%s deploys a turret" % summoner.display_name)

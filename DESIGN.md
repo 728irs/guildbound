@@ -5,7 +5,7 @@ from Argos — nothing here depends on that codebase.
 
 **Reference points:** Melvor Idle's pacing (slow exponential level curve, offline
 progress, passive production skills) + Octopath Traveler's presentation (named
-job classes, each with one unique mechanic) + Final Fantasy XII's gambit system
+job classes, each with one unique mechanic) + Final Fantasy XII's tactic system
 (ordered condition → target → action rules instead of manual input) for combat.
 
 ## Pitch
@@ -13,7 +13,7 @@ job classes, each with one unique mechanic) + Final Fantasy XII's gambit system
 You run a mercenary guild based out of **Frontier Village**, your home base.
 You recruit named members through story quests, slot them into a 6-person
 party split across a front and back line, write each of them a
-standing-orders list (a gambit) instead of controlling them turn by turn,
+standing-orders list (a tactic) instead of controlling them turn by turn,
 and send the party off to auto-battle zones — on screen or while you're away.
 Between missions you run Frontier Village itself: seven wings — one of them
 the Tavern, where you recruit and cook, the rest turning raw goods into
@@ -34,7 +34,7 @@ guild's wings gear the party, the party's loot and bounty gold funds the guild.
 * **One active summon per summoning member.** Each party member who can
   summon (Engineer today) can only ever have a single pet of their own alive
   at once — deploying again while theirs is still up does nothing; once it
-  dies, their gambit can redeploy. This is a flat rule, not a formation-wide
+  dies, their tactic can redeploy. This is a flat rule, not a formation-wide
   pool shared across the party.
 * Formation determines **targeting**, not turn order (see Combat below).
 * Swapping formation is free and instant, done between pulls, not a resource.
@@ -56,7 +56,7 @@ are the same decision.
 | Mage | Back | Mana | Elemental nukes; stronger with Crystalology catalysts equipped | Crystalology |
 | Cleric | Back | Faith (builds as allies take damage) | Spend Faith on a big heal or a revive | Farming |
 | Ranger | Back | Ammo (consumed per shot) | Needs Fletching-made arrows in inventory to act at full power; falls back to a weak unarmed shot at 0 ammo | Fletching |
-| Engineer | Back | — | Deploys a turret/drone pet into an open summon slot; it acts on its own gambit | Engineering |
+| Engineer | Back | — | Deploys a turret/drone pet into an open summon slot; it acts on its own tactic | Engineering |
 | Alchemist | Back | — | Throws single-use bombs/potions crafted by Crystalology/Farming for burst or debuffs | Crystalology, Farming |
 
 Paladin is confirmed as the 5th front-line class — the roster stays a clean
@@ -95,13 +95,13 @@ implemented yet (see "Not built yet"), this is the target to build toward:
   art per character and per monster, battle UI chrome (HP/MP bars, turn
   order, floating damage numbers) in that chibi-pixel JRPG style. It's
   still a pure auto-battler under that skin: no manual command input mid-
-  fight, the gambits from the Gambits section are what's actually "playing"
+  fight, the tactics from the Tactics section are what's actually "playing"
   the battle. The Octopath look is for watching the fight, not controlling it.
 * These two languages never mix: nothing in Frontier Village tries to look
   like a JRPG battle screen, and nothing in combat tries to look like a
   Melvor skill page.
 
-## Gambits — the FFXII-style priority list
+## Tactics — the FFXII-style priority list
 
 Each party member has an **ordered list of rules**, evaluated top-to-bottom
 every time their attack timer fills. First matching rule fires; if nothing
@@ -119,7 +119,7 @@ A rule is **condition → target rule → action**:
 * **Actions:** basic attack, a specific class skill (spends its resource),
   use a consumable from the shared party inventory.
 
-You start with **3 gambit slots per character** and unlock more through
+You start with **3 tactic slots per character** and unlock more through
 Frontier Village upgrades (a "Tactics Board" wing upgrade) and character
 bond/level milestones — this is one of the main things gold buys early, since
 it's pure quality-of-life for the idle loop and not a power stat.
@@ -298,7 +298,7 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
 * **One summon per summoning member** (not a shared formation-wide pool).
 * **Paladin stays** as the 5th front-line class; roster is a clean 5/5.
 * **Home base is named Frontier Village.**
-* **Cooking feeds the Larder**, not a gambit-usable consumable: dishes sit
+* **Cooking feeds the Larder**, not a tactic-usable consumable: dishes sit
   in food slots and grant the whole roster a passive stat bonus for as long
   as they're stocked, draining at 1 unit/hour/member (see "The Larder").
 * **Zones end in a dungeon**; clearing it permanently unlocks that zone's
@@ -316,7 +316,7 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
   weapons only (see "Frontier Village & its wings").
 * **UI direction**: Melvor-style dense menus for Frontier Village/management
   screens, Octopath Traveler-style JRPG presentation for the combat screen
-  itself — both as pure visual language, combat stays a gambit-driven
+  itself — both as pure visual language, combat stays a tactic-driven
   auto-battler with no manual input (see "Presentation & UI direction").
 * **Ship as a Windows executable with GitHub-Releases-based auto-update**
   (not a storefront like Steam/itch) — see the README's "Building &

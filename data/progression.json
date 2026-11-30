@@ -7,7 +7,7 @@
     "core_slots": 6,
     "summon_cap_per_member": 1
   },
-  "gambits": {
+  "tactics": {
     "starting_slots": 3,
     "max_slots": 8
   },

@@ -77,7 +77,7 @@ func test_formation_targeting_front_before_back() -> void:
 
 	var party := Formation.new()
 	var warrior := Combatant.from_class("warrior", 20)
-	warrior.gambits = [Gambit.always("slash")]
+	warrior.tactics = [Tactic.always("slash")]
 	party.add(warrior)
 
 	var engine := CombatEngine.new(party, enemies, _rng())
@@ -91,13 +91,13 @@ func test_formation_targeting_front_before_back() -> void:
 	check(back_mob.current_hp < back_mob.max_hp(), "melee reaches the back line once the front line is empty")
 
 
-func test_gambit_priority_order_top_rule_wins() -> void:
+func test_tactic_priority_order_top_rule_wins() -> void:
 	var party := Formation.new()
 	var warrior := Combatant.from_class("warrior", 10)
 	warrior.resource_current = warrior.resource_max   # Reckoning is affordable
-	warrior.gambits = [
-		Gambit.when_resource_at_least(100, "reckoning"),
-		Gambit.always("slash"),
+	warrior.tactics = [
+		Tactic.when_resource_at_least(100, "reckoning"),
+		Tactic.always("slash"),
 	]
 	party.add(warrior)
 	var enemies := Formation.new()
@@ -117,8 +117,8 @@ func test_guardian_taunt_redirects_attack() -> void:
 	var party := Formation.new()
 	var guardian := Combatant.from_class("guardian", 30)
 	var mage := Combatant.from_class("mage", 10)
-	guardian.gambits = [Gambit.always("taunt")]
-	mage.gambits = [Gambit.always("firebolt")]
+	guardian.tactics = [Tactic.always("taunt")]
+	mage.tactics = [Tactic.always("firebolt")]
 	party.add(guardian)
 	party.add(mage)
 
@@ -126,7 +126,7 @@ func test_guardian_taunt_redirects_attack() -> void:
 	# Deliberately slower than the Guardian (spe 0) so it can't act within
 	# the same step() call that resolves the Guardian's Taunt.
 	var mob := Combatant.monster("Mob", {"hp": 200, "atk": 15, "def": 0, "mag": 0, "mdf": 0, "spe": 0}, 1, "front")
-	mob.gambits = [Gambit.always("attack")]
+	mob.tactics = [Tactic.always("attack")]
 	enemies.add(mob)
 
 	var engine := CombatEngine.new(party, enemies, _rng())
@@ -143,7 +143,7 @@ func test_cleric_heal_targets_lowest_hp_ally() -> void:
 	var cleric := Combatant.from_class("cleric", 20)
 	var warrior := Combatant.from_class("warrior", 20)
 	var guardian := Combatant.from_class("guardian", 20)
-	cleric.gambits = [Gambit.always("mend")]
+	cleric.tactics = [Tactic.always("mend")]
 	party.add(cleric)
 	party.add(warrior)
 	party.add(guardian)
@@ -162,7 +162,7 @@ func test_cleric_revival_only_targets_the_dead() -> void:
 	var party := Formation.new()
 	var cleric := Combatant.from_class("cleric", 20)
 	var warrior := Combatant.from_class("warrior", 20)
-	cleric.gambits = [Gambit.always("revival")]
+	cleric.tactics = [Tactic.always("revival")]
 	cleric.resource_current = cleric.resource_max
 	party.add(cleric)
 	party.add(warrior)
@@ -178,7 +178,7 @@ func test_cleric_revival_only_targets_the_dead() -> void:
 
 func test_berserker_deals_more_damage_at_low_hp() -> void:
 	var full_hp_berserker := Combatant.from_class("berserker", 30)
-	full_hp_berserker.gambits = [Gambit.always("cleave")]
+	full_hp_berserker.tactics = [Tactic.always("cleave")]
 	var enemies_a := Formation.new()
 	var mob_a := Combatant.monster("Punching Bag", {"hp": 10000, "atk": 0, "def": 0, "mag": 0, "mdf": 0, "spe": 1})
 	enemies_a.add(mob_a)
@@ -188,7 +188,7 @@ func test_berserker_deals_more_damage_at_low_hp() -> void:
 
 	var low_hp_berserker := Combatant.from_class("berserker", 30)
 	low_hp_berserker.current_hp = 1
-	low_hp_berserker.gambits = [Gambit.always("cleave")]
+	low_hp_berserker.tactics = [Tactic.always("cleave")]
 	var enemies_b := Formation.new()
 	var mob_b := Combatant.monster("Punching Bag", {"hp": 10000, "atk": 0, "def": 0, "mag": 0, "mdf": 0, "spe": 1})
 	enemies_b.add(mob_b)
@@ -208,7 +208,7 @@ func _solo_formation(member: Combatant) -> Formation:
 func test_engineer_summon_is_one_per_member() -> void:
 	var party := Formation.new()
 	var engineer := Combatant.from_class("engineer", 20)
-	engineer.gambits = [Gambit.always("deploy_turret")]
+	engineer.tactics = [Tactic.always("deploy_turret")]
 	party.add(engineer)
 	var enemies := Formation.new()
 	enemies.add(Combatant.monster("Dummy", {"hp": 999, "atk": 0, "def": 0, "mag": 0, "mdf": 0, "spe": 1}))
@@ -229,7 +229,7 @@ func test_full_party_beats_a_single_weak_monster() -> void:
 	var party := Formation.new()
 	for class_id in ["warrior", "guardian", "cleric", "mage", "ranger", "monk"]:
 		var m := Combatant.from_class(class_id, 15)
-		m.gambits = [Gambit.always(GameDB.class_def(class_id)["skills"][0]["id"])]
+		m.tactics = [Tactic.always(GameDB.class_def(class_id)["skills"][0]["id"])]
 		party.add(m)
 
 	var enemies := Formation.new()

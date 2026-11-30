@@ -81,7 +81,7 @@
       "id": "engineer", "name": "Engineer", "line": "back", "wing": "engineering",
       "resource": null, "resource_max": 0,
       "base_stats": {"hp": 32, "atk": 6, "def": 6, "mag": 6, "mdf": 7, "spe": 7},
-      "mechanic": "Deploys a turret/drone pet into an open summon slot; the pet acts on its own gambit.",
+      "mechanic": "Deploys a turret/drone pet into an open summon slot; the pet acts on its own tactic.",
       "skills": [
         {"id": "wrench_jab", "name": "Wrench Jab", "kind": "melee", "pool": "enemy", "power": 0.7, "cost": 0},
         {"id": "deploy_turret", "name": "Deploy Turret", "kind": "support", "pool": "self", "power": 0, "cost": 0, "effect": "summon_turret"}
