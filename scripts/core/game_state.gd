@@ -1,0 +1,89 @@
+class_name GameState
+extends RefCounted
+## Everything a play session needs: the roster, the guild's economy/
+## progress/larder, and the mission-boundary helpers (heal_party,
+## award_kill) that stitch battle results back into guild state. Runtime
+## only -- there's no save/load yet, so this doesn't survive closing the
+## game (see README's "Not built yet").
+
+var party: Array = []          # Array[Combatant], up to party_slots()
+var economy: GuildEconomy
+var progress: GuildProgress
+var larder: Larder
+var on_mission := false        # true while the whole party is away fighting
+
+
+func _init() -> void:
+	progress = GuildProgress.new()
+	economy = GuildEconomy.new(progress)
+	larder = Larder.new()
+
+
+func party_slots() -> int:
+	return int(GameDB.progression["party"]["core_slots"])
+
+
+func is_party_full() -> bool:
+	return party.size() >= party_slots()
+
+
+func has_class(class_id: String) -> bool:
+	for m in party:
+		if m.class_id == class_id:
+			return true
+	return false
+
+
+## One of each class, by design (DESIGN.md's Classes section) -- there's no
+## recruitment story yet, so party setup just lets the player pick which 6
+## of the 10 classes to start with.
+func recruit(class_id: String) -> Combatant:
+	assert(not is_party_full(), "GameState.recruit: party is already full")
+	assert(not has_class(class_id), "GameState.recruit: already have a %s" % class_id)
+	var m := Combatant.from_class(class_id, 1)
+	party.append(m)
+	return m
+
+
+func build_formation() -> Formation:
+	var f := Formation.new()
+	for m in party:
+		f.add(m)
+	return f
+
+
+## Ticks the village's passive systems by dt seconds -- call this once a
+## frame while the player is on the Village screen (not mid-mission).
+func tick_village(dt: float) -> void:
+	economy.tick(dt)
+	larder.tick(dt, party.size())
+	larder.apply_to(build_formation())
+
+
+## Full reset between missions -- there's no persistent injury/recovery
+## economy yet (see DESIGN.md's Open Questions), and without this a wipe
+## would leave no way to field a working party again. Revives the dead too.
+func heal_party() -> void:
+	for m in party:
+		if not m.is_alive():
+			m.revive(1.0)
+		m.current_hp = m.max_hp()
+		m.resource_current = 0
+		m.shield = 0
+		m.taunted_by = null
+
+
+## Pays out one defeated enemy's xp (to every living party member) and
+## rolls its loot into the guild stockpile. Idempotent -- safe to call more
+## than once for the same enemy, it only ever pays out the first time.
+func award_kill(enemy: Combatant, rng: RandomNumberGenerator) -> Dictionary:
+	if enemy.xp_awarded:
+		return {}
+	enemy.xp_awarded = true
+	for m in party:
+		if m.is_alive():
+			m.gain_xp(enemy.xp_yield)
+	var loot := GameDB.roll_loot({"loot": enemy.loot_table}, rng)
+	for good_id in loot:
+		economy.stockpile[good_id] = economy.stockpile.get(good_id, 0) + loot[good_id]
+	return {"xp": enemy.xp_yield, "loot": loot}

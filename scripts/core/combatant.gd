@@ -26,6 +26,11 @@ var is_pet := false
 var owner: Combatant = null   # set on a pet: the member who summoned it (one living pet per owner, see combat_engine.gd)
 var food_bonus_pct: Dictionary = {}   # stat id (or "all") -> percent, pushed in by Larder.apply_to()
 
+var xp: int = 0                # party members only; monsters leave this at 0
+var xp_yield: int = 0          # monsters only: xp awarded to the party for defeating this one
+var xp_awarded := false        # monsters only: set once its xp has been paid out, so it's never double-paid
+var loot_table: Array = []     # monsters only: see GameDB.roll_loot()
+
 
 static func from_class(class_id: String, level: int, line_override: String = "") -> Combatant:
 	var c := Combatant.new()
@@ -45,6 +50,8 @@ static func from_class(class_id: String, level: int, line_override: String = "")
 		c.resource_max = int(def.get("resource_max", 0))
 		c.resource_current = 0
 	c.current_hp = c.max_hp()
+	for t in def["default_tactics"]:
+		c.tactics.append(Tactic.from_data(t))
 	return c
 
 
@@ -58,6 +65,28 @@ static func monster(name: String, stats: Dictionary, level := 1, line := "front"
 	c.default_skill_id = "attack"
 	c.current_hp = c.max_hp()
 	return c
+
+
+## Builds a monster from a GameDB.roll_monster()/monster() resolved dict --
+## carries over its xp_yield and loot_table so a battle script can pay out
+## both once this Combatant dies, without needing to keep the raw dict
+## around, and (unlike the bare monster() factory, which leaves tactics
+## empty for tests that want an inert punching bag) gives it a sensible
+## always-attack default so a real zone encounter actually fights back.
+static func from_monster_data(m: Dictionary, line := "front") -> Combatant:
+	var c := monster(m["name"], m["stats"], int(m["level"]), line)
+	c.xp_yield = int(m.get("xp_yield", 0))
+	c.loot_table = m.get("loot", [])
+	c.tactics = [Tactic.always("attack")]
+	return c
+
+
+## Adds xp and levels up for as long as the curve allows (GameDB.level_for_xp
+## is clamped to the level cap, so this never overshoots it). Doesn't heal
+## on level-up -- current_hp just stays whatever it was against a new, higher max_hp().
+func gain_xp(amount: int) -> void:
+	xp += amount
+	level = GameDB.level_for_xp(xp)
 
 
 ## Linear growth off the class/monster's base stat, ~8%/level -- gentle enough

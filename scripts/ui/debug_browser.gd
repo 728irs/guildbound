@@ -145,8 +145,9 @@ func _build_progression_tab() -> Control:
 	var panel := RichTextLabel.new()
 	panel.name = "Progression"
 	panel.bbcode_enabled = true
-	var s := "[b]Level cap:[/b] %d\n\n[b]XP curve sample[/b]\n" % GameDB.level_cap()
-	for lvl in [1, 10, 25, 50, 75, 99]:
+	var cap := GameDB.level_cap()
+	var s := "[b]Level cap:[/b] %d\n\n[b]XP curve[/b]\n" % cap
+	for lvl in range(1, cap + 1):
 		s += "[code]Lv%3d  %12d xp[/code]\n" % [lvl, GameDB.xp_to_reach(lvl)]
 	panel.text = s
 	return panel

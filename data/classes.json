@@ -8,6 +8,10 @@
       "skills": [
         {"id": "slash", "name": "Slash", "kind": "melee", "pool": "enemy", "power": 1.0, "cost": 0},
         {"id": "reckoning", "name": "Reckoning", "kind": "melee", "pool": "enemy", "power": 2.6, "cost": 100, "cost_resource": "valor"}
+      ],
+      "default_tactics": [
+        {"condition": "resource_at_least", "value": 100, "skill": "reckoning"},
+        {"condition": "always", "skill": "slash"}
       ]
     },
     {
@@ -18,6 +22,9 @@
       "skills": [
         {"id": "shield_bash", "name": "Shield Bash", "kind": "melee", "pool": "enemy", "power": 0.8, "cost": 0},
         {"id": "taunt", "name": "Taunt", "kind": "support", "pool": "enemy", "target_rule": "random", "power": 0, "cost": 0, "effect": "taunt_target"}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "shield_bash"}
       ]
     },
     {
@@ -27,6 +34,9 @@
       "mechanic": "Damage scales up the lower its own current HP falls.",
       "skills": [
         {"id": "cleave", "name": "Cleave", "kind": "melee", "pool": "enemy", "power": 1.1, "cost": 0, "effect": "low_hp_bonus_damage"}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "cleave"}
       ]
     },
     {
@@ -36,6 +46,9 @@
       "mechanic": "Its attacks heal a small flat amount to a random ally.",
       "skills": [
         {"id": "palm_strike", "name": "Palm Strike", "kind": "melee", "pool": "enemy", "power": 0.9, "cost": 0, "effect": "heal_random_ally_on_hit"}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "palm_strike"}
       ]
     },
     {
@@ -46,6 +59,10 @@
       "skills": [
         {"id": "smite", "name": "Smite", "kind": "melee", "pool": "enemy", "power": 1.0, "cost": 0},
         {"id": "sanctuary", "name": "Sanctuary", "kind": "support", "pool": "ally", "target_rule": "lowest_hp", "power": 0, "cost": 60, "cost_resource": "faith", "effect": "shield_ally"}
+      ],
+      "default_tactics": [
+        {"condition": "ally_hp_below", "value": 0.4, "skill": "sanctuary"},
+        {"condition": "always", "skill": "smite"}
       ]
     },
     {
@@ -55,6 +72,9 @@
       "mechanic": "Elemental nukes; damage scales up with Crystalology catalysts equipped.",
       "skills": [
         {"id": "firebolt", "name": "Firebolt", "kind": "magic", "pool": "enemy", "power": 1.3, "cost": 20, "cost_resource": "mana"}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "firebolt"}
       ]
     },
     {
@@ -65,6 +85,11 @@
       "skills": [
         {"id": "mend", "name": "Mend", "kind": "heal", "pool": "ally", "target_rule": "lowest_hp", "power": 1.0, "cost": 0},
         {"id": "revival", "name": "Revival", "kind": "heal", "pool": "ally", "target_rule": "lowest_hp", "power": 3.0, "cost": 100, "cost_resource": "faith", "effect": "revive"}
+      ],
+      "default_tactics": [
+        {"condition": "resource_at_least", "value": 100, "skill": "revival"},
+        {"condition": "ally_hp_below", "value": 0.5, "skill": "mend"},
+        {"condition": "always", "skill": "mend"}
       ]
     },
     {
@@ -75,6 +100,9 @@
       "skills": [
         {"id": "arrow_shot", "name": "Arrow Shot", "kind": "ranged", "pool": "enemy", "power": 1.2, "cost": 1, "cost_resource": "ammo"},
         {"id": "unarmed_shot", "name": "Unarmed Shot", "kind": "ranged", "pool": "enemy", "power": 0.4, "cost": 0}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "arrow_shot"}
       ]
     },
     {
@@ -85,6 +113,9 @@
       "skills": [
         {"id": "wrench_jab", "name": "Wrench Jab", "kind": "melee", "pool": "enemy", "power": 0.7, "cost": 0},
         {"id": "deploy_turret", "name": "Deploy Turret", "kind": "support", "pool": "self", "power": 0, "cost": 0, "effect": "summon_turret"}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "wrench_jab"}
       ]
     },
     {
@@ -94,6 +125,9 @@
       "mechanic": "Throws single-use bombs/potions crafted by Crystalology and Farming for burst damage or debuffs.",
       "skills": [
         {"id": "firebomb", "name": "Firebomb", "kind": "magic", "pool": "enemy", "target_rule": "lowest_hp", "power": 1.1, "cost": 0}
+      ],
+      "default_tactics": [
+        {"condition": "always", "skill": "firebomb"}
       ]
     }
   ]

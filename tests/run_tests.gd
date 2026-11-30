@@ -45,20 +45,29 @@ func test_data_is_consistent() -> void:
 
 
 func test_xp_curve_matches_melvor_shape() -> void:
-	check(GameDB.level_cap() == 99, "level cap is 99")
+	# Level cap is capped at 10 for now -- see DESIGN.md's Resolved section
+	# ("playable build, levels 1-10"). These checks are written relative to
+	# the cap rather than hardcoding 99/50/etc, so they keep working if/when
+	# it's raised again.
+	var cap := GameDB.level_cap()
+	check(cap == 10, "level cap is 10 for this playable build")
 	check(GameDB.xp_to_reach(1) == 0, "level 1 needs 0 xp")
 	var early_gap := GameDB.xp_to_reach(2) - GameDB.xp_to_reach(1)
-	var late_gap := GameDB.xp_to_reach(99) - GameDB.xp_to_reach(98)
+	var late_gap := GameDB.xp_to_reach(cap) - GameDB.xp_to_reach(cap - 1)
 	check(early_gap > 0 and early_gap < 200, "level 2 is reachable almost immediately")
-	check(late_gap > early_gap * 1000, "the last level costs orders of magnitude more than the first")
+	# The curve's real "orders of magnitude" steepness only shows up well
+	# past level 10 (see data/progression.json's level_cap note) -- at this
+	# temporary cap it's just checking the cost keeps climbing.
+	check(late_gap > early_gap, "the last level costs more than the first")
 	var prev := -1
-	for level in range(1, GameDB.level_cap() + 1):
+	for level in range(1, cap + 1):
 		var xp := GameDB.xp_to_reach(level)
 		check(xp > prev, "xp curve is strictly increasing at level %d" % level)
 		prev = xp
+	var mid := cap / 2
 	check(GameDB.level_for_xp(0) == 1, "0 xp is level 1")
-	check(GameDB.level_for_xp(GameDB.xp_to_reach(50)) == 50, "level_for_xp inverts xp_to_reach at 50")
-	check(GameDB.level_for_xp(GameDB.xp_to_reach(50) - 1) == 49, "one xp short of 50 is still 49")
+	check(GameDB.level_for_xp(GameDB.xp_to_reach(mid)) == mid, "level_for_xp inverts xp_to_reach at the midpoint level")
+	check(GameDB.level_for_xp(GameDB.xp_to_reach(mid) - 1) == mid - 1, "one xp short of the midpoint level is still one below it")
 
 
 func test_stat_growth_with_level() -> void:
@@ -536,3 +545,114 @@ func test_updater_refuses_to_install_on_non_windows() -> void:
 	updater.download_and_install("https://example.invalid/update.zip", func(r): captured.merge(r, true))
 	check(captured.get("error", "").find("Windows") != -1, "download_and_install refuses cleanly on a non-Windows OS")
 	updater.free()
+
+
+func test_from_class_loads_sensible_default_tactics() -> void:
+	var warrior := Combatant.from_class("warrior", 10)
+	check(warrior.tactics.size() == 2, "Warrior's default_tactics has two rules")
+	warrior.resource_current = 100
+	var party := Formation.new()
+	party.add(warrior)
+	var enemies := Formation.new()
+	var mob := Combatant.monster("Mob", {"hp": 500, "atk": 0, "def": 0, "mag": 0, "mdf": 0, "spe": 1})
+	enemies.add(mob)
+	var engine := CombatEngine.new(party, enemies, _rng())
+	engine.step(warrior.attack_interval())
+	check(warrior.resource_current == 0, "a freshly-recruited Warrior's default tactics actually fire (Reckoning, spending Valor)")
+
+
+func test_from_class_loads_default_tactics_for_every_class() -> void:
+	for id in GameDB.classes:
+		var c := Combatant.from_class(id, 5)
+		check(not c.tactics.is_empty(), "%s gets at least one default tactic" % id)
+
+
+func test_bare_monster_has_no_default_tactics() -> void:
+	var mob := Combatant.monster("Mob", {"hp": 10, "atk": 1, "def": 0, "mag": 0, "mdf": 0, "spe": 1})
+	check(mob.tactics.is_empty(), "Combatant.monster() stays an inert punching bag unless something sets its tactics")
+
+
+func test_from_monster_data_carries_xp_and_loot_and_attacks() -> void:
+	var rng := _rng(31)
+	var data := GameDB.roll_monster("wolfsedge_woods", "lair_1", rng)
+	var mob := Combatant.from_monster_data(data)
+	check(mob.xp_yield > 0, "from_monster_data carries over xp_yield")
+	check(not mob.loot_table.is_empty(), "from_monster_data carries over the loot table")
+	check(mob.tactics.size() == 1, "from_monster_data gives it a real always-attack tactic")
+
+	var party := Formation.new()
+	var warrior := Combatant.from_class("warrior", 5)
+	warrior.tactics = []   # isolate: only the monster acts this test
+	party.add(warrior)
+	var enemies := Formation.new()
+	enemies.add(mob)
+	var engine := CombatEngine.new(party, enemies, rng)
+	engine.step(mob.attack_interval())
+	check(warrior.current_hp < warrior.max_hp(), "a from_monster_data enemy actually attacks, unlike a bare monster()")
+
+
+func test_gain_xp_levels_up_and_respects_the_cap() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	check(c.level == 1, "starts at level 1")
+	c.gain_xp(GameDB.xp_to_reach(5))
+	check(c.level == 5, "gaining exactly level 5's xp requirement reaches level 5")
+	c.gain_xp(1000000)
+	check(c.level == GameDB.level_cap(), "gaining a huge amount of xp caps out at the level cap, never overshoots it")
+
+
+func test_game_state_recruit_builds_a_full_party() -> void:
+	var gs := GameState.new()
+	for id in ["warrior", "guardian", "monk", "mage", "cleric", "ranger"]:
+		check(not gs.is_party_full(), "party isn't full before the 6th recruit")
+		gs.recruit(id)
+	check(gs.is_party_full(), "party is full after recruiting 6")
+	check(gs.has_class("warrior") and not gs.has_class("alchemist"), "has_class reflects who's actually in")
+
+
+func test_game_state_build_formation_matches_party() -> void:
+	var gs := GameState.new()
+	gs.recruit("warrior")   # front
+	gs.recruit("mage")      # back
+	var f := gs.build_formation()
+	check(f.front.size() == 1 and f.back.size() == 1, "formation splits the recruited party by each class's line")
+
+
+func test_game_state_tick_village_produces_gold_and_applies_food_bonus() -> void:
+	var gs := GameState.new()
+	var warrior := gs.recruit("warrior")
+	var baseline_hp := warrior.stat("hp")
+	gs.economy.assign("farming", "wheat")
+	gs.larder.set_slot(0, "hearty_stew", 100.0)   # +6% HP, big enough on a level-1 Warrior to clear the floor() rounding
+	gs.tick_village(60.0)
+	check(gs.economy.gold > 0, "an idle Farming worker earned gold over a minute of village time")
+	check(warrior.stat("hp") > baseline_hp, "the Larder's bonus reached the party through tick_village's apply_to")
+
+
+func test_game_state_heal_party_revives_and_resets() -> void:
+	var gs := GameState.new()
+	var warrior := gs.recruit("warrior")
+	warrior.current_hp = 0
+	warrior.resource_current = 50
+	warrior.shield = 10
+	warrior.taunted_by = warrior
+	gs.heal_party()
+	check(warrior.is_alive() and warrior.current_hp == warrior.max_hp(), "heal_party revives and fully heals")
+	check(warrior.resource_current == 0 and warrior.shield == 0 and warrior.taunted_by == null, "heal_party clears resource/shield/taunt for a clean slate")
+
+
+func test_game_state_award_kill_pays_out_once() -> void:
+	var gs := GameState.new()
+	var warrior := gs.recruit("warrior")
+	var rng := _rng(41)
+	var mob := Combatant.from_monster_data(GameDB.roll_monster("wolfsedge_woods", "lair_1", rng))
+	var result := gs.award_kill(mob, rng)
+	check(result["xp"] == mob.xp_yield, "award_kill reports the xp it paid out")
+	check(warrior.xp == mob.xp_yield, "the living party member actually received it")
+	var stockpile_total := 0
+	for good_id in gs.economy.stockpile:
+		stockpile_total += gs.economy.stockpile[good_id]
+	check(stockpile_total > 0, "award_kill rolled at least some loot into the stockpile (Wolf Meat is a guaranteed drop either way)")
+
+	var second := gs.award_kill(mob, rng)
+	check(second.is_empty(), "calling award_kill again for the same (already-awarded) kill is a no-op")
+	check(warrior.xp == mob.xp_yield, "xp wasn't paid out twice")

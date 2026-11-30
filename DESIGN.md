@@ -208,11 +208,15 @@ Numbers above are a first pass, not balanced.
 
 ## Progression & pacing
 
-* **Level cap 99**, one shared curve for party members and wings alike,
-  reusing the same shape Melvor/RuneScape use: `xp(level)` grows roughly
-  exponentially, so early levels pass in seconds/minutes and the tail levels
-  take many hours of cumulative play. Exact formula in `data/progression.json`
-  and implemented in `game_db.gd` — see that file before changing numbers.
+* **Level cap 99** is the intended design, one shared curve for party
+  members and wings alike, reusing the same shape Melvor/RuneScape use:
+  `xp(level)` grows roughly exponentially, so early levels pass in
+  seconds/minutes and the tail levels take many hours of cumulative play.
+  Exact formula in `data/progression.json` and implemented in `game_db.gd`
+  — see that file before changing numbers. **Temporarily capped at 10**
+  for the first playable build (see Resolved) — the real steep-lategame
+  shape of the curve doesn't show up until well past level 10, so don't
+  read the current in-game numbers as representative yet.
 * **Idle/offline progress:** a mission or wing job keeps simulating while the
   app is closed, capped at a maximum offline duration (placeholder 24h,
   tunable) and then fast-resolved on return rather than replayed tick-by-tick.
@@ -294,6 +298,14 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
 
 ## Resolved
 
+* **First playable build**: level cap temporarily dropped to 10
+  (`data/progression.json`), and only Wolfsedge Woods' Lair 1 and Lair 2
+  are selectable for now — Lair 3 (Werewolf, lvl 11) and the dungeon
+  (Alpha Werewolf, lvl 15) both exceed the temporary cap, so they're
+  hidden from the zone-select screen until the cap goes back up. The
+  loop itself (pick a party, fight, loot, manage the village) is real;
+  the visuals are placeholder boxes/bars, not the Octopath-style art
+  described under "Presentation & UI direction" — that comes later.
 * **Mercenaries are wing labor only** — never a combat party slot.
 * **One summon per summoning member** (not a shared formation-wide pool).
 * **Paladin stays** as the 5th front-line class; roster is a clean 5/5.

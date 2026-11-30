@@ -220,9 +220,18 @@ static func validate() -> Array[String]:
 			errors.append("%s: unknown wing %s" % [id, c["wing"]])
 		if c["skills"].is_empty():
 			errors.append("%s: has no skills" % id)
+		var skill_ids: Array = []
 		for s in c["skills"]:
+			skill_ids.append(s["id"])
 			if not ["enemy", "ally", "self"].has(s.get("pool", "")):
 				errors.append("%s skill %s: invalid pool %s" % [id, s["id"], s.get("pool", "<missing>")])
+		if c.get("default_tactics", []).is_empty():
+			errors.append("%s: has no default_tactics" % id)
+		for t in c.get("default_tactics", []):
+			if not ["always", "self_hp_below", "ally_hp_below", "resource_at_least", "enemy_count_at_least"].has(t.get("condition", "")):
+				errors.append("%s default_tactics: unknown condition %s" % [id, t.get("condition", "<missing>")])
+			if not skill_ids.has(t.get("skill", "")):
+				errors.append("%s default_tactics: unknown skill %s" % [id, t.get("skill", "<missing>")])
 	for wid in wings:
 		var w: Dictionary = wings[wid]
 		for r in w["recipes"]:
@@ -280,6 +289,8 @@ static func validate() -> Array[String]:
 static func _validate_statted_thing(errors: Array[String], label: String, thing: Dictionary) -> void:
 	if not thing.has("level") or int(thing["level"]) <= 0:
 		errors.append("%s: needs a positive level" % label)
+	if not thing.has("xp_yield") or int(thing["xp_yield"]) <= 0:
+		errors.append("%s: needs a positive xp_yield" % label)
 	for k in STAT_KEYS:
 		if not thing.get("stats", {}).has(k):
 			errors.append("%s: missing stat %s" % [label, k])
