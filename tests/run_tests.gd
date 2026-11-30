@@ -501,7 +501,7 @@ func test_tailoring_turns_looted_leather_into_a_jerkin() -> void:
 
 
 func test_updater_current_version_reads_data_file() -> void:
-	check(Updater.current_version() == "0.2.0", "version.json's version is read correctly")
+	check(Updater.current_version() == "0.3.0", "version.json's version is read correctly")
 
 
 func test_updater_is_newer_handles_v_prefix_and_padding() -> void:
