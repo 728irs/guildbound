@@ -5,8 +5,7 @@
   "offline_cap_hours": 24,
   "party": {
     "core_slots": 6,
-    "summon_slots_base": 0,
-    "summon_slots_max": 4
+    "summon_cap_per_member": 1
   },
   "gambits": {
     "starting_slots": 3,

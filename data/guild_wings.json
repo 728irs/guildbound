@@ -1,6 +1,14 @@
 {
   "wings": [
     {
+      "id": "tavern", "name": "Tavern", "feeds": [],
+      "recipes": [
+        {"id": "bread", "name": "Bread", "seconds": 8, "sell_price": 10, "inputs": {"wheat": 3}},
+        {"id": "hearty_stew", "name": "Hearty Stew", "seconds": 15, "sell_price": 30, "inputs": {"ration": 2, "herb_bundle": 1}},
+        {"id": "feast", "name": "Feast", "seconds": 30, "sell_price": 70, "inputs": {"hearty_stew": 2}}
+      ]
+    },
+    {
       "id": "farming", "name": "Farming", "feeds": ["cleric", "monk", "alchemist"],
       "recipes": [
         {"id": "wheat", "name": "Wheat", "seconds": 3, "sell_price": 1, "inputs": {}},

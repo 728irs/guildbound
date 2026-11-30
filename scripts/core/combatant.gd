@@ -23,6 +23,7 @@ var taunted_by: Combatant = null  # if set, this unit's next offensive action mu
 var gambits: Array = []           # Array[Gambit], evaluated top-down
 
 var is_pet := false
+var owner: Combatant = null   # set on a pet: the member who summoned it (one living pet per owner, see combat_engine.gd)
 
 
 static func from_class(class_id: String, level: int, line_override: String = "") -> Combatant:

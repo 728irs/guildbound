@@ -13,7 +13,7 @@ shared code or data.
 ## Layout
 ```
 data/classes.json         The 10 playable classes: stats, resource, skills, which guild wing feeds them.
-data/guild_wings.json     The 5 production wings and their recipes (inputs/seconds/sell price).
+data/guild_wings.json     The 6 wings and their recipes (inputs/seconds/sell price) -- Tavern (recruitment + Cooking) plus 5 production wings.
 data/progression.json     Level cap, combat/wing tick speed, party & gambit slot limits.
 scripts/core/game_db.gd        Loads/validates the JSON above; the Melvor-shaped XP curve.
 scripts/core/combatant.gd      One fighter (recruit, pet, or monster): stats, resource, skills.

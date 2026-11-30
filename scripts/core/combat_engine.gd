@@ -178,11 +178,16 @@ func _deal_damage(target: Combatant, amount: int, target_side: Formation) -> voi
 			ally.gain_resource(10)
 
 
-func _summon_pet(owner: Combatant, own_side: Formation) -> void:
-	var cap: int = GameDB.progression["party"]["summon_slots_max"]
-	if own_side.summons.size() >= cap:
+## Each summoning member can only ever have one living pet of their own out
+## at a time (DESIGN.md's "one active summon per summoning member") -- this
+## is a flat per-owner rule, not a shared formation-wide pool.
+func _summon_pet(summoner: Combatant, own_side: Formation) -> void:
+	var cap: int = GameDB.progression["party"]["summon_cap_per_member"]
+	var owned := own_side.living_summons().filter(func(p): return p.owner == summoner)
+	if owned.size() >= cap:
 		return
-	var turret := Combatant.monster("%s's Turret" % owner.display_name, {"hp": 20, "atk": 6, "def": 2, "mag": 0, "mdf": 2, "spe": 10}, owner.level)
+	var turret := Combatant.monster("%s's Turret" % summoner.display_name, {"hp": 20, "atk": 6, "def": 2, "mag": 0, "mdf": 2, "spe": 10}, summoner.level)
 	turret.gambits = [Gambit.always("attack")]
+	turret.owner = summoner
 	own_side.add_summon(turret)
-	log.append("%s deploys a turret" % owner.display_name)
+	log.append("%s deploys a turret" % summoner.display_name)

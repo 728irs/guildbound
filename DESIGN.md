@@ -14,9 +14,9 @@ You run a mercenary guild. You recruit named members through story quests, slot
 them into a 6-person party split across a front and back line, write each of
 them a standing-orders list (a gambit) instead of controlling them turn by turn,
 and send the party off to auto-battle zones — on screen or while you're away.
-Between missions you run the guild itself: five production wings turn raw goods
-into sellable gear and consumables, and the gold funds upgrades, recruiting, and
-gear for the party.
+Between missions you run the guild itself: six wings — one of them the Tavern,
+where you recruit and cook, the rest turning raw goods into sellable gear and
+consumables — and the gold funds upgrades, recruiting, and gear for the party.
 
 The two loops (send the party out; run the guild at home) feed each other: the
 guild's wings gear the party, the party's loot and bounty gold funds the guild.
@@ -27,9 +27,13 @@ guild's wings gear the party, the party's loot and bounty gold funds the guild.
   necessarily 3/3 — formation is editable, each line holds 1–5 members as long
   as the two lines sum to the party's current cap).
 * **Summon/pet slots are separate from the 6.** Engineer gadgets, conjured
-  allies, etc. occupy their own extra slots (starts at 0, unlocked via guild
-  progression / class unlocks), appended to whichever line their source member
-  is standing in. They don't take a recruit's seat.
+  allies, etc. occupy their own extra slots, appended to whichever line their
+  source member is standing in. They don't take a recruit's seat.
+* **One active summon per summoning member.** Each party member who can
+  summon (Engineer today) can only ever have a single pet of their own alive
+  at once — deploying again while theirs is still up does nothing; once it
+  dies, their gambit can redeploy. This is a flat rule, not a formation-wide
+  pool shared across the party.
 * Formation determines **targeting**, not turn order (see Combat below).
 * Swapping formation is free and instant, done between pulls, not a resource.
 
@@ -53,9 +57,8 @@ are the same decision.
 | Engineer | Back | — | Deploys a turret/drone pet into an open summon slot; it acts on its own gambit | Engineering |
 | Alchemist | Back | — | Throws single-use bombs/potions crafted by Crystalology/Farming for burst or debuffs | Crystalology, Farming |
 
-(Paladin added as the 5th front-line class so front and back are symmetric;
-open to cutting to make room for a bard/support-only 10th slot instead — not
-locked in.)
+Paladin is confirmed as the 5th front-line class — the roster stays a clean
+5 front / 5 back split.
 
 ## Combat — real-time ticks, not strict turns
 
@@ -100,34 +103,48 @@ quality-of-life for the idle loop and not a power stat.
 
 ## Recruitment
 
-Core members are **named characters recruited through story quests** at the
-guild hall, Octopath-style — each with a short recruitment vignette, a fixed
-starting class, and their own small personal side-quest line, not a random
-unlock. Later-game, the guild can also take on **generic mercenaries** (unnamed,
-randomized stats within their class) purely as grinding/wing-staffing bodies
-once the 6 real party slots are full — these are guild assets, not party
-members, and can staff production wings instead of fighting.
+You start the game as the guildmaster, with an empty roster. **Everyone who
+joins the guild — named cast and generic mercenaries alike — comes in through
+the Tavern** (see below), the guild's recruitment wing:
+
+* **Named party members** arrive through story quests run out of the Tavern,
+  Octopath-style — each with a short recruitment vignette, a fixed starting
+  class, and their own small personal side-quest line, not a random unlock.
+  These are the only ones who ever fill the 6 combat slots.
+* **Generic mercenaries** (unnamed, randomized stats within a class) can be
+  hired at the Tavern for gold once it's upgraded enough. They're guild
+  assets, not party members — they staff the other four production wings
+  instead of fighting, freeing named party members from wing duty when
+  they're not out on a mission.
 
 ## The Guild & its wings
 
-The guild hall is the hub screen. Five production wings, each a Melvor-style
-passive skill: assign idle guild members (off-duty party members or hired
-mercenaries, not whoever's out on a mission) to a wing, pick a recipe, and it
+The guild hall is the hub screen. Six wings, each a Melvor-style passive
+skill: assign an idle guild member (an off-duty party member or a hired
+mercenary, never whoever's out on a mission) to a wing, pick a recipe, and it
 produces on its own timer whether you're watching or not.
 
 | Wing | Makes | Feeds |
 |---|---|---|
-| Farming | Food, herbs | Cleric/Monk/Alchemist consumables |
+| Tavern | Recruitment (named quests + hired mercenaries), Cooking (dishes) | The whole roster; Cooking turns Farming goods into party consumables |
+| Farming | Food, herbs | Cleric/Monk/Alchemist consumables, Cooking's raw ingredients |
 | Fletching | Arrows, bolts, bows | Ranger ammo & weapons |
 | Blacksmithing | Armor, melee weapons | Warrior/Guardian/Berserker/Paladin gear |
 | Crystalology | Catalysts, gems, enchantments | Mage/Paladin/Alchemist power |
 | Engineering | Gadgets, turret/drone pets | Engineer pets, utility items |
 
-Wing output is split: some auto-consumed to gear/supply the active party,
-the rest **sold automatically for gold** (a standing "sell surplus" setting
-per good, Melvor-shop-style). Gold is the single currency spent on: wing
-station upgrades (speed/yield/new recipes), new wings/stations, recruiting,
-and buying gear outright instead of crafting it.
+The Tavern is a little different from the other five: instead of a single
+recipe list, it's split into **Recruitment** (spend gold/reputation to bring
+in a mercenary, or trigger the next named-recruit quest once its
+requirements are met) and **Cooking**, a normal production skill like the
+other wings — it just draws its raw ingredients from Farming's output
+(wheat, herbs) instead of mining/growing its own.
+
+Wing output elsewhere is split: some auto-consumed to gear/supply the active
+party, the rest **sold automatically for gold** (a standing "sell surplus"
+setting per good, Melvor-shop-style). Gold is the single currency spent on:
+wing station upgrades (speed/yield/new recipes), new wings/stations,
+recruiting, and buying gear outright instead of crafting it.
 
 ## Progression & pacing
 
@@ -152,12 +169,22 @@ pool until recalled. Harder/rarer zones require guild rep thresholds the same
 way routes in Argos gate on tournament wins — i.e. progression is guild-wide,
 not just party-level.
 
+## Resolved
+
+* **Mercenaries are wing labor only** — never a combat party slot.
+* **One summon per summoning member** (not a shared formation-wide pool).
+* **Paladin stays** as the 5th front-line class; roster is a clean 5/5.
+
 ## Open questions / not decided yet
 
 * Exact base stats and skill lists per class.
-* Whether mercenaries (generic recruits) can ever enter the 6-person combat
-  party, or are strictly wing labor.
-* How big the summon-slot cap gets and whether it's per-class or guild-wide.
 * Full zone list / story beats for recruiting each named character.
-* Whether Paladin stays as the 5th front-line class or the roster becomes
-  front-heavy/back-heavy by design.
+* **Cooking's exact recipe tiers** and what cooked dishes actually do in
+  play — sell-only like other goods, an auto-consumed in-mission heal/buff
+  item, or something a gambit rule can explicitly call on (fits the
+  "use a consumable" gambit action already sketched under Gambits).
+* **Mercenary hiring cost/unlock curve** at the Tavern, and whether
+  reputation (not just gold) gates which mercenaries or recruit quests are
+  available yet.
+* Whether named recruit quests are strictly linear/story-gated or whether
+  some can be triggered early by Tavern reputation alone.

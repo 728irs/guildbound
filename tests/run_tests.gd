@@ -33,7 +33,7 @@ func test_data_is_consistent() -> void:
 		print("  data: ", e)
 	check(errors.is_empty(), "data validation")
 	check(GameDB.classes.size() == 10, "ten classes")
-	check(GameDB.wings.size() == 5, "five guild wings")
+	check(GameDB.wings.size() == 6, "six guild wings")
 	var fronts := 0
 	var backs := 0
 	for c in GameDB.classes.values():
@@ -205,7 +205,7 @@ func _solo_formation(member: Combatant) -> Formation:
 	return f
 
 
-func test_engineer_summon_respects_slot_cap() -> void:
+func test_engineer_summon_is_one_per_member() -> void:
 	var party := Formation.new()
 	var engineer := Combatant.from_class("engineer", 20)
 	engineer.gambits = [Gambit.always("deploy_turret")]
@@ -214,10 +214,15 @@ func test_engineer_summon_respects_slot_cap() -> void:
 	enemies.add(Combatant.monster("Dummy", {"hp": 999, "atk": 0, "def": 0, "mag": 0, "mdf": 0, "spe": 1}))
 
 	var engine := CombatEngine.new(party, enemies, _rng())
-	var cap: int = GameDB.progression["party"]["summon_slots_max"]
-	for i in range(cap + 3):
+	for i in range(5):
 		engine.step(engineer.attack_interval())
-	check(party.summons.size() == cap, "summons never exceed the configured slot cap (%d)" % cap)
+	check(party.living_summons().size() == 1, "repeated deploy attempts never give one member more than one living pet")
+
+	party.summons[0].current_hp = 0
+	engine.step(engineer.attack_interval())
+	check(party.living_summons().size() == 1, "once the old pet dies, the Engineer can deploy a fresh one")
+	check(party.summons.size() == 2, "the fresh pet is a new instance, not the old one revived")
+	check(party.living_summons()[0].owner == engineer, "the new pet is owned by the Engineer that deployed it")
 
 
 func test_full_party_beats_a_single_weak_monster() -> void:
