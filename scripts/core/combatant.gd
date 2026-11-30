@@ -24,6 +24,7 @@ var gambits: Array = []           # Array[Gambit], evaluated top-down
 
 var is_pet := false
 var owner: Combatant = null   # set on a pet: the member who summoned it (one living pet per owner, see combat_engine.gd)
+var food_bonus_pct: Dictionary = {}   # stat id (or "all") -> percent, pushed in by Larder.apply_to()
 
 
 static func from_class(class_id: String, level: int, line_override: String = "") -> Combatant:
@@ -61,9 +62,14 @@ static func monster(name: String, stats: Dictionary, level := 1, line := "front"
 
 ## Linear growth off the class/monster's base stat, ~8%/level -- gentle enough
 ## that a level-99 unit is a clear powerhouse without dwarfing a fresh recruit.
+## Then the Larder's food bonuses apply on top (a specific stat plus "all"
+## stack additively), so a well-stocked roster is strictly stronger, never
+## differently-shaped.
 func stat(key: String) -> int:
 	var base: float = base_stats[key]
-	return int(floor(base * (1.0 + (level - 1) * 0.08)))
+	var growth := base * (1.0 + (level - 1) * 0.08)
+	var food_pct := float(food_bonus_pct.get(key, 0)) + float(food_bonus_pct.get("all", 0))
+	return int(floor(growth * (1.0 + food_pct / 100.0)))
 
 
 func max_hp() -> int:

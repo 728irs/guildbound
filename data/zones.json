@@ -1,0 +1,40 @@
+{
+  "zones": [
+    {
+      "id": "wolfsedge_woods",
+      "name": "Wolfsedge Woods",
+      "level_range": [1, 10],
+      "monsters": [
+        {
+          "id": "wolf",
+          "name": "Wolf",
+          "stats": {"hp": 24, "atk": 6, "def": 2, "mag": 0, "mdf": 1, "spe": 9},
+          "loot": [
+            {"good": "wolf_meat", "chance": 0.6, "min": 1, "max": 2}
+          ]
+        }
+      ],
+      "dungeon": {
+        "id": "wolfsedge_den",
+        "name": "The Wolfsedge Den",
+        "boss": {
+          "id": "alpha_wolf",
+          "name": "Alpha Wolf",
+          "stats": {"hp": 120, "atk": 10, "def": 4, "mag": 0, "mdf": 3, "spe": 11},
+          "loot": [
+            {"good": "wolf_meat", "chance": 1.0, "min": 3, "max": 5}
+          ]
+        }
+      },
+      "clear_reward": {
+        "mine_good": "iron_ore",
+        "unlocks_herbalism": true,
+        "farming_plots": 1,
+        "herb_plots": 1
+      }
+    }
+  ],
+  "loot_goods": [
+    {"id": "wolf_meat", "name": "Wolf Meat", "sell_price": 4}
+  ]
+}

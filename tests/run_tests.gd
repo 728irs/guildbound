@@ -260,3 +260,93 @@ func test_guild_economy_keeps_inputs_needed_downstream() -> void:
 	check(econ.stockpile.get("wheat", 0) > 0, "surplus wheat feeding Ration is kept in stock rather than sold off")
 	check(econ.stockpile.get("ration", 0) == 0, "finished Ration itself still sells rather than piling up")
 	check(econ.gold > 0, "Ration sells for gold once wheat feeds it")
+
+
+func test_goods_registry_merges_recipes_and_loot() -> void:
+	check(GameDB.good("wheat")["sell_price"] == 1, "a recipe-produced good resolves through good()")
+	check(GameDB.good("wolf_meat")["sell_price"] == 4, "a loot-only good (no producing recipe) also resolves through good()")
+	check(not GameDB.recipes.has("wolf_meat"), "wolf_meat really has no production recipe -- it only ever comes from combat loot")
+
+
+func test_zone_has_a_dungeon_and_clear_reward() -> void:
+	var z := GameDB.zone("wolfsedge_woods")
+	check(z["level_range"][0] == 1 and z["level_range"][1] == 10, "Wolfsedge Woods is levels 1-10")
+	check(z["dungeon"]["boss"]["name"] == "Alpha Wolf", "the zone's dungeon has a named boss")
+	var reward: Dictionary = z["clear_reward"]
+	check(reward["mine_good"] == "iron_ore", "clearing the dungeon opens an iron ore mine")
+	check(reward["farming_plots"] == 1 and reward["herb_plots"] == 1, "clearing the dungeon grants both plot bonuses")
+
+
+func test_guild_progress_gates_recipes_until_zone_cleared() -> void:
+	var progress := GuildProgress.new()
+	check(not progress.can_use_recipe("iron_ore"), "Iron Ore is locked before the zone is cleared")
+	check(progress.can_use_recipe("wheat"), "an ungated recipe is always usable")
+	progress.clear_zone("wolfsedge_woods")
+	check(progress.can_use_recipe("iron_ore"), "Iron Ore unlocks once Wolfsedge Woods is cleared")
+	check(progress.can_use_recipe("wild_herb"), "Wild Herb unlocks on the same clear")
+
+
+func test_guild_progress_aggregates_plot_bonuses() -> void:
+	var progress := GuildProgress.new()
+	check(progress.farming_plots_bonus() == 0 and progress.herb_plots_bonus() == 0, "no bonus plots before any zone is cleared")
+	progress.clear_zone("wolfsedge_woods")
+	check(progress.farming_plots_bonus() == 1, "clearing Wolfsedge Woods grants +1 farming plot")
+	check(progress.herb_plots_bonus() == 1, "clearing Wolfsedge Woods grants +1 herb plot")
+	check(progress.unlocked_mines() == ["iron_ore"], "clearing it also lists the iron ore mine as unlocked")
+
+
+func test_guild_economy_respects_the_zone_gate() -> void:
+	var progress := GuildProgress.new()
+	var econ := GuildEconomy.new(progress)
+	check(econ.assign("blacksmithing", "iron_ore") == null, "assigning a locked recipe is refused")
+	check(econ.stations.is_empty(), "no station was created for the locked assignment")
+	progress.clear_zone("wolfsedge_woods")
+	var station := econ.assign("blacksmithing", "iron_ore")
+	check(station != null, "the same assignment succeeds once the zone is cleared")
+	check(econ.stations.size() == 1, "the successful assignment actually registered a station")
+
+
+func test_guild_economy_without_progress_tracker_ignores_the_gate() -> void:
+	var econ := GuildEconomy.new()
+	check(econ.assign("blacksmithing", "iron_ore") != null, "with no GuildProgress attached, gated recipes are simply unrestricted")
+
+
+func test_larder_grants_passive_bonus_while_stocked() -> void:
+	var warrior := Combatant.from_class("warrior", 50)
+	var baseline_def := warrior.stat("def")
+	var party := Formation.new()
+	party.add(warrior)
+	var larder := Larder.new(1)
+	larder.set_slot(0, "baked_potato", 100.0)
+	larder.apply_to(party)
+	check(warrior.stat("def") > baseline_def, "a stocked Baked Potato slot raises every party member's Defense")
+
+
+func test_feast_bonus_applies_to_every_stat() -> void:
+	var mage := Combatant.from_class("mage", 50)
+	var baseline_mag := mage.stat("mag")
+	var baseline_spe := mage.stat("spe")
+	var party := Formation.new()
+	party.add(mage)
+	var larder := Larder.new(1)
+	larder.set_slot(0, "feast", 100.0)
+	larder.apply_to(party)
+	check(mage.stat("mag") > baseline_mag, "Feast's all-stat bonus raises Magic Attack")
+	check(mage.stat("spe") > baseline_spe, "Feast's all-stat bonus raises Speed too")
+
+
+func test_larder_depletes_with_consumption_and_bonus_stops() -> void:
+	var larder := Larder.new(1)
+	larder.set_slot(0, "bread", 6.0)
+	check(not larder.active_bonuses().is_empty(), "a freshly stocked slot grants its bonus")
+	larder.tick(3600.0, 6)   # 1 hour, 6-member roster, 1 unit/hour/member => 6 consumed
+	check(larder.slots[0].is_empty(), "6 units feeds a 6-member roster for exactly one hour before running dry")
+	check(larder.active_bonuses().is_empty(), "an empty slot grants no bonus")
+
+
+func test_larder_partial_consumption_leaves_remaining_stock() -> void:
+	var larder := Larder.new(1)
+	larder.set_slot(0, "bread", 10.0)
+	larder.tick(3600.0, 2)   # 1 hour, 2 members => 2 units consumed
+	check(not larder.slots[0].is_empty(), "stock remains after a partial draw")
+	check(absf(larder.slots[0]["stock"] - 8.0) < 0.001, "exactly 2 units were drawn for a 2-member roster over 1 hour")

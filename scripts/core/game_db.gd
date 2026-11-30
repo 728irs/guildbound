@@ -10,6 +10,9 @@ static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
 static var wings: Dictionary = {}         # id -> wing dict
 static var recipes: Dictionary = {}       # recipe id -> {recipe dict, wing: wing_id}
+static var zones: Dictionary = {}         # id -> zone dict
+static var loot_goods: Dictionary = {}    # id -> {id, name, sell_price} -- goods with no producing recipe (combat drops)
+static var goods: Dictionary = {}         # id -> {id, name, sell_price} -- every recipe output + every loot good, merged
 static var progression: Dictionary = {}
 static var _xp_table: Array[int] = []      # _xp_table[level] = total xp to reach `level`
 
@@ -24,6 +27,16 @@ static func ensure_loaded() -> void:
 		wings[w["id"]] = w
 		for r in w["recipes"]:
 			recipes[r["id"]] = {"recipe": r, "wing": w["id"]}
+	var z: Dictionary = _load("zones.json")
+	for zone in z.get("zones", []):
+		zones[zone["id"]] = zone
+	for g in z.get("loot_goods", []):
+		loot_goods[g["id"]] = g
+	for id in recipes:
+		var r: Dictionary = recipes[id]["recipe"]
+		goods[id] = {"id": id, "name": r["name"], "sell_price": r["sell_price"]}
+	for id in loot_goods:
+		goods[id] = loot_goods[id]
 	progression = _load("progression.json")
 	_build_xp_table(progression["level_cap"])
 
@@ -70,6 +83,21 @@ static func recipe(id: String) -> Dictionary:
 	return recipes[id]["recipe"]
 
 
+static func zone(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(zones.has(id), "Unknown zone: " + id)
+	return zones[id]
+
+
+## Any good with a sell price -- a wing's recipe output or a loot-only drop
+## (e.g. wolf_meat, which no station produces). Use this over recipe() when
+## a good might come from combat loot rather than a production station.
+static func good(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(goods.has(id), "Unknown good: " + id)
+	return goods[id]
+
+
 ## Total XP needed to reach `level` (1-indexed; level 1 = 0 xp).
 static func xp_to_reach(level: int) -> int:
 	ensure_loaded()
@@ -113,9 +141,29 @@ static func validate() -> Array[String]:
 		var w: Dictionary = wings[wid]
 		for r in w["recipes"]:
 			for input_id in r.get("inputs", {}):
-				if not recipes.has(input_id):
+				if not goods.has(input_id):
 					errors.append("%s recipe %s: unknown input %s" % [wid, r["id"], input_id])
 			for feeds_id in w.get("feeds", []):
 				if not classes.has(feeds_id):
 					errors.append("%s: feeds unknown class %s" % [wid, feeds_id])
+			if r.has("requires_zone_clear") and not zones.has(r["requires_zone_clear"]):
+				errors.append("%s recipe %s: requires unknown zone %s" % [wid, r["id"], r["requires_zone_clear"]])
+			if r.has("passive_effect"):
+				var effect: Dictionary = r["passive_effect"]
+				if not effect.has("stat") or not effect.has("percent"):
+					errors.append("%s recipe %s: passive_effect needs stat and percent" % [wid, r["id"]])
+				elif not (effect["stat"] == "all" or STAT_KEYS.has(effect["stat"])):
+					errors.append("%s recipe %s: passive_effect has an unknown stat %s" % [wid, r["id"], effect["stat"]])
+	for zid in zones:
+		var zn: Dictionary = zones[zid]
+		for m in zn.get("monsters", []):
+			for drop in m.get("loot", []):
+				if not goods.has(drop["good"]):
+					errors.append("zone %s monster %s: unknown loot good %s" % [zid, m["id"], drop["good"]])
+		if zn.has("dungeon"):
+			for drop in zn["dungeon"].get("boss", {}).get("loot", []):
+				if not goods.has(drop["good"]):
+					errors.append("zone %s dungeon: unknown loot good %s" % [zid, drop["good"]])
+		if zn.has("clear_reward") and zn["clear_reward"].has("mine_good") and not goods.has(zn["clear_reward"]["mine_good"]):
+			errors.append("zone %s: clear_reward references unknown good %s" % [zid, zn["clear_reward"]["mine_good"]])
 	return errors

@@ -10,5 +10,12 @@
   "gambits": {
     "starting_slots": 3,
     "max_slots": 8
+  },
+  "tavern": {
+    "food_slots_base": 1,
+    "food_slots_max": 3,
+    "food_consumed_per_hour_per_member": 1,
+    "farming_plots_base": 2,
+    "herb_plots_base": 0
   }
 }

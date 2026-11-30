@@ -10,13 +10,15 @@ job classes, each with one unique mechanic) + Final Fantasy XII's gambit system
 
 ## Pitch
 
-You run a mercenary guild. You recruit named members through story quests, slot
-them into a 6-person party split across a front and back line, write each of
-them a standing-orders list (a gambit) instead of controlling them turn by turn,
+You run a mercenary guild based out of **Frontier Village**, your home base.
+You recruit named members through story quests, slot them into a 6-person
+party split across a front and back line, write each of them a
+standing-orders list (a gambit) instead of controlling them turn by turn,
 and send the party off to auto-battle zones — on screen or while you're away.
-Between missions you run the guild itself: six wings — one of them the Tavern,
-where you recruit and cook, the rest turning raw goods into sellable gear and
-consumables — and the gold funds upgrades, recruiting, and gear for the party.
+Between missions you run Frontier Village itself: six wings — one of them the
+Tavern, where you recruit and cook, the rest turning raw goods into sellable
+gear and consumables — and the gold funds upgrades, recruiting, and gear for
+the party.
 
 The two loops (send the party out; run the guild at home) feed each other: the
 guild's wings gear the party, the party's loot and bounty gold funds the guild.
@@ -96,16 +98,17 @@ A rule is **condition → target rule → action**:
 * **Actions:** basic attack, a specific class skill (spends its resource),
   use a consumable from the shared party inventory.
 
-You start with **3 gambit slots per character** and unlock more through guild
-hall upgrades (a "Tactics Board" wing upgrade) and character bond/level
-milestones — this is one of the main things gold buys early, since it's pure
-quality-of-life for the idle loop and not a power stat.
+You start with **3 gambit slots per character** and unlock more through
+Frontier Village upgrades (a "Tactics Board" wing upgrade) and character
+bond/level milestones — this is one of the main things gold buys early, since
+it's pure quality-of-life for the idle loop and not a power stat.
 
 ## Recruitment
 
-You start the game as the guildmaster, with an empty roster. **Everyone who
-joins the guild — named cast and generic mercenaries alike — comes in through
-the Tavern** (see below), the guild's recruitment wing:
+You start the game as the guildmaster of Frontier Village, with an empty
+roster. **Everyone who joins the guild — named cast and generic mercenaries
+alike — comes in through the Tavern** (see below), the guild's recruitment
+wing:
 
 * **Named party members** arrive through story quests run out of the Tavern,
   Octopath-style — each with a short recruitment vignette, a fixed starting
@@ -117,12 +120,13 @@ the Tavern** (see below), the guild's recruitment wing:
   instead of fighting, freeing named party members from wing duty when
   they're not out on a mission.
 
-## The Guild & its wings
+## Frontier Village & its wings
 
-The guild hall is the hub screen. Six wings, each a Melvor-style passive
-skill: assign an idle guild member (an off-duty party member or a hired
-mercenary, never whoever's out on a mission) to a wing, pick a recipe, and it
-produces on its own timer whether you're watching or not.
+Frontier Village is the hub screen — your home base. Six wings, each a
+Melvor-style passive skill: assign an idle guild member (an off-duty party
+member or a hired mercenary, never whoever's out on a mission) to a wing,
+pick a recipe, and it produces on its own timer whether you're watching or
+not.
 
 | Wing | Makes | Feeds |
 |---|---|---|
@@ -138,13 +142,38 @@ recipe list, it's split into **Recruitment** (spend gold/reputation to bring
 in a mercenary, or trigger the next named-recruit quest once its
 requirements are met) and **Cooking**, a normal production skill like the
 other wings — it just draws its raw ingredients from Farming's output
-(wheat, herbs) instead of mining/growing its own.
+(wheat, herbs, potatoes) and from combat loot (wolf meat) instead of
+mining/growing its own.
 
 Wing output elsewhere is split: some auto-consumed to gear/supply the active
 party, the rest **sold automatically for gold** (a standing "sell surplus"
 setting per good, Melvor-shop-style). Gold is the single currency spent on:
 wing station upgrades (speed/yield/new recipes), new wings/stations,
 recruiting, and buying gear outright instead of crafting it.
+
+## The Larder — food slots and passive bonuses
+
+Cooking's whole point is the **Larder**: a handful of food slots (starts at
+1, upgradable) at Frontier Village. Drop a cooked dish into a slot and, as
+long as it has stock, the **entire roster** gets that dish's passive stat
+bonus — not just whoever's out fighting. Multiple occupied slots stack.
+
+The roster eats through it passively: **1 unit of food consumed per hour,
+per guild member**, drawn from each occupied slot independently (so a
+6-member roster burns 6 units/hour out of each stocked slot). Once a slot's
+stock hits zero it goes inert — no bonus, no further consumption — until
+restocked from Cooking's output.
+
+| Dish | Needs | Bonus |
+|---|---|---|
+| Bread | Wheat | +2% Magic Defense |
+| Baked Potato | Potato (Farming) | +4% Defense |
+| Wolf Meat Roast | Wolf Meat (zone loot) | +4% Attack |
+| Hearty Stew | Ration + Herb Bundle | +6% HP |
+| Feast | 2x Hearty Stew | +5% to every stat |
+
+Implemented in `scripts/core/larder.gd` (`Larder`) and `Combatant.food_bonus_pct`.
+Numbers above are a first pass, not balanced.
 
 ## Progression & pacing
 
@@ -160,31 +189,66 @@ recruiting, and buying gear outright instead of crafting it.
   order of magnitude on purpose, so "go fight" and "go produce" feel like
   comparable time investments.
 
-## Zones / missions
+## Zones, dungeons & gathering
 
-Idle battle **zones** (not hand-authored dungeons) unlock via guild reputation
-and story quests. Each zone defines a monster pool, a level range, and loot
-table; sending the party to a zone starts continuous auto-battle against that
-pool until recalled. Harder/rarer zones require guild rep thresholds the same
+Idle battle **zones** unlock via guild reputation and story quests, the same
 way routes in Argos gate on tournament wins — i.e. progression is guild-wide,
-not just party-level.
+not just party-level. Each zone defines a monster pool, a level range, and a
+loot table; sending the party to a zone starts continuous auto-battle against
+that pool until recalled.
+
+**Every zone ends in a dungeon** — a capstone encounter, tougher than the
+zone's regular pool. Clearing it is a one-time, permanent unlock (not
+repeatable loot) that opens up gathering **at that zone**, feeding the wings
+back at Frontier Village:
+
+* A **mine** — ore from that zone, for Blacksmithing (and eventually
+  Crystalology/Engineering).
+* **Herbalist gathering** — the Herbalist can pull wild herbs straight from
+  the zone, a second herb source alongside Farming's grown herb bundles.
+* **+1 general Farming plot** and **+1 dedicated Herb Farming plot** —
+  more simultaneous Farming stations, with the herb plot usable only for
+  herb-tagged recipes (wild herbs, herb bundles), on top of the general
+  plots that run any Farming recipe.
+
+First zone: **Wolfsedge Woods**, levels 1–10, wolves that drop Wolf Meat for
+Cooking — a placeholder name, easy to rename. Its dungeon and clear reward
+(an iron ore mine + a wild-herb patch + the two plot bonuses above) are
+sketched in `data/zones.json`; see `scripts/core/guild_progress.gd` for the
+unlock-tracking and recipe-gating this enables — `requires_zone_clear` on a
+recipe blocks `GuildEconomy.assign()` until that zone's dungeon is down.
+
+**Not yet wired up:** the plot *cap itself*. Today `GuildEconomy.assign()`
+lets you staff as many Farming stations as you have idle workers for;
+`GuildProgress`'s plot-bonus numbers are tracked and tested, but nothing
+yet enforces a plot limit against them. That's the next increment once
+there's a reason to (i.e. once hiring/staffing has real scarcity).
 
 ## Resolved
 
 * **Mercenaries are wing labor only** — never a combat party slot.
 * **One summon per summoning member** (not a shared formation-wide pool).
 * **Paladin stays** as the 5th front-line class; roster is a clean 5/5.
+* **Home base is named Frontier Village.**
+* **Cooking feeds the Larder**, not a gambit-usable consumable: dishes sit
+  in food slots and grant the whole roster a passive stat bonus for as long
+  as they're stocked, draining at 1 unit/hour/member (see "The Larder").
+* **Zones end in a dungeon**; clearing it permanently unlocks that zone's
+  mine, herbalist gathering, and +1 general/+1 herb Farming plot (see
+  "Zones, dungeons & gathering"). First zone is Wolfsedge Woods, 1–10.
 
 ## Open questions / not decided yet
 
 * Exact base stats and skill lists per class.
-* Full zone list / story beats for recruiting each named character.
-* **Cooking's exact recipe tiers** and what cooked dishes actually do in
-  play — sell-only like other goods, an auto-consumed in-mission heal/buff
-  item, or something a gambit rule can explicitly call on (fits the
-  "use a consumable" gambit action already sketched under Gambits).
+* Full zone list / story beats for recruiting each named character, and
+  Wolfsedge Woods's actual dungeon boss (currently a placeholder Wolf pack).
+* **The Farming/Herb plot cap** isn't enforced yet (see the note under
+  "Zones, dungeons & gathering") — needs real staffing scarcity to matter.
 * **Mercenary hiring cost/unlock curve** at the Tavern, and whether
   reputation (not just gold) gates which mercenaries or recruit quests are
   available yet.
 * Whether named recruit quests are strictly linear/story-gated or whether
   some can be triggered early by Tavern reputation alone.
+* Whether ore ever replaces Blacksmithing's current free `iron_ingot` input
+  (today ore unlocks as its own gated good, but the ingot chain hasn't been
+  re-plumbed to actually require it yet).

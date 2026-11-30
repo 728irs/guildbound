@@ -9,9 +9,19 @@ var stockpile: Dictionary = {}       # good id -> count
 var gold: int = 0
 var stations: Array = []             # Array[ProductionStation]
 var sell_enabled: Dictionary = {}    # good id -> bool, default true (sell surplus)
+var progress: GuildProgress = null   # optional; when set, gates requires_zone_clear recipes
 
 
+func _init(p_progress: GuildProgress = null) -> void:
+	progress = p_progress
+
+
+## Returns null (no station created) if the recipe is locked behind a zone
+## clear that hasn't happened yet -- see GuildProgress.can_use_recipe(). With
+## no progress tracker attached, nothing is gated.
 func assign(wing_id: String, recipe_id: String) -> ProductionStation:
+	if progress and not progress.can_use_recipe(recipe_id):
+		return null
 	var s := ProductionStation.new(wing_id, recipe_id)
 	stations.append(s)
 	return s
@@ -42,5 +52,5 @@ func _auto_sell() -> void:
 		var amount: int = stockpile[good_id]
 		if amount <= 0:
 			continue
-		gold += amount * int(GameDB.recipe(good_id)["sell_price"])
+		gold += amount * int(GameDB.good(good_id)["sell_price"])
 		stockpile[good_id] = 0
