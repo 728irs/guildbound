@@ -83,9 +83,15 @@ exercised by the test workflow and only happens in CI/when actually
 releasing.
 
 **To ship a release:**
-1. Bump the version in `data/version.json`.
-2. Commit, then tag that commit `vX.Y.Z` (matching the file exactly) and push the tag.
-3. `.github/workflows/release.yml` picks it up, as two jobs:
+1. Bump the version in `data/version.json` and push it to `master`.
+2. `.github/workflows/autotag.yml` fires on that push, and if `vX.Y.Z`
+   (matching the file) doesn't exist yet, creates and pushes it itself --
+   using the `AUTOTAG_PAT` repo secret (a fine-grained PAT with Contents
+   read/write), not the default `GITHUB_TOKEN`, since pushes from the
+   default token can't trigger other workflows and Claude's own GitHub
+   App here isn't allowed to push a ref that triggers Actions at all. No
+   manual tag-and-push step needed any more.
+3. `.github/workflows/release.yml` picks that tag up, as two jobs:
    - `release` (Linux): runs the tests, exports the Windows build, zips it
      as `Guildbound-windows.zip`, uploads it as a build artifact, and
      publishes a new GitHub Release for the tag with that zip attached.

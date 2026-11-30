@@ -1,0 +1,38 @@
+name: Auto-tag on version bump
+
+# Runs on every push to master. Reads data/version.json and, if a tag for
+# that version doesn't exist yet, creates and pushes it -- which in turn
+# triggers release.yml. Uses AUTOTAG_PAT (a fine-grained PAT with Contents:
+# read/write on this repo, stored as a repo secret) instead of the default
+# GITHUB_TOKEN: GitHub deliberately won't let the default token's pushes
+# trigger other workflows (it would be a trivial infinite-trigger loop),
+# and separately, Claude's own GitHub App here isn't allowed to push a ref
+# that triggers Actions at all -- see README's "Building & releasing".
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  autotag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.AUTOTAG_PAT }}
+
+      - name: Tag if this version hasn't been tagged yet
+        run: |
+          version="$(python3 -c "import json; print(json.load(open('data/version.json'))['version'])")"
+          tag="v$version"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null 2>&1; then
+            echo "$tag already exists -- nothing to do."
+            exit 0
+          fi
+          git config user.name "guildbound-autotag"
+          git config user.email "actions@users.noreply.github.com"
+          git tag -a "$tag" -m "$tag"
+          git push origin "$tag"
