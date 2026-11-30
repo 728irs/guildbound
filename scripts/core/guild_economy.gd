@@ -1,0 +1,46 @@
+class_name GuildEconomy
+extends RefCounted
+## The guild's shared production floor: a stockpile of goods, a gold
+## balance, and the stations currently staffed across all five wings.
+## Party loot aside, this is the other half of the game's income --
+## see DESIGN.md's "The Guild & its wings".
+
+var stockpile: Dictionary = {}       # good id -> count
+var gold: int = 0
+var stations: Array = []             # Array[ProductionStation]
+var sell_enabled: Dictionary = {}    # good id -> bool, default true (sell surplus)
+
+
+func assign(wing_id: String, recipe_id: String) -> ProductionStation:
+	var s := ProductionStation.new(wing_id, recipe_id)
+	stations.append(s)
+	return s
+
+
+func unassign(station: ProductionStation) -> void:
+	stations.erase(station)
+
+
+func tick(dt: float) -> void:
+	for s in stations:
+		s.advance(dt, stockpile)
+	_auto_sell()
+
+
+## Sells everything in stock that no currently-assigned station needs as an
+## input -- goods that feed a running recipe are kept, everything else is
+## surplus and converts straight to gold. A real "reserve N for myself"
+## setting can replace this heuristic once there's a crafting UI.
+func _auto_sell() -> void:
+	var needed_as_input: Dictionary = {}
+	for s in stations:
+		for input_id in GameDB.recipe(s.recipe_id).get("inputs", {}):
+			needed_as_input[input_id] = true
+	for good_id in stockpile.keys().duplicate():
+		if needed_as_input.has(good_id) or not sell_enabled.get(good_id, true):
+			continue
+		var amount: int = stockpile[good_id]
+		if amount <= 0:
+			continue
+		gold += amount * int(GameDB.recipe(good_id)["sell_price"])
+		stockpile[good_id] = 0

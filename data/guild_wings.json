@@ -1,0 +1,44 @@
+{
+  "wings": [
+    {
+      "id": "farming", "name": "Farming", "feeds": ["cleric", "monk", "alchemist"],
+      "recipes": [
+        {"id": "wheat", "name": "Wheat", "seconds": 3, "sell_price": 1, "inputs": {}},
+        {"id": "herb_bundle", "name": "Herb Bundle", "seconds": 6, "sell_price": 3, "inputs": {}},
+        {"id": "ration", "name": "Ration", "seconds": 9, "sell_price": 6, "inputs": {"wheat": 2}}
+      ]
+    },
+    {
+      "id": "fletching", "name": "Fletching", "feeds": ["ranger"],
+      "recipes": [
+        {"id": "arrow", "name": "Arrow", "seconds": 3, "sell_price": 1, "inputs": {}},
+        {"id": "bolt", "name": "Bolt", "seconds": 5, "sell_price": 2, "inputs": {}},
+        {"id": "longbow", "name": "Longbow", "seconds": 15, "sell_price": 20, "inputs": {"arrow": 5}}
+      ]
+    },
+    {
+      "id": "blacksmithing", "name": "Blacksmithing", "feeds": ["warrior", "guardian", "berserker", "paladin"],
+      "recipes": [
+        {"id": "iron_ingot", "name": "Iron Ingot", "seconds": 4, "sell_price": 2, "inputs": {}},
+        {"id": "plate_armor", "name": "Plate Armor", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}},
+        {"id": "longsword", "name": "Longsword", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}}
+      ]
+    },
+    {
+      "id": "crystalology", "name": "Crystalology", "feeds": ["mage", "paladin", "alchemist"],
+      "recipes": [
+        {"id": "raw_crystal", "name": "Raw Crystal", "seconds": 5, "sell_price": 3, "inputs": {}},
+        {"id": "catalyst", "name": "Catalyst", "seconds": 10, "sell_price": 14, "inputs": {"raw_crystal": 3}},
+        {"id": "enchant_dust", "name": "Enchant Dust", "seconds": 8, "sell_price": 9, "inputs": {"raw_crystal": 2}}
+      ]
+    },
+    {
+      "id": "engineering", "name": "Engineering", "feeds": ["engineer"],
+      "recipes": [
+        {"id": "gear", "name": "Gear", "seconds": 4, "sell_price": 2, "inputs": {}},
+        {"id": "turret_frame", "name": "Turret Frame", "seconds": 14, "sell_price": 22, "inputs": {"gear": 5}},
+        {"id": "drone_core", "name": "Drone Core", "seconds": 16, "sell_price": 26, "inputs": {"gear": 4}}
+      ]
+    }
+  ]
+}
