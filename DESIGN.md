@@ -211,10 +211,22 @@ back at Frontier Village:
   herb-tagged recipes (wild herbs, herb bundles), on top of the general
   plots that run any Farming recipe.
 
-First zone: **Wolfsedge Woods**, levels 1–10, wolves that drop Wolf Meat for
-Cooking — a placeholder name, easy to rename. Its dungeon and clear reward
-(an iron ore mine + a wild-herb patch + the two plot bonuses above) are
-sketched in `data/zones.json`; see `scripts/core/guild_progress.gd` for the
+First zone: **Wolfsedge Woods**, levels 1–10 — a placeholder name, easy to
+rename. Its regular encounter table is a weighted pool of four monsters,
+each with its own level, pack size, gold bounty, and loot chances:
+
+| Monster | Level | Weight | Pack | Gold | Loot |
+|---|---|---|---|---|---|
+| Brush Rat | 1 | 30 | 2–4 | 1–3 | — |
+| Wolf Pup | 3 | 25 | 1–3 | 2–5 | Wolf Meat (30%) |
+| Wolf | 6 | 30 | 1–2 | 4–8 | Wolf Meat (60%) |
+| Timber Wolf | 9 | 15 | 1 | 8–14 | Wolf Meat (70%), Wolf Pelt (35%) |
+
+`GameDB.roll_monster()`/`roll_pack_size()`/`roll_loot()`/`roll_gold()` do the
+weighted picks; nothing drives them from an actual mission loop yet (see
+"Not built yet" below). Its dungeon and clear reward (an iron ore mine + a
+wild-herb patch + the two plot bonuses above) are sketched in
+`data/zones.json`; see `scripts/core/guild_progress.gd` for the
 unlock-tracking and recipe-gating this enables — `requires_zone_clear` on a
 recipe blocks `GuildEconomy.assign()` until that zone's dungeon is down.
 

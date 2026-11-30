@@ -350,3 +350,69 @@ func test_larder_partial_consumption_leaves_remaining_stock() -> void:
 	larder.tick(3600.0, 2)   # 1 hour, 2 members => 2 units consumed
 	check(not larder.slots[0].is_empty(), "stock remains after a partial draw")
 	check(absf(larder.slots[0]["stock"] - 8.0) < 0.001, "exactly 2 units were drawn for a 2-member roster over 1 hour")
+
+
+func test_zone_monster_pool_has_four_weighted_entries() -> void:
+	var monsters: Array = GameDB.zone("wolfsedge_woods")["monsters"]
+	check(monsters.size() == 4, "Wolfsedge Woods has four regular monster types")
+	var total_weight := 0
+	var levels: Array = []
+	for m in monsters:
+		total_weight += int(m["weight"])
+		levels.append(int(m["level"]))
+	check(total_weight == 100, "weights add up to a clean 100 for easy percentage reasoning")
+	check(levels == [1, 3, 6, 9], "monster levels climb across the zone's 1-10 range")
+
+
+func test_roll_monster_respects_weights() -> void:
+	var rng := _rng(7)
+	var counts := {}
+	var rolls := 4000
+	for i in range(rolls):
+		var m := GameDB.roll_monster("wolfsedge_woods", rng)
+		counts[m["id"]] = counts.get(m["id"], 0) + 1
+	# Brush Rat is weight 30/100 -- expect ~30%, allow a generous band since
+	# this is a statistical check, not an exact one.
+	var brush_rat_share := float(counts.get("brush_rat", 0)) / rolls
+	check(brush_rat_share > 0.22 and brush_rat_share < 0.38, "Brush Rat's ~30%% weight shows up roughly in 4000 rolls (got %.2f)" % brush_rat_share)
+	check(counts.size() == 4, "all four monster types turned up across 4000 rolls")
+
+
+func test_roll_pack_size_stays_within_declared_range() -> void:
+	var rng := _rng(3)
+	var brush_rat: Dictionary = GameDB.zone("wolfsedge_woods")["monsters"][0]
+	for i in range(200):
+		var pack := GameDB.roll_pack_size(brush_rat, rng)
+		check(pack >= 2 and pack <= 4, "Brush Rat's pack size (%d) stays within its declared 2-4 range" % pack)
+
+
+func test_roll_loot_respects_chance_and_range() -> void:
+	var rng := _rng(5)
+	var timber_wolf: Dictionary = GameDB.zone("wolfsedge_woods")["monsters"][3]
+	var saw_wolf_meat := false
+	var saw_no_pelt := false
+	for i in range(300):
+		var drops := GameDB.roll_loot(timber_wolf, rng)
+		if drops.has("wolf_meat"):
+			saw_wolf_meat = true
+			check(drops["wolf_meat"] >= 2 and drops["wolf_meat"] <= 3, "Wolf Meat quantity stays within its declared 2-3 range")
+		if not drops.has("wolf_pelt"):
+			saw_no_pelt = true
+	check(saw_wolf_meat, "Wolf Meat (70%% chance) dropped at least once in 300 rolls")
+	check(saw_no_pelt, "Wolf Pelt (35%% chance) also failed to drop at least once in 300 rolls")
+
+
+func test_roll_gold_stays_within_declared_range() -> void:
+	var rng := _rng(9)
+	var wolf: Dictionary = GameDB.zone("wolfsedge_woods")["monsters"][2]
+	for i in range(200):
+		var gold := GameDB.roll_gold(wolf, rng)
+		check(gold >= 4 and gold <= 8, "Wolf's gold bounty (%d) stays within its declared 4-8 range" % gold)
+
+
+func test_dungeon_boss_has_a_level_and_gold_bounty() -> void:
+	var boss: Dictionary = GameDB.zone("wolfsedge_woods")["dungeon"]["boss"]
+	check(int(boss["level"]) == 12, "the Alpha Wolf is above the zone's regular level range")
+	var rng := _rng(11)
+	var gold := GameDB.roll_gold(boss, rng)
+	check(gold >= 40 and gold <= 60, "the boss's gold bounty (%d) stays within its declared 40-60 range" % gold)

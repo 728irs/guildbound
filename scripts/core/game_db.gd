@@ -98,6 +98,47 @@ static func good(id: String) -> Dictionary:
 	return goods[id]
 
 
+## Picks one monster from a zone's regular encounter table, weighted by
+## "weight" -- the zone's dungeon boss is never returned here, it's a
+## separate one-time fight (see zone(id)["dungeon"]).
+static func roll_monster(zone_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var monsters: Array = zone(zone_id)["monsters"]
+	var total := 0
+	for m in monsters:
+		total += int(m["weight"])
+	var roll := rng.randi_range(1, total)
+	for m in monsters:
+		roll -= int(m["weight"])
+		if roll <= 0:
+			return m
+	return monsters[0]
+
+
+## How many of a monster show up together this encounter (its "pack" range,
+## or a solitary 1 if it doesn't declare one).
+static func roll_pack_size(monster: Dictionary, rng: RandomNumberGenerator) -> int:
+	var pack: Dictionary = monster.get("pack", {"min": 1, "max": 1})
+	return rng.randi_range(int(pack["min"]), int(pack["max"]))
+
+
+## Rolls a monster's (or boss's) loot table independently per entry, each at
+## its own "chance". Returns good id -> quantity for whatever actually dropped.
+static func roll_loot(monster: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+	var drops := {}
+	for entry in monster.get("loot", []):
+		if rng.randf() <= float(entry["chance"]):
+			var qty := rng.randi_range(int(entry["min"]), int(entry["max"]))
+			drops[entry["good"]] = drops.get(entry["good"], 0) + qty
+	return drops
+
+
+## Bounty gold for defeating one of this monster (or boss) -- its "gold"
+## range, or 0 if it doesn't declare one.
+static func roll_gold(monster: Dictionary, rng: RandomNumberGenerator) -> int:
+	var g: Dictionary = monster.get("gold", {"min": 0, "max": 0})
+	return rng.randi_range(int(g["min"]), int(g["max"]))
+
+
 ## Total XP needed to reach `level` (1-indexed; level 1 = 0 xp).
 static func xp_to_reach(level: int) -> int:
 	ensure_loaded()
@@ -156,10 +197,20 @@ static func validate() -> Array[String]:
 					errors.append("%s recipe %s: passive_effect has an unknown stat %s" % [wid, r["id"], effect["stat"]])
 	for zid in zones:
 		var zn: Dictionary = zones[zid]
+		if zn.get("monsters", []).is_empty():
+			errors.append("zone %s: has no regular monsters" % zid)
 		for m in zn.get("monsters", []):
 			for drop in m.get("loot", []):
 				if not goods.has(drop["good"]):
 					errors.append("zone %s monster %s: unknown loot good %s" % [zid, m["id"], drop["good"]])
+			if not m.has("weight") or int(m["weight"]) <= 0:
+				errors.append("zone %s monster %s: needs a positive weight" % [zid, m["id"]])
+			if not m.has("level") or int(m["level"]) <= 0:
+				errors.append("zone %s monster %s: needs a positive level" % [zid, m["id"]])
+			if m.has("pack") and int(m["pack"]["min"]) > int(m["pack"]["max"]):
+				errors.append("zone %s monster %s: pack min exceeds max" % [zid, m["id"]])
+			if m.has("gold") and int(m["gold"]["min"]) > int(m["gold"]["max"]):
+				errors.append("zone %s monster %s: gold min exceeds max" % [zid, m["id"]])
 		if zn.has("dungeon"):
 			for drop in zn["dungeon"].get("boss", {}).get("loot", []):
 				if not goods.has(drop["good"]):
