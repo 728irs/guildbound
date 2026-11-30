@@ -28,6 +28,7 @@ scripts/core/larder.gd         Larder: the Tavern's food slots, hourly consumpti
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows.
 scripts/ui/debug_browser.gd    The current res://scenes/main.tscn -- a Melvor-style debug browser (Classes/Wings/Zones/Progression/Updater tabs) over the real data. Placeholder for actual game UI.
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
+installer/guildbound.iss  Inno Setup script for Guildbound-Setup.exe, compiled on a windows-latest CI runner -- see "Building & releasing".
 tests/run_tests.gd        Headless tests covering all of the above.
 DESIGN.md                 Design doc: pitch, classes, combat, gambits, wings, the Larder, zones/dungeons, pacing, open questions.
 ```
@@ -53,12 +54,28 @@ releasing.
 **To ship a release:**
 1. Bump the version in `data/version.json`.
 2. Commit, then tag that commit `vX.Y.Z` (matching the file exactly) and push the tag.
-3. `.github/workflows/release.yml` picks it up: runs the tests, exports the
-   Windows build, zips it as `Guildbound-windows.zip`, and attaches it to a
-   new GitHub Release for that tag. If the tag and `data/version.json`
-   don't match, the workflow fails before wasting an export.
+3. `.github/workflows/release.yml` picks it up, as two jobs:
+   - `release` (Linux): runs the tests, exports the Windows build, zips it
+     as `Guildbound-windows.zip`, uploads it as a build artifact, and
+     publishes a new GitHub Release for the tag with that zip attached.
+     If the tag and `data/version.json` don't match, it fails before
+     wasting an export.
+   - `installer` (Windows, runs after `release`): downloads that same
+     build artifact and compiles `installer/guildbound.iss` with Inno
+     Setup (preinstalled on GitHub's `windows-latest` runners) into
+     `Guildbound-Setup.exe` — Program Files install, Start Menu +
+     optional desktop shortcut, a real uninstaller — then uploads it to
+     the same release. **This job has never actually run** (it needs a
+     real Windows runner, which this dev container isn't); verify the
+     first real tag push before assuming it works.
 4. `.github/workflows/tests.yml` separately runs the headless suite on
    every push/PR, tag or not.
+
+The installer and the auto-update zip serve different purposes and are
+named so `Updater.gd`'s "windows" substring match can't confuse them:
+`Guildbound-windows.zip` is what the in-game updater downloads and
+self-installs over an existing copy; `Guildbound-Setup.exe` (no "windows"
+in the name) is for a person's first install, from the Releases page.
 
 **In-game updates** (`scripts/core/updater.gd`, surfaced in the debug
 browser's Updater tab): on request, it hits
@@ -79,5 +96,6 @@ fast-resolution, the Farming/Herb plot *cap* actually being enforced
 (today's plot bonus numbers are tracked but nothing limits station count
 against them), the "shared Faith pool" between Cleric and Paladin that
 DESIGN.md describes (each currently builds its own Faith independently —
-see `combat_engine.gd`'s `_deal_damage`), and a verified-on-real-Windows
-auto-update install step (see "Building & releasing").
+see `combat_engine.gd`'s `_deal_damage`), a verified-on-real-Windows
+auto-update install step, and a verified-to-actually-run `installer` CI
+job (see "Building & releasing" for both).

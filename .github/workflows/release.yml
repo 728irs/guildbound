@@ -4,7 +4,10 @@ name: Release
 # the Windows export and publish it as a GitHub Release. Updater.gd checks
 # this repo's "latest release" API and looks for "windows" in an asset's
 # filename -- see scripts/core/updater.gd and DESIGN.md's "Building &
-# releasing" section.
+# releasing" section. The installer (Guildbound-Setup.exe, from the
+# "installer" job below) deliberately has no "windows" in its name so it's
+# never mistaken for that asset -- it's for a human's first install, not
+# the in-game auto-updater, which wants the portable zip.
 
 on:
   push:
@@ -59,8 +62,47 @@ jobs:
           cd build/windows
           zip -r ../../Guildbound-windows.zip .
 
+      - name: Upload the raw build for the installer job
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: build/windows
+
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           files: Guildbound-windows.zip
           generate_release_notes: true
+
+  installer:
+    needs: release
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download the build from the release job
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-build
+          path: build/windows
+
+      - name: Compile the installer
+        shell: pwsh
+        run: |
+          # Inno Setup ships preinstalled on windows-latest runners, but
+          # fall back to its default install path if it's not on PATH --
+          # this hasn't been run for real yet, so fail with a clear
+          # message rather than a cryptic one if that assumption is wrong.
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not (Test-Path $iscc)) {
+            throw "ISCC.exe not found on PATH or at the default install path -- Inno Setup may not be preinstalled on this runner image."
+          }
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          & $iscc "/DAppVersion=$version" "installer\guildbound.iss"
+
+      - name: Upload the installer to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.ref_name }}" "installer\dist\Guildbound-Setup.exe"
