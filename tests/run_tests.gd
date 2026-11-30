@@ -602,11 +602,14 @@ func test_gain_xp_levels_up_and_respects_the_cap() -> void:
 
 func test_game_state_recruit_builds_a_full_party() -> void:
 	var gs := GameState.new()
-	for id in ["warrior", "guardian", "monk", "mage", "cleric", "ranger"]:
-		check(not gs.is_party_full(), "party isn't full before the 6th recruit")
-		gs.recruit(id)
-	check(gs.is_party_full(), "party is full after recruiting 6")
-	check(gs.has_class("warrior") and not gs.has_class("alchemist"), "has_class reflects who's actually in")
+	check(gs.party_slots() == 10, "party slots match the 10 classes, one each")
+	var ids: Array = GameDB.classes.keys()
+	ids.sort()
+	for i in range(ids.size()):
+		check(not gs.is_party_full(), "party isn't full before the last recruit")
+		gs.recruit(ids[i])
+	check(gs.is_party_full(), "party is full after recruiting one of every class")
+	check(gs.has_class("warrior") and gs.has_class("alchemist"), "has_class reflects who's actually in -- everyone, since slots == class count")
 
 
 func test_game_state_build_formation_matches_party() -> void:
@@ -669,9 +672,9 @@ func test_game_screen_full_playthrough_smoke() -> void:
 	screen._ready()   # called directly: this harness quits before the engine would ever fire NOTIFICATION_READY on its own
 	check(screen.mode == screen.Mode.PARTY_SETUP, "starts in party setup")
 
-	for id in ["warrior", "guardian", "monk", "mage", "cleric", "ranger"]:
+	for id in GameDB.classes.keys():
 		screen._on_class_picked(id)
-	check(screen.game_state.is_party_full(), "party filled via simulated class picks")
+	check(screen.game_state.is_party_full(), "party filled via simulated class picks (one of each, now all 10)")
 
 	screen._set_mode(screen.Mode.VILLAGE)
 	check(screen.mode == screen.Mode.VILLAGE, "moved to the village")

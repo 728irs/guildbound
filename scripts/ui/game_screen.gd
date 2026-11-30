@@ -111,7 +111,7 @@ func _build_party_setup_panel() -> Control:
 	scroll.add_child(panel)
 
 	var title := Label.new()
-	title.text = "Pick your 6-person party -- one of each class"
+	title.text = "Recruit your %d-person party -- one of each class" % game_state.party_slots()
 	title.add_theme_font_size_override("font_size", 22)
 	panel.add_child(title)
 

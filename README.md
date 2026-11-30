@@ -51,7 +51,8 @@ Progression/Updater data tables instead.
 
 ## First playable build
 
-Party setup (pick 6 of the 10 classes, one each) -> Frontier Village (staff
+Party setup (recruit all 10 classes, one each -- party slots now equal the
+class count, so there's no subset to pick) -> Frontier Village (staff
 wings, stock the Larder, watch gold/production tick in the background even
 on other screens) -> pick a Wolfsedge Woods lair -> a real, running
 `CombatEngine` battle (HP bars, a live combat log) -> loot and XP paid out

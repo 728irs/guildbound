@@ -4,7 +4,7 @@
   "base_wing_tick_seconds": 3.0,
   "offline_cap_hours": 24,
   "party": {
-    "core_slots": 6,
+    "core_slots": 10,
     "summon_cap_per_member": 1
   },
   "tactics": {

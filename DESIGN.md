@@ -11,7 +11,7 @@ job classes, each with one unique mechanic) + Final Fantasy XII's tactic system
 ## Pitch
 
 You run a mercenary guild based out of **Frontier Village**, your home base.
-You recruit named members through story quests, slot them into a 6-person
+You recruit named members through story quests, slot them into a 10-person
 party split across a front and back line, write each of them a
 standing-orders list (a tactic) instead of controlling them turn by turn,
 and send the party off to auto-battle zones — on screen or while you're away.
@@ -25,10 +25,12 @@ guild's wings gear the party, the party's loot and bounty gold funds the guild.
 
 ## Party & Formation
 
-* **6 party slots**, split into a **front line** and **back line** (not
-  necessarily 3/3 — formation is editable, each line holds 1–5 members as long
-  as the two lines sum to the party's current cap).
-* **Summon/pet slots are separate from the 6.** Engineer gadgets, conjured
+* **10 party slots**, one per class (one Warrior, one Mage, and so on —
+  see Classes below) — not a pick, since there are exactly 10 classes, 5
+  front-line and 5 back-line, matching the slot split one-for-one. Formation
+  is still editable within that: not necessarily 5/5, each line holds
+  1–9 members as long as the two lines sum to 10.
+* **Summon/pet slots are separate from the 10.** Engineer gadgets, conjured
   allies, etc. occupy their own extra slots, appended to whichever line their
   source member is standing in. They don't take a recruit's seat.
 * **One active summon per summoning member.** Each party member who can
@@ -134,7 +136,7 @@ wing:
 * **Named party members** arrive through story quests run out of the Tavern,
   Octopath-style — each with a short recruitment vignette, a fixed starting
   class, and their own small personal side-quest line, not a random unlock.
-  These are the only ones who ever fill the 6 combat slots.
+  These are the only ones who ever fill the 10 combat slots (one per class).
 * **Generic mercenaries** (unnamed, randomized stats within a class) can be
   hired at the Tavern for gold once it's upgraded enough. They're guild
   assets, not party members — they staff the other four production wings
@@ -191,7 +193,7 @@ bonus — not just whoever's out fighting. Multiple occupied slots stack.
 
 The roster eats through it passively: **1 unit of food consumed per hour,
 per guild member**, drawn from each occupied slot independently (so a
-6-member roster burns 6 units/hour out of each stocked slot). Once a slot's
+10-member roster burns 10 units/hour out of each stocked slot). Once a slot's
 stock hits zero it goes inert — no bonus, no further consumption — until
 restocked from Cooking's output.
 
@@ -298,6 +300,10 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
 
 ## Resolved
 
+* **Party size is 10, one of each class** (5 front-line, 5 back-line) —
+  not a 6-of-10 pick. Since slots now equal the class count exactly,
+  "recruiting" is really just "recruit everyone"; the real choice left is
+  formation (who's in front vs back), not who makes the cut.
 * **First playable build**: level cap temporarily dropped to 10
   (`data/progression.json`), and only Wolfsedge Woods' Lair 1 and Lair 2
   are selectable for now — Lair 3 (Werewolf, lvl 11) and the dungeon
