@@ -3,56 +3,84 @@
     {
       "id": "wolfsedge_woods",
       "name": "Wolfsedge Woods",
-      "level_range": [1, 10],
-      "monsters": [
-        {
-          "id": "brush_rat", "name": "Brush Rat", "level": 1, "weight": 30,
-          "pack": {"min": 2, "max": 4},
-          "stats": {"hp": 6, "atk": 2, "def": 0, "mag": 0, "mdf": 0, "spe": 6},
-          "gold": {"min": 1, "max": 3},
-          "loot": []
-        },
-        {
-          "id": "wolf_pup", "name": "Wolf Pup", "level": 3, "weight": 25,
-          "pack": {"min": 1, "max": 3},
-          "stats": {"hp": 14, "atk": 4, "def": 1, "mag": 0, "mdf": 1, "spe": 8},
-          "gold": {"min": 2, "max": 5},
+      "level_range": [2, 15],
+      "bestiary": {
+        "wolf": {
+          "name": "Wolf", "level": 2,
+          "stats": {"hp": 10, "atk": 3, "def": 1, "mag": 0, "mdf": 0, "spe": 8},
           "loot": [
-            {"good": "wolf_meat", "chance": 0.3, "min": 1, "max": 1}
+            {"good": "wolf_meat", "chance": 1.0, "min": 1, "max": 1},
+            {"good": "light_leather", "chance": 0.3, "min": 1, "max": 1}
+          ]
+        },
+        "alpha_wolf": {
+          "name": "Alpha Wolf", "level": 5,
+          "stats": {"hp": 16, "atk": 5, "def": 2, "mag": 0, "mdf": 1, "spe": 9},
+          "loot": [
+            {"good": "wolf_meat", "chance": 1.0, "min": 1, "max": 2},
+            {"good": "light_leather", "chance": 0.6, "min": 1, "max": 1},
+            {"good": "wolf_pelt", "chance": 0.2, "min": 1, "max": 1}
+          ]
+        },
+        "bear": {
+          "name": "Bear", "level": 8,
+          "stats": {"hp": 30, "atk": 8, "def": 4, "mag": 0, "mdf": 2, "spe": 5},
+          "loot": [
+            {"good": "bear_meat", "chance": 1.0, "min": 1, "max": 2},
+            {"good": "thick_hide", "chance": 0.5, "min": 1, "max": 1}
+          ]
+        },
+        "werewolf": {
+          "name": "Werewolf", "level": 11,
+          "stats": {"hp": 38, "atk": 11, "def": 4, "mag": 0, "mdf": 3, "spe": 10},
+          "loot": [
+            {"good": "wolf_meat", "chance": 1.0, "min": 2, "max": 3},
+            {"good": "heavy_pelt", "chance": 0.4, "min": 1, "max": 1}
+          ]
+        }
+      },
+      "lairs": [
+        {
+          "id": "lair_1", "name": "Wolfsedge Outskirts",
+          "encounters": [
+            {"monster": "wolf", "weight": 65, "pack": {"min": 1, "max": 3}},
+            {"monster": "alpha_wolf", "weight": 35, "pack": {"min": 1, "max": 1}}
           ]
         },
         {
-          "id": "wolf", "name": "Wolf", "level": 6, "weight": 30,
-          "pack": {"min": 1, "max": 2},
-          "stats": {"hp": 24, "atk": 6, "def": 2, "mag": 0, "mdf": 1, "spe": 9},
-          "gold": {"min": 4, "max": 8},
-          "loot": [
-            {"good": "wolf_meat", "chance": 0.6, "min": 1, "max": 2}
+          "id": "lair_2", "name": "Wolfsedge Hollow",
+          "encounters": [
+            {"monster": "wolf", "weight": 45, "pack": {"min": 1, "max": 2}},
+            {"monster": "alpha_wolf", "weight": 30, "pack": {"min": 1, "max": 1}},
+            {"monster": "bear", "weight": 25, "pack": {"min": 1, "max": 1}}
           ]
         },
         {
-          "id": "timber_wolf", "name": "Timber Wolf", "level": 9, "weight": 15,
-          "pack": {"min": 1, "max": 1},
-          "stats": {"hp": 40, "atk": 9, "def": 3, "mag": 0, "mdf": 2, "spe": 10},
-          "gold": {"min": 8, "max": 14},
-          "loot": [
-            {"good": "wolf_meat", "chance": 0.7, "min": 2, "max": 3},
-            {"good": "wolf_pelt", "chance": 0.35, "min": 1, "max": 1}
+          "id": "lair_3", "name": "Wolfsedge Depths",
+          "encounters": [
+            {"monster": "alpha_wolf", "weight": 35, "pack": {"min": 1, "max": 2}},
+            {"monster": "bear", "weight": 35, "pack": {"min": 1, "max": 1}},
+            {"monster": "werewolf", "weight": 30, "pack": {"min": 1, "max": 1}}
           ]
         }
       ],
       "dungeon": {
         "id": "wolfsedge_den",
         "name": "The Wolfsedge Den",
+        "escorts": [
+          {"monster": "bear", "count": 2},
+          {"monster": "werewolf", "count": 2}
+        ],
         "boss": {
-          "id": "alpha_wolf",
-          "name": "Alpha Wolf",
-          "level": 12,
-          "stats": {"hp": 120, "atk": 10, "def": 4, "mag": 0, "mdf": 3, "spe": 11},
-          "gold": {"min": 40, "max": 60},
+          "id": "alpha_werewolf",
+          "name": "Alpha Werewolf",
+          "level": 15,
+          "stats": {"hp": 90, "atk": 14, "def": 6, "mag": 2, "mdf": 5, "spe": 12},
+          "summons": ["wolf", "werewolf"],
           "loot": [
-            {"good": "wolf_meat", "chance": 1.0, "min": 3, "max": 5},
-            {"good": "wolf_pelt", "chance": 1.0, "min": 2, "max": 3}
+            {"good": "wolf_meat", "chance": 1.0, "min": 4, "max": 6},
+            {"good": "heavy_pelt", "chance": 1.0, "min": 2, "max": 3},
+            {"good": "thick_hide", "chance": 1.0, "min": 1, "max": 2}
           ]
         }
       },
@@ -66,6 +94,10 @@
   ],
   "loot_goods": [
     {"id": "wolf_meat", "name": "Wolf Meat", "sell_price": 4},
-    {"id": "wolf_pelt", "name": "Wolf Pelt", "sell_price": 12}
+    {"id": "light_leather", "name": "Light Leather", "sell_price": 5},
+    {"id": "wolf_pelt", "name": "Wolf Pelt", "sell_price": 12},
+    {"id": "bear_meat", "name": "Bear Meat", "sell_price": 5},
+    {"id": "thick_hide", "name": "Thick Hide", "sell_price": 8},
+    {"id": "heavy_pelt", "name": "Heavy Pelt", "sell_price": 16}
   ]
 }

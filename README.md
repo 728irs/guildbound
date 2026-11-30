@@ -13,10 +13,10 @@ shared code or data.
 ## Layout
 ```
 data/classes.json         The 10 playable classes: stats, resource, skills, which guild wing feeds them.
-data/guild_wings.json     The 6 wings and their recipes (inputs/seconds/sell price/passive_effect) -- Tavern (recruitment + Cooking) plus 5 production wings.
-data/zones.json           Battle zones: weighted monster pool (level/pack/gold/loot), dungeon boss, and the clear_reward it permanently unlocks.
+data/guild_wings.json     The 7 wings and their recipes (inputs/seconds/sell price/passive_effect) -- Tavern (recruitment + Cooking), Tailoring (light/medium gear) + 5 others.
+data/zones.json           Battle zones: a bestiary, escalating lairs (weighted encounters drawn from it), a dungeon (fixed escorts + a boss with its own summons), and the clear_reward the dungeon permanently unlocks.
 data/progression.json     Level cap, tick speeds, party/gambit slot limits, Tavern food-slot & plot config.
-scripts/core/game_db.gd        Loads/validates the JSON above; the Melvor-shaped XP curve; the merged goods registry; roll_monster/roll_pack_size/roll_loot/roll_gold.
+scripts/core/game_db.gd        Loads/validates the JSON above; the Melvor-shaped XP curve; the merged goods registry; roll_monster/roll_pack_size/roll_loot/roll_gold/dungeon_escorts/roll_boss_summon.
 scripts/core/combatant.gd      One fighter (recruit, pet, or monster): stats, resource, skills, food bonuses.
 scripts/core/formation.gd      One side's front line / back line / summon slots.
 scripts/core/gambit.gd         One standing-orders rule: condition -> target rule -> skill.

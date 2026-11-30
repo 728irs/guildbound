@@ -15,6 +15,7 @@
       "recipes": [
         {"id": "wheat", "name": "Wheat", "seconds": 3, "sell_price": 1, "inputs": {}},
         {"id": "potato", "name": "Potato", "seconds": 4, "sell_price": 1, "inputs": {}},
+        {"id": "flax", "name": "Flax", "seconds": 4, "sell_price": 1, "inputs": {}},
         {"id": "herb_bundle", "name": "Herb Bundle", "seconds": 6, "sell_price": 3, "inputs": {}, "tags": ["herb"]},
         {"id": "ration", "name": "Ration", "seconds": 9, "sell_price": 6, "inputs": {"wheat": 2}},
         {"id": "wild_herb", "name": "Wild Herb", "seconds": 5, "sell_price": 4, "inputs": {}, "tags": ["herb"], "requires_zone_clear": "wolfsedge_woods"}
@@ -35,6 +36,15 @@
         {"id": "iron_ingot", "name": "Iron Ingot", "seconds": 4, "sell_price": 2, "inputs": {}},
         {"id": "plate_armor", "name": "Plate Armor", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}},
         {"id": "longsword", "name": "Longsword", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}}
+      ]
+    },
+    {
+      "id": "tailoring", "name": "Tailoring", "feeds": ["mage", "cleric", "ranger", "engineer", "alchemist", "monk"],
+      "recipes": [
+        {"id": "cloth", "name": "Cloth", "seconds": 5, "sell_price": 3, "inputs": {"flax": 2}},
+        {"id": "padded_vest", "name": "Padded Vest", "seconds": 10, "sell_price": 16, "inputs": {"cloth": 4}},
+        {"id": "leather_jerkin", "name": "Leather Jerkin", "seconds": 12, "sell_price": 20, "inputs": {"light_leather": 4}},
+        {"id": "trim_kit", "name": "Trim Kit", "seconds": 10, "sell_price": 15, "inputs": {"cloth": 2, "light_leather": 1}}
       ]
     },
     {

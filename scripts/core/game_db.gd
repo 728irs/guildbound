@@ -98,34 +98,58 @@ static func good(id: String) -> Dictionary:
 	return goods[id]
 
 
-## Picks one monster from a zone's regular encounter table, weighted by
-## "weight" -- the zone's dungeon boss is never returned here, it's a
-## separate one-time fight (see zone(id)["dungeon"]).
-static func roll_monster(zone_id: String, rng: RandomNumberGenerator) -> Dictionary:
-	var monsters: Array = zone(zone_id)["monsters"]
+## One zone's bestiary entry -- level/stats/loot for a species that can turn
+## up in its lairs, its dungeon's escorts, or a dungeon boss's summons.
+static func monster(zone_id: String, monster_id: String) -> Dictionary:
+	ensure_loaded()
+	var bestiary: Dictionary = zone(zone_id)["bestiary"]
+	assert(bestiary.has(monster_id), "Unknown monster %s in zone %s" % [monster_id, zone_id])
+	var m: Dictionary = bestiary[monster_id].duplicate()
+	m["id"] = monster_id
+	return m
+
+
+static func _lair(zone_id: String, lair_id: String) -> Dictionary:
+	for l in zone(zone_id)["lairs"]:
+		if l["id"] == lair_id:
+			return l
+	assert(false, "Unknown lair %s in zone %s" % [lair_id, zone_id])
+	return {}
+
+
+## Picks one monster from a lair's weighted encounter table (see
+## data/zones.json's "lairs") and returns its full bestiary entry with that
+## encounter's "pack" range merged in. A zone's dungeon is a separate,
+## one-time fight -- see dungeon_escorts() and zone(id)["dungeon"]["boss"].
+static func roll_monster(zone_id: String, lair_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var encounters: Array = _lair(zone_id, lair_id)["encounters"]
 	var total := 0
-	for m in monsters:
-		total += int(m["weight"])
+	for e in encounters:
+		total += int(e["weight"])
 	var roll := rng.randi_range(1, total)
-	for m in monsters:
-		roll -= int(m["weight"])
+	var picked: Dictionary = encounters[0]
+	for e in encounters:
+		roll -= int(e["weight"])
 		if roll <= 0:
-			return m
-	return monsters[0]
+			picked = e
+			break
+	var resolved := monster(zone_id, picked["monster"])
+	resolved["pack"] = picked.get("pack", {"min": 1, "max": 1})
+	return resolved
 
 
 ## How many of a monster show up together this encounter (its "pack" range,
 ## or a solitary 1 if it doesn't declare one).
-static func roll_pack_size(monster: Dictionary, rng: RandomNumberGenerator) -> int:
-	var pack: Dictionary = monster.get("pack", {"min": 1, "max": 1})
+static func roll_pack_size(monster_data: Dictionary, rng: RandomNumberGenerator) -> int:
+	var pack: Dictionary = monster_data.get("pack", {"min": 1, "max": 1})
 	return rng.randi_range(int(pack["min"]), int(pack["max"]))
 
 
 ## Rolls a monster's (or boss's) loot table independently per entry, each at
 ## its own "chance". Returns good id -> quantity for whatever actually dropped.
-static func roll_loot(monster: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
+static func roll_loot(monster_data: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 	var drops := {}
-	for entry in monster.get("loot", []):
+	for entry in monster_data.get("loot", []):
 		if rng.randf() <= float(entry["chance"]):
 			var qty := rng.randi_range(int(entry["min"]), int(entry["max"]))
 			drops[entry["good"]] = drops.get(entry["good"], 0) + qty
@@ -133,10 +157,31 @@ static func roll_loot(monster: Dictionary, rng: RandomNumberGenerator) -> Dictio
 
 
 ## Bounty gold for defeating one of this monster (or boss) -- its "gold"
-## range, or 0 if it doesn't declare one.
-static func roll_gold(monster: Dictionary, rng: RandomNumberGenerator) -> int:
-	var g: Dictionary = monster.get("gold", {"min": 0, "max": 0})
+## range, or 0 if it doesn't declare one. Nothing in Wolfsedge Woods uses
+## this (animals don't drop gold -- see DESIGN.md), but it's here for a
+## later zone with actual bounty-paying targets.
+static func roll_gold(monster_data: Dictionary, rng: RandomNumberGenerator) -> int:
+	var g: Dictionary = monster_data.get("gold", {"min": 0, "max": 0})
 	return rng.randi_range(int(g["min"]), int(g["max"]))
+
+
+## A dungeon's fixed escort mobs (not rolled -- always the same lineup),
+## each resolved to its full bestiary entry alongside how many show up.
+static func dungeon_escorts(zone_id: String) -> Array:
+	ensure_loaded()
+	var result := []
+	for e in zone(zone_id)["dungeon"].get("escorts", []):
+		result.append({"monster": monster(zone_id, e["monster"]), "count": int(e["count"])})
+	return result
+
+
+## Picks one of the dungeon boss's reinforcement species at random -- see
+## zone(id)["dungeon"]["boss"]["summons"] (bestiary ids the boss can call in
+## mid-fight, e.g. Alpha Werewolf summoning wolves and werewolves).
+static func roll_boss_summon(zone_id: String, rng: RandomNumberGenerator) -> Dictionary:
+	var options: Array = zone(zone_id)["dungeon"]["boss"].get("summons", [])
+	assert(not options.is_empty(), "Zone %s's boss has no summons declared" % zone_id)
+	return monster(zone_id, options[rng.randi_range(0, options.size() - 1)])
 
 
 ## Total XP needed to reach `level` (1-indexed; level 1 = 0 xp).
@@ -197,24 +242,51 @@ static func validate() -> Array[String]:
 					errors.append("%s recipe %s: passive_effect has an unknown stat %s" % [wid, r["id"], effect["stat"]])
 	for zid in zones:
 		var zn: Dictionary = zones[zid]
-		if zn.get("monsters", []).is_empty():
-			errors.append("zone %s: has no regular monsters" % zid)
-		for m in zn.get("monsters", []):
-			for drop in m.get("loot", []):
-				if not goods.has(drop["good"]):
-					errors.append("zone %s monster %s: unknown loot good %s" % [zid, m["id"], drop["good"]])
-			if not m.has("weight") or int(m["weight"]) <= 0:
-				errors.append("zone %s monster %s: needs a positive weight" % [zid, m["id"]])
-			if not m.has("level") or int(m["level"]) <= 0:
-				errors.append("zone %s monster %s: needs a positive level" % [zid, m["id"]])
-			if m.has("pack") and int(m["pack"]["min"]) > int(m["pack"]["max"]):
-				errors.append("zone %s monster %s: pack min exceeds max" % [zid, m["id"]])
-			if m.has("gold") and int(m["gold"]["min"]) > int(m["gold"]["max"]):
-				errors.append("zone %s monster %s: gold min exceeds max" % [zid, m["id"]])
+		var bestiary: Dictionary = zn.get("bestiary", {})
+		for mid in bestiary:
+			var m: Dictionary = bestiary[mid]
+			_validate_statted_thing(errors, "zone %s monster %s" % [zid, mid], m)
+		if zn.get("lairs", []).is_empty():
+			errors.append("zone %s: has no lairs" % zid)
+		for lair in zn.get("lairs", []):
+			if lair.get("encounters", []).is_empty():
+				errors.append("zone %s lair %s: has no encounters" % [zid, lair["id"]])
+			for e in lair.get("encounters", []):
+				if not bestiary.has(e["monster"]):
+					errors.append("zone %s lair %s: unknown monster %s" % [zid, lair["id"], e["monster"]])
+				if not e.has("weight") or int(e["weight"]) <= 0:
+					errors.append("zone %s lair %s: an encounter needs a positive weight" % [zid, lair["id"]])
+				if e.has("pack") and int(e["pack"]["min"]) > int(e["pack"]["max"]):
+					errors.append("zone %s lair %s: an encounter's pack min exceeds max" % [zid, lair["id"]])
 		if zn.has("dungeon"):
-			for drop in zn["dungeon"].get("boss", {}).get("loot", []):
-				if not goods.has(drop["good"]):
-					errors.append("zone %s dungeon: unknown loot good %s" % [zid, drop["good"]])
+			var dungeon: Dictionary = zn["dungeon"]
+			for escort in dungeon.get("escorts", []):
+				if not bestiary.has(escort["monster"]):
+					errors.append("zone %s dungeon: unknown escort monster %s" % [zid, escort["monster"]])
+				if int(escort.get("count", 0)) <= 0:
+					errors.append("zone %s dungeon: escort %s needs a positive count" % [zid, escort.get("monster", "?")])
+			var boss: Dictionary = dungeon.get("boss", {})
+			_validate_statted_thing(errors, "zone %s dungeon boss" % zid, boss)
+			for summon_id in boss.get("summons", []):
+				if not bestiary.has(summon_id):
+					errors.append("zone %s dungeon boss: summons unknown monster %s" % [zid, summon_id])
 		if zn.has("clear_reward") and zn["clear_reward"].has("mine_good") and not goods.has(zn["clear_reward"]["mine_good"]):
 			errors.append("zone %s: clear_reward references unknown good %s" % [zid, zn["clear_reward"]["mine_good"]])
 	return errors
+
+
+## Shared checks for anything with level/stats/loot: a zone bestiary entry
+## or a dungeon boss.
+static func _validate_statted_thing(errors: Array[String], label: String, thing: Dictionary) -> void:
+	if not thing.has("level") or int(thing["level"]) <= 0:
+		errors.append("%s: needs a positive level" % label)
+	for k in STAT_KEYS:
+		if not thing.get("stats", {}).has(k):
+			errors.append("%s: missing stat %s" % [label, k])
+	for drop in thing.get("loot", []):
+		if not goods.has(drop["good"]):
+			errors.append("%s: unknown loot good %s" % [label, drop["good"]])
+		if float(drop.get("chance", -1)) < 0.0 or float(drop.get("chance", -1)) > 1.0:
+			errors.append("%s: loot chance for %s must be 0-1" % [label, drop.get("good", "?")])
+		if int(drop.get("min", 1)) > int(drop.get("max", 1)):
+			errors.append("%s: loot %s has min > max" % [label, drop.get("good", "?")])

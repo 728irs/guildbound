@@ -33,7 +33,7 @@ func test_data_is_consistent() -> void:
 		print("  data: ", e)
 	check(errors.is_empty(), "data validation")
 	check(GameDB.classes.size() == 10, "ten classes")
-	check(GameDB.wings.size() == 6, "six guild wings")
+	check(GameDB.wings.size() == 7, "seven guild wings")
 	var fronts := 0
 	var backs := 0
 	for c in GameDB.classes.values():
@@ -270,8 +270,8 @@ func test_goods_registry_merges_recipes_and_loot() -> void:
 
 func test_zone_has_a_dungeon_and_clear_reward() -> void:
 	var z := GameDB.zone("wolfsedge_woods")
-	check(z["level_range"][0] == 1 and z["level_range"][1] == 10, "Wolfsedge Woods is levels 1-10")
-	check(z["dungeon"]["boss"]["name"] == "Alpha Wolf", "the zone's dungeon has a named boss")
+	check(z["level_range"][0] == 2 and z["level_range"][1] == 15, "Wolfsedge Woods is levels 2-15")
+	check(z["dungeon"]["boss"]["name"] == "Alpha Werewolf", "the zone's dungeon has a named boss")
 	var reward: Dictionary = z["clear_reward"]
 	check(reward["mine_good"] == "iron_ore", "clearing the dungeon opens an iron ore mine")
 	check(reward["farming_plots"] == 1 and reward["herb_plots"] == 1, "clearing the dungeon grants both plot bonuses")
@@ -352,67 +352,140 @@ func test_larder_partial_consumption_leaves_remaining_stock() -> void:
 	check(absf(larder.slots[0]["stock"] - 8.0) < 0.001, "exactly 2 units were drawn for a 2-member roster over 1 hour")
 
 
-func test_zone_monster_pool_has_four_weighted_entries() -> void:
-	var monsters: Array = GameDB.zone("wolfsedge_woods")["monsters"]
-	check(monsters.size() == 4, "Wolfsedge Woods has four regular monster types")
-	var total_weight := 0
+func test_zone_bestiary_has_four_species_with_climbing_levels() -> void:
+	var bestiary: Dictionary = GameDB.zone("wolfsedge_woods")["bestiary"]
+	check(bestiary.size() == 4, "Wolfsedge Woods has four bestiary entries (Brush Rat is cut)")
 	var levels: Array = []
-	for m in monsters:
-		total_weight += int(m["weight"])
-		levels.append(int(m["level"]))
-	check(total_weight == 100, "weights add up to a clean 100 for easy percentage reasoning")
-	check(levels == [1, 3, 6, 9], "monster levels climb across the zone's 1-10 range")
+	for id in ["wolf", "alpha_wolf", "bear", "werewolf"]:
+		check(bestiary.has(id), "%s is in the bestiary" % id)
+		levels.append(int(bestiary[id]["level"]))
+	check(levels == [2, 5, 8, 11], "species levels climb Wolf < Alpha Wolf < Bear < Werewolf")
 
 
-func test_roll_monster_respects_weights() -> void:
+func test_lairs_escalate_and_drop_plain_wolf_by_the_last() -> void:
+	var z := GameDB.zone("wolfsedge_woods")
+	check(z["lairs"].size() == 3, "Wolfsedge Woods has three lairs")
+	var lair1_species := _encounter_species(z["lairs"][0])
+	var lair2_species := _encounter_species(z["lairs"][1])
+	var lair3_species := _encounter_species(z["lairs"][2])
+	check(lair1_species == ["wolf", "alpha_wolf"], "Lair 1 is Wolf + Alpha Wolf only")
+	check(lair2_species == ["wolf", "alpha_wolf", "bear"], "Lair 2 adds Bear on top of Lair 1's mix")
+	check(lair3_species == ["alpha_wolf", "bear", "werewolf"], "Lair 3 adds Werewolf and drops plain Wolf")
+
+
+func _encounter_species(lair: Dictionary) -> Array:
+	var ids: Array = []
+	for e in lair["encounters"]:
+		ids.append(e["monster"])
+	return ids
+
+
+func test_roll_monster_respects_weights_within_a_lair() -> void:
 	var rng := _rng(7)
 	var counts := {}
 	var rolls := 4000
 	for i in range(rolls):
-		var m := GameDB.roll_monster("wolfsedge_woods", rng)
+		var m := GameDB.roll_monster("wolfsedge_woods", "lair_1", rng)
 		counts[m["id"]] = counts.get(m["id"], 0) + 1
-	# Brush Rat is weight 30/100 -- expect ~30%, allow a generous band since
-	# this is a statistical check, not an exact one.
-	var brush_rat_share := float(counts.get("brush_rat", 0)) / rolls
-	check(brush_rat_share > 0.22 and brush_rat_share < 0.38, "Brush Rat's ~30%% weight shows up roughly in 4000 rolls (got %.2f)" % brush_rat_share)
-	check(counts.size() == 4, "all four monster types turned up across 4000 rolls")
+	check(counts.size() == 2, "Lair 1's roll only ever produces its own two species")
+	# Wolf is weight 65/100 in lair_1 -- expect ~65%, generous band for a statistical check.
+	var wolf_share := float(counts.get("wolf", 0)) / rolls
+	check(wolf_share > 0.55 and wolf_share < 0.75, "Wolf's ~65%% weight shows up roughly in 4000 rolls (got %.2f)" % wolf_share)
+
+
+func test_roll_monster_resolves_full_stats_and_pack() -> void:
+	var rng := _rng(21)
+	var m := GameDB.roll_monster("wolfsedge_woods", "lair_2", rng)
+	check(m.has("stats") and m.has("loot") and m.has("level"), "a rolled encounter carries its full bestiary entry")
+	check(m.has("pack"), "a rolled encounter also carries that lair's pack range for this species")
 
 
 func test_roll_pack_size_stays_within_declared_range() -> void:
 	var rng := _rng(3)
-	var brush_rat: Dictionary = GameDB.zone("wolfsedge_woods")["monsters"][0]
+	var m := GameDB.roll_monster("wolfsedge_woods", "lair_1", rng)
 	for i in range(200):
-		var pack := GameDB.roll_pack_size(brush_rat, rng)
-		check(pack >= 2 and pack <= 4, "Brush Rat's pack size (%d) stays within its declared 2-4 range" % pack)
+		var pack := GameDB.roll_pack_size(m, rng)
+		var expected: Dictionary = m["pack"]
+		check(pack >= int(expected["min"]) and pack <= int(expected["max"]), "pack size (%d) stays within its declared range" % pack)
 
 
 func test_roll_loot_respects_chance_and_range() -> void:
 	var rng := _rng(5)
-	var timber_wolf: Dictionary = GameDB.zone("wolfsedge_woods")["monsters"][3]
-	var saw_wolf_meat := false
-	var saw_no_pelt := false
+	var bear := GameDB.monster("wolfsedge_woods", "bear")
+	var saw_hide := false
+	var saw_no_hide := false
 	for i in range(300):
-		var drops := GameDB.roll_loot(timber_wolf, rng)
-		if drops.has("wolf_meat"):
-			saw_wolf_meat = true
-			check(drops["wolf_meat"] >= 2 and drops["wolf_meat"] <= 3, "Wolf Meat quantity stays within its declared 2-3 range")
-		if not drops.has("wolf_pelt"):
-			saw_no_pelt = true
-	check(saw_wolf_meat, "Wolf Meat (70%% chance) dropped at least once in 300 rolls")
-	check(saw_no_pelt, "Wolf Pelt (35%% chance) also failed to drop at least once in 300 rolls")
+		var drops := GameDB.roll_loot(bear, rng)
+		check(drops["bear_meat"] >= 1 and drops["bear_meat"] <= 2, "guaranteed Bear Meat quantity stays within its declared 1-2 range")
+		if drops.has("thick_hide"):
+			saw_hide = true
+		else:
+			saw_no_hide = true
+	check(saw_hide, "Thick Hide (50%% chance) dropped at least once in 300 rolls")
+	check(saw_no_hide, "Thick Hide (50%% chance) also failed to drop at least once in 300 rolls")
 
 
-func test_roll_gold_stays_within_declared_range() -> void:
-	var rng := _rng(9)
-	var wolf: Dictionary = GameDB.zone("wolfsedge_woods")["monsters"][2]
-	for i in range(200):
-		var gold := GameDB.roll_gold(wolf, rng)
-		check(gold >= 4 and gold <= 8, "Wolf's gold bounty (%d) stays within its declared 4-8 range" % gold)
+func test_each_species_guarantees_its_meat_drop_every_time() -> void:
+	var rng := _rng(13)
+	for id in ["wolf", "alpha_wolf", "werewolf"]:
+		var m := GameDB.monster("wolfsedge_woods", id)
+		for i in range(50):
+			check(GameDB.roll_loot(m, rng).has("wolf_meat"), "%s's 100%% meat chance means every single roll drops some" % m["name"])
+	var bear := GameDB.monster("wolfsedge_woods", "bear")
+	for i in range(50):
+		check(GameDB.roll_loot(bear, rng).has("bear_meat"), "Bear's 100%% meat chance means every single roll drops some")
 
 
-func test_dungeon_boss_has_a_level_and_gold_bounty() -> void:
+func test_no_animal_in_wolfsedge_woods_drops_gold() -> void:
+	var z := GameDB.zone("wolfsedge_woods")
+	var rng := _rng(17)
+	for id in z["bestiary"]:
+		var m: Dictionary = z["bestiary"][id]
+		check(not m.has("gold"), "%s doesn't declare a gold drop -- animals' value is in loot, not bounty" % m["name"])
+		check(GameDB.roll_gold(m, rng) == 0, "roll_gold() on a gold-less monster safely defaults to 0")
+	check(not z["dungeon"]["boss"].has("gold"), "the Alpha Werewolf doesn't declare a gold drop either")
+
+
+func test_dungeon_has_escorts_and_a_boss_with_guaranteed_loot() -> void:
+	var escorts := GameDB.dungeon_escorts("wolfsedge_woods")
+	check(escorts.size() == 2, "the dungeon seats two escort groups")
+	var escort_species := {}
+	for e in escorts:
+		escort_species[e["monster"]["id"]] = e["count"]
+	check(escort_species.get("bear") == 2 and escort_species.get("werewolf") == 2, "2 Bears and 2 Werewolves escort the boss")
+
 	var boss: Dictionary = GameDB.zone("wolfsedge_woods")["dungeon"]["boss"]
-	check(int(boss["level"]) == 12, "the Alpha Wolf is above the zone's regular level range")
+	check(int(boss["level"]) == 15, "the Alpha Werewolf is above every lair's level range")
 	var rng := _rng(11)
-	var gold := GameDB.roll_gold(boss, rng)
-	check(gold >= 40 and gold <= 60, "the boss's gold bounty (%d) stays within its declared 40-60 range" % gold)
+	for i in range(20):
+		var drops := GameDB.roll_loot(boss, rng)
+		check(drops.has("wolf_meat") and drops.has("heavy_pelt") and drops.has("thick_hide"), "the boss's loot table is all guaranteed (100%% chance) drops")
+
+
+func test_boss_summons_only_bestiary_species() -> void:
+	var rng := _rng(23)
+	var seen := {}
+	for i in range(100):
+		var summon := GameDB.roll_boss_summon("wolfsedge_woods", rng)
+		check(summon["id"] == "wolf" or summon["id"] == "werewolf", "the Alpha Werewolf only ever summons Wolves or Werewolves")
+		seen[summon["id"]] = true
+	check(seen.size() == 2, "both summon species turned up across 100 rolls")
+
+
+func test_tailoring_produces_light_gear_from_farmed_flax() -> void:
+	var econ := GuildEconomy.new()
+	econ.assign("farming", "flax")
+	econ.assign("tailoring", "cloth")
+	econ.assign("tailoring", "padded_vest")
+	econ.tick(120.0)
+	check(econ.gold > 0, "flax -> cloth -> Padded Vest sells for gold with nobody touching it")
+	check(econ.stockpile.get("padded_vest", 0) == 0, "finished Padded Vests sell rather than piling up")
+
+
+func test_tailoring_turns_looted_leather_into_a_jerkin() -> void:
+	var econ := GuildEconomy.new()
+	econ.stockpile["light_leather"] = 8   # standing in for combat-looted leather, not yet wired to missions
+	econ.assign("tailoring", "leather_jerkin")
+	econ.tick(24.0)
+	check(econ.stockpile.get("light_leather", 0) < 8, "the Leather Jerkin station actually consumed looted leather")
+	check(econ.gold > 0, "a finished Leather Jerkin sold for gold")

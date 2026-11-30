@@ -15,10 +15,10 @@ You recruit named members through story quests, slot them into a 6-person
 party split across a front and back line, write each of them a
 standing-orders list (a gambit) instead of controlling them turn by turn,
 and send the party off to auto-battle zones — on screen or while you're away.
-Between missions you run Frontier Village itself: six wings — one of them the
-Tavern, where you recruit and cook, the rest turning raw goods into sellable
-gear and consumables — and the gold funds upgrades, recruiting, and gear for
-the party.
+Between missions you run Frontier Village itself: seven wings — one of them
+the Tavern, where you recruit and cook, the rest turning raw goods into
+sellable gear and consumables — and the gold funds upgrades, recruiting, and
+gear for the party.
 
 The two loops (send the party out; run the guild at home) feed each other: the
 guild's wings gear the party, the party's loot and bounty gold funds the guild.
@@ -80,6 +80,27 @@ turn order:
 * Combat resolves the same way whether you're watching it or it's running
   offline — see Progression & Pacing.
 
+## Presentation & UI direction
+
+Two different visual languages for two different screens — nothing below is
+implemented yet (see "Not built yet"), this is the target to build toward:
+
+* **Frontier Village and every management screen (wings, Tavern, Larder,
+  recruitment, inventory) follow Melvor Idle's menu conventions:** a
+  sidebar/tab-driven layout, dense information-first tables and numbers,
+  clean flat icons, minimal animation. The point is legibility and speed —
+  you're scanning production queues and stock counts, not admiring art.
+* **The combat screen looks and plays like Octopath Traveler** — painterly/
+  HD-2D-style backdrops, the party lined up in a row with distinct sprite
+  art per character and per monster, battle UI chrome (HP/MP bars, turn
+  order, floating damage numbers) in that chibi-pixel JRPG style. It's
+  still a pure auto-battler under that skin: no manual command input mid-
+  fight, the gambits from the Gambits section are what's actually "playing"
+  the battle. The Octopath look is for watching the fight, not controlling it.
+* These two languages never mix: nothing in Frontier Village tries to look
+  like a JRPG battle screen, and nothing in combat tries to look like a
+  Melvor skill page.
+
 ## Gambits — the FFXII-style priority list
 
 Each party member has an **ordered list of rules**, evaluated top-to-bottom
@@ -122,7 +143,7 @@ wing:
 
 ## Frontier Village & its wings
 
-Frontier Village is the hub screen — your home base. Six wings, each a
+Frontier Village is the hub screen — your home base. Seven wings, each a
 Melvor-style passive skill: assign an idle guild member (an off-duty party
 member or a hired mercenary, never whoever's out on a mission) to a wing,
 pick a recipe, and it produces on its own timer whether you're watching or
@@ -131,13 +152,23 @@ not.
 | Wing | Makes | Feeds |
 |---|---|---|
 | Tavern | Recruitment (named quests + hired mercenaries), Cooking (dishes) | The whole roster; Cooking turns Farming goods into party consumables |
-| Farming | Food, herbs | Cleric/Monk/Alchemist consumables, Cooking's raw ingredients |
+| Farming | Food, herbs, flax | Cleric/Monk/Alchemist consumables, Cooking's and Tailoring's raw ingredients |
 | Fletching | Arrows, bolts, bows | Ranger ammo & weapons |
-| Blacksmithing | Armor, melee weapons | Warrior/Guardian/Berserker/Paladin gear |
+| Blacksmithing | **Heavy armor and melee weapons only** | Warrior/Guardian/Berserker/Paladin gear |
+| Tailoring | **Light/medium armor (cloth + leather) and gear enhancements** | Mage/Cleric/Ranger/Engineer/Alchemist/Monk gear |
 | Crystalology | Catalysts, gems, enchantments | Mage/Paladin/Alchemist power |
 | Engineering | Gadgets, turret/drone pets | Engineer pets, utility items |
 
-The Tavern is a little different from the other five: instead of a single
+Blacksmithing and Tailoring split gear by weight, not by class list overlap
+— Paladin, for instance, is heavy enough to be Blacksmithing-fed like the
+other front-liners, while every back-line class plus Monk (unarmored,
+front-line but light) goes through Tailoring instead. Tailoring also makes
+**enhancements** (Trim Kits today) — upgrades applied to existing gear
+rather than new base items; what exactly an enhancement does to a piece of
+gear isn't designed yet (see Open Questions).
+
+The Tavern is a little different from the other six production wings:
+instead of a single
 recipe list, it's split into **Recruitment** (spend gold/reputation to bring
 in a mercenary, or trigger the next named-recruit quest once its
 requirements are met) and **Cooking**, a normal production skill like the
@@ -211,24 +242,49 @@ back at Frontier Village:
   herb-tagged recipes (wild herbs, herb bundles), on top of the general
   plots that run any Farming recipe.
 
-First zone: **Wolfsedge Woods**, levels 1–10 — a placeholder name, easy to
-rename. Its regular encounter table is a weighted pool of four monsters,
-each with its own level, pack size, gold bounty, and loot chances:
+First zone: **Wolfsedge Woods**, levels 2–15 — a placeholder name, easy to
+rename. **Animals don't drop gold.** Their value comes from what they're
+made of: a guaranteed cut of meat (for Cooking) plus a chance at a hide
+(for Tailoring — see below). `roll_gold()` still exists in `GameDB` for a
+later zone with actual bounty-paying targets (bandits, say), it's just
+unused by anything here.
 
-| Monster | Level | Weight | Pack | Gold | Loot |
-|---|---|---|---|---|---|
-| Brush Rat | 1 | 30 | 2–4 | 1–3 | — |
-| Wolf Pup | 3 | 25 | 1–3 | 2–5 | Wolf Meat (30%) |
-| Wolf | 6 | 30 | 1–2 | 4–8 | Wolf Meat (60%) |
-| Timber Wolf | 9 | 15 | 1 | 8–14 | Wolf Meat (70%), Wolf Pelt (35%) |
+**A zone is a bestiary plus a sequence of lairs, capped by a dungeon.** The
+bestiary is the zone's full species list (level/stats/loot, once each);
+each lair is its own weighted encounter table drawn from that bestiary, and
+lairs escalate — later lairs drop weak early species and add tougher ones,
+so the zone reads as a journey rather than one flat pool:
 
-`GameDB.roll_monster()`/`roll_pack_size()`/`roll_loot()`/`roll_gold()` do the
-weighted picks; nothing drives them from an actual mission loop yet (see
-"Not built yet" below). Its dungeon and clear reward (an iron ore mine + a
-wild-herb patch + the two plot bonuses above) are sketched in
-`data/zones.json`; see `scripts/core/guild_progress.gd` for the
-unlock-tracking and recipe-gating this enables — `requires_zone_clear` on a
-recipe blocks `GuildEconomy.assign()` until that zone's dungeon is down.
+| Lair | Encounter mix |
+|---|---|
+| 1. Wolfsedge Outskirts | Wolf (lvl 2), Alpha Wolf (lvl 5) |
+| 2. Wolfsedge Hollow | Wolf, Alpha Wolf, **+ Bear** (lvl 8) |
+| 3. Wolfsedge Depths | Alpha Wolf, Bear, **+ Werewolf** (lvl 11) — plain Wolf drops out |
+
+Each bestiary entry's loot is its own value source (no gold anywhere):
+Wolf/Alpha Wolf drop Wolf Meat (guaranteed) and a leather chance (Light
+Leather, rarely Wolf Pelt on the Alpha); Bear drops Bear Meat (guaranteed)
+and a chance at Thick Hide; Werewolf drops Wolf Meat (guaranteed, more of
+it) and a chance at Heavy Pelt — Tailoring's higher material tiers.
+
+**The dungeon isn't just a solo boss fight.** `data/zones.json`'s
+`dungeon.escorts` seats 2 Bears and 2 Werewolves alongside the named boss,
+**Alpha Werewolf** (level 15); the boss's own `summons` list (Wolf,
+Werewolf) is reinforcements it can call in mid-fight. `GameDB.roll_boss_summon()`
+picks which. None of this is wired into an actual running fight yet (see
+"Not built yet") — it's the data and the roll helpers
+(`roll_monster(zone_id, lair_id, rng)`, `roll_pack_size()`, `roll_loot()`,
+`dungeon_escorts()`, `roll_boss_summon()`), ready for whatever eventually
+drives a mission.
+
+Clearing the dungeon is a one-time, permanent unlock (not repeatable loot)
+that opens up gathering **at that zone**, feeding the wings back at
+Frontier Village: an iron ore mine (Blacksmithing), Herbalist gathering
+(wild herbs), **+1 general Farming plot**, and **+1 dedicated Herb Farming
+plot** (herb-tagged recipes only, on top of the general plots). Sketched in
+`data/zones.json`'s `clear_reward`; see `scripts/core/guild_progress.gd` for
+the unlock-tracking and recipe-gating this enables — `requires_zone_clear`
+on a recipe blocks `GuildEconomy.assign()` until the dungeon is down.
 
 **Not yet wired up:** the plot *cap itself*. Today `GuildEconomy.assign()`
 lets you staff as many Farming stations as you have idle workers for;
@@ -247,13 +303,27 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
   as they're stocked, draining at 1 unit/hour/member (see "The Larder").
 * **Zones end in a dungeon**; clearing it permanently unlocks that zone's
   mine, herbalist gathering, and +1 general/+1 herb Farming plot (see
-  "Zones, dungeons & gathering"). First zone is Wolfsedge Woods, 1–10.
+  "Zones, dungeons & gathering"). First zone is Wolfsedge Woods, 2–15.
+* **Animals never drop gold** — their value is in a guaranteed meat drop
+  plus a chance at leather, both sellable/craftable, not a bounty.
+* **Zones are a bestiary + a sequence of escalating lairs**, not one flat
+  monster pool. Wolfsedge Woods: Lair 1 (Wolf, Alpha Wolf) → Lair 2 (+Bear)
+  → Lair 3 (Alpha Wolf, Bear, Werewolf — plain Wolf drops out). Its dungeon
+  seats Bear/Werewolf escorts alongside the boss, Alpha Werewolf, who
+  summons Wolves/Werewolves mid-fight.
+* **Tailoring is its own (7th) wing**: cloth and leather make light/medium
+  gear and gear enhancements; Blacksmithing stays heavy gear and melee
+  weapons only (see "Frontier Village & its wings").
+* **UI direction**: Melvor-style dense menus for Frontier Village/management
+  screens, Octopath Traveler-style JRPG presentation for the combat screen
+  itself — both as pure visual language, combat stays a gambit-driven
+  auto-battler with no manual input (see "Presentation & UI direction").
 
 ## Open questions / not decided yet
 
 * Exact base stats and skill lists per class.
 * Full zone list / story beats for recruiting each named character, and
-  Wolfsedge Woods's actual dungeon boss (currently a placeholder Wolf pack).
+  Wolfsedge Woods's actual story/flavor for the Alpha Werewolf fight.
 * **The Farming/Herb plot cap** isn't enforced yet (see the note under
   "Zones, dungeons & gathering") — needs real staffing scarcity to matter.
 * **Mercenary hiring cost/unlock curve** at the Tavern, and whether
@@ -261,6 +331,9 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
   available yet.
 * Whether named recruit quests are strictly linear/story-gated or whether
   some can be triggered early by Tavern reputation alone.
+* **What a Tailoring enhancement (Trim Kit) actually does** to a piece of
+  gear — a flat stat bump, a socket/slot system, something tied to the
+  Larder's percent-bonus math, or its own thing entirely.
 * Whether ore ever replaces Blacksmithing's current free `iron_ingot` input
   (today ore unlocks as its own gated good, but the ingot chain hasn't been
   re-plumbed to actually require it yet).
