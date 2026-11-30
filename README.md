@@ -25,6 +25,9 @@ scripts/core/guild_wing.gd     ProductionStation: one worker producing one recip
 scripts/core/guild_economy.gd  GuildEconomy: shared stockpile, gold, auto-sell, and zone-gated recipes.
 scripts/core/guild_progress.gd GuildProgress: which zones' dungeons are cleared, and the plot/mine unlocks that grants.
 scripts/core/larder.gd         Larder: the Tavern's food slots, hourly consumption, passive roster-wide bonuses.
+scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows.
+scripts/ui/debug_browser.gd    The current res://scenes/main.tscn -- a Melvor-style debug browser (Classes/Wings/Zones/Progression/Updater tabs) over the real data. Placeholder for actual game UI.
+data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
 tests/run_tests.gd        Headless tests covering all of the above.
 DESIGN.md                 Design doc: pitch, classes, combat, gambits, wings, the Larder, zones/dungeons, pacing, open questions.
 ```
@@ -35,12 +38,46 @@ godot --headless --path . --import   # once, after a fresh clone
 godot --headless --path . --script res://tests/run_tests.gd
 ```
 
+## Running it
+`godot --headless --path . scenes/main.tscn` (or just open the project in
+the editor and press Play) opens the debug browser described above.
+
+## Building & releasing
+`export_presets.cfg` defines a **Windows Desktop** export (the only
+platform targeted right now); exporting needs the matching Godot 4.5
+export templates installed locally (`godot --export-release
+"Windows Desktop" build/windows/Guildbound.exe`), which is why this isn't
+exercised by the test workflow and only happens in CI/when actually
+releasing.
+
+**To ship a release:**
+1. Bump the version in `data/version.json`.
+2. Commit, then tag that commit `vX.Y.Z` (matching the file exactly) and push the tag.
+3. `.github/workflows/release.yml` picks it up: runs the tests, exports the
+   Windows build, zips it as `Guildbound-windows.zip`, and attaches it to a
+   new GitHub Release for that tag. If the tag and `data/version.json`
+   don't match, the workflow fails before wasting an export.
+4. `.github/workflows/tests.yml` separately runs the headless suite on
+   every push/PR, tag or not.
+
+**In-game updates** (`scripts/core/updater.gd`, surfaced in the debug
+browser's Updater tab): on request, it hits
+`api.github.com/repos/728irs/guildbound/releases/latest`, compares its
+`tag_name` against `data/version.json`, and if newer, can download the
+`Guildbound-windows.zip` asset and install over itself (writes a `.bat`
+that waits for the game to exit, `Expand-Archive`s the zip over the
+install directory, relaunches, and deletes itself). The version-compare and
+GitHub-response-parsing logic is headlessly tested; **the actual download
+and Windows self-install has not been run for real** — this container has
+no Windows to verify it on. Try it for real before trusting it in a release.
+
 ## Not built yet
-Any scenes/UI (this is pure data + core logic so far), recruitment/story
-content, actually running zone battles and routing their loot into the
-guild's stockpile, gear and items, offline-progress fast-resolution, the
-Farming/Herb plot *cap* actually being enforced (today's plot bonus numbers
-are tracked but nothing limits station count against them), and the "shared
-Faith pool" between Cleric and Paladin that DESIGN.md describes (each
-currently builds its own Faith independently — see `combat_engine.gd`'s
-`_deal_damage`).
+Any real game scenes (this is pure data + core logic + a debug browser so
+far), recruitment/story content, actually running zone battles and routing
+their loot into the guild's stockpile, gear and items, offline-progress
+fast-resolution, the Farming/Herb plot *cap* actually being enforced
+(today's plot bonus numbers are tracked but nothing limits station count
+against them), the "shared Faith pool" between Cleric and Paladin that
+DESIGN.md describes (each currently builds its own Faith independently —
+see `combat_engine.gd`'s `_deal_damage`), and a verified-on-real-Windows
+auto-update install step (see "Building & releasing").

@@ -318,6 +318,10 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
   screens, Octopath Traveler-style JRPG presentation for the combat screen
   itself — both as pure visual language, combat stays a gambit-driven
   auto-battler with no manual input (see "Presentation & UI direction").
+* **Ship as a Windows executable with GitHub-Releases-based auto-update**
+  (not a storefront like Steam/itch) — see the README's "Building &
+  releasing". There's now a real debug-browser scene to export (Melvor-
+  style tabs over the live data) while actual game UI doesn't exist yet.
 
 ## Open questions / not decided yet
 

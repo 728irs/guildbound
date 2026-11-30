@@ -489,3 +489,50 @@ func test_tailoring_turns_looted_leather_into_a_jerkin() -> void:
 	econ.tick(24.0)
 	check(econ.stockpile.get("light_leather", 0) < 8, "the Leather Jerkin station actually consumed looted leather")
 	check(econ.gold > 0, "a finished Leather Jerkin sold for gold")
+
+
+func test_updater_current_version_reads_data_file() -> void:
+	check(Updater.current_version() == "0.1.0", "version.json's version is read correctly")
+
+
+func test_updater_is_newer_handles_v_prefix_and_padding() -> void:
+	check(Updater.is_newer("0.1.0", "v0.2.0"), "0.2.0 is newer than 0.1.0, v-prefix and all")
+	check(not Updater.is_newer("0.2.0", "v0.1.0"), "0.1.0 is not newer than 0.2.0")
+	check(not Updater.is_newer("1.0.0", "1.0.0"), "identical versions aren't newer")
+	check(Updater.is_newer("1.0", "1.0.1"), "a missing patch component defaults to 0")
+	check(Updater.is_newer("0.9.9", "1.0.0"), "a major version bump beats a higher patch elsewhere")
+
+
+func test_updater_parses_a_well_formed_release_response() -> void:
+	var body := JSON.stringify({
+		"tag_name": "v0.2.0",
+		"assets": [
+			{"name": "Guildbound-linux.tar.gz", "browser_download_url": "https://example.invalid/linux.tar.gz"},
+			{"name": "Guildbound-windows.zip", "browser_download_url": "https://example.invalid/windows.zip"},
+		],
+	})
+	var result := Updater.parse_release_response(body)
+	check(result.get("version") == "0.2.0", "tag_name's leading v is stripped")
+	check(result.get("download_url") == "https://example.invalid/windows.zip", "the Windows-named asset is picked out, not the Linux one")
+
+
+func test_updater_flags_a_release_with_no_matching_asset() -> void:
+	var body := JSON.stringify({"tag_name": "v0.2.0", "assets": [{"name": "Guildbound-linux.tar.gz", "browser_download_url": "x"}]})
+	check(Updater.parse_release_response(body).has("error"), "a release with no Windows asset reports an error, not a bad download_url")
+
+
+func test_updater_flags_malformed_release_responses() -> void:
+	check(Updater.parse_release_response("not json").has("error"), "unparsable JSON reports an error")
+	check(Updater.parse_release_response("{}").has("error"), "valid JSON missing tag_name reports an error")
+
+
+func test_updater_refuses_to_install_on_non_windows() -> void:
+	# This test suite runs on Linux -- confirms the safety check actually
+	# fires rather than silently no-opping or trying anyway. GDScript
+	# lambdas capture outer locals by value, so the callback mutates this
+	# Dictionary's contents (captured.merge) rather than reassigning it.
+	var updater := Updater.new()
+	var captured := {}
+	updater.download_and_install("https://example.invalid/update.zip", func(r): captured.merge(r, true))
+	check(captured.get("error", "").find("Windows") != -1, "download_and_install refuses cleanly on a non-Windows OS")
+	updater.free()

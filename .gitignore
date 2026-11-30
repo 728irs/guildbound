@@ -1,3 +1,5 @@
 .godot/
 *.import
-export_presets.cfg
+# export_presets.cfg is committed on purpose -- the release workflow needs
+# a preset already defined to export from in CI (see .github/workflows/release.yml).
+build/

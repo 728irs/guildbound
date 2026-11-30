@@ -1,0 +1,66 @@
+name: Release
+
+# Push a tag like v0.1.0 (matching data/version.json's "version") to build
+# the Windows export and publish it as a GitHub Release. Updater.gd checks
+# this repo's "latest release" API and looks for "windows" in an asset's
+# filename -- see scripts/core/updater.gd and DESIGN.md's "Building &
+# releasing" section.
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Godot 4.5
+        run: |
+          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/4.5-stable/Godot_v4.5-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv Godot_v4.5-stable_linux.x86_64 /usr/local/bin/godot
+          chmod +x /usr/local/bin/godot
+
+      - name: Download Windows export templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.5.stable
+          curl -sL -o templates.tpz "https://github.com/godotengine/godot/releases/download/4.5-stable/Godot_v4.5-stable_export_templates.tpz"
+          unzip -q templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.5.stable/
+
+      - name: Check the tag matches data/version.json
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          file_version="$(python3 -c "import json; print(json.load(open('data/version.json'))['version'])")"
+          if [ "$tag_version" != "$file_version" ]; then
+            echo "Tag v$tag_version doesn't match data/version.json's $file_version -- bump the file and commit before tagging."
+            exit 1
+          fi
+
+      - name: Import project
+        run: godot --headless --path . --import
+
+      - name: Run headless tests
+        run: godot --headless --path . --script res://tests/run_tests.gd
+
+      - name: Export Windows build
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" build/windows/Guildbound.exe
+
+      - name: Zip the build
+        run: |
+          cd build/windows
+          zip -r ../../Guildbound-windows.zip .
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Guildbound-windows.zip
+          generate_release_notes: true
