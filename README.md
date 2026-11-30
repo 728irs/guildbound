@@ -26,7 +26,9 @@ scripts/core/guild_economy.gd  GuildEconomy: shared stockpile, gold, auto-sell, 
 scripts/core/guild_progress.gd GuildProgress: which zones' dungeons are cleared, and the plot/mine unlocks that grants.
 scripts/core/larder.gd         Larder: the Tavern's food slots, hourly consumption, passive roster-wide bonuses.
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows.
-scripts/ui/debug_browser.gd    The current res://scenes/main.tscn -- a Melvor-style debug browser (Classes/Wings/Zones/Progression/Updater tabs) over the real data. Placeholder for actual game UI.
+scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a Melvor-style debug browser (Classes/Wings/Zones/Progression/Updater tabs) over the real data. Dev tool, not auto-launched.
+scripts/ui/game_screen.gd      res://scenes/game.tscn, the actual game (and project.godot's run/main_scene): party setup -> Frontier Village -> zone select -> a real battle -> back to the village.
+scripts/core/game_state.gd     GameState: the roster + GuildEconomy + GuildProgress + Larder for one play session (runtime only, no save/load yet), plus the mission-boundary glue (heal_party, award_kill).
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
 installer/guildbound.iss  Inno Setup script for Guildbound-Setup.exe, compiled on a windows-latest CI runner -- see "Building & releasing".
 tests/run_tests.gd        Headless tests covering all of the above.
@@ -40,8 +42,36 @@ godot --headless --path . --script res://tests/run_tests.gd
 ```
 
 ## Running it
-`godot --headless --path . scenes/main.tscn` (or just open the project in
-the editor and press Play) opens the debug browser described above.
+Press Play in the editor (or `godot --path .` from the command line) opens
+the real game, `scenes/game.tscn` (that's `project.godot`'s
+`run/main_scene` now). The old debug browser still exists but isn't
+auto-launched any more: open `godot --headless --path . scenes/main.tscn`
+(or load it directly in the editor) to get the Classes/Wings/Zones/
+Progression/Updater data tables instead.
+
+## First playable build
+
+Party setup (pick 6 of the 10 classes, one each) -> Frontier Village (staff
+wings, stock the Larder, watch gold/production tick in the background even
+on other screens) -> pick a Wolfsedge Woods lair -> a real, running
+`CombatEngine` battle (HP bars, a live combat log) -> loot and XP paid out
+through `GameState.award_kill` -> back to the village. End to end, for
+real, not just data.
+
+What this build deliberately isn't yet:
+* **Placeholder visuals only** -- colored bars and plain labels, not the
+  Octopath-style presentation `DESIGN.md` describes.
+* **Level cap 10, Lair 1-2 only** -- see `data/progression.json` and
+  DESIGN.md's Resolved section. Lair 3 and the dungeon are hidden in zone
+  select until the cap goes back up.
+* **No tactics editor** -- every class fights on its `classes.json`
+  default_tactics; there's no UI yet to write your own standing orders.
+* **No manual reformation** -- front/back is whatever each class's own
+  `line` is; you can't drag anyone between rows.
+* **No save/load** -- `GameState` is runtime-only. Closing the game loses
+  the run.
+* **No offline catch-up** -- the village only ticks while the app is open
+  (in `_process`), not while it's closed.
 
 ## Building & releasing
 `export_presets.cfg` defines a **Windows Desktop** export (the only
@@ -89,13 +119,14 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Any real game scenes (this is pure data + core logic + a debug browser so
-far), recruitment/story content, actually running zone battles and routing
-their loot into the guild's stockpile, gear and items, offline-progress
-fast-resolution, the Farming/Herb plot *cap* actually being enforced
-(today's plot bonus numbers are tracked but nothing limits station count
-against them), the "shared Faith pool" between Cleric and Paladin that
-DESIGN.md describes (each currently builds its own Faith independently —
-see `combat_engine.gd`'s `_deal_damage`), a verified-on-real-Windows
+Recruitment/story content (party setup is a free pick of any 6 classes, no
+quests), gear and items (no equipment system at all yet, despite the
+wings producing armor/weapons), a tactics editor and manual reformation
+(see "First playable build"), save/load and offline-progress fast-
+resolution, the Farming/Herb plot *cap* actually being enforced (today's
+plot bonus numbers are tracked but nothing limits station count against
+them), the "shared Faith pool" between Cleric and Paladin that DESIGN.md
+describes (each currently builds its own Faith independently — see
+`combat_engine.gd`'s `_deal_damage`), a verified-on-real-Windows
 auto-update install step, and a verified-to-actually-run `installer` CI
 job (see "Building & releasing" for both).

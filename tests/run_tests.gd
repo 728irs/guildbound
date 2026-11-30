@@ -656,3 +656,44 @@ func test_game_state_award_kill_pays_out_once() -> void:
 	var second := gs.award_kill(mob, rng)
 	check(second.is_empty(), "calling award_kill again for the same (already-awarded) kill is a no-op")
 	check(warrior.xp == mob.xp_yield, "xp wasn't paid out twice")
+
+
+## Drives the actual GameScreen through the whole playable loop -- party
+## setup, assigning a wing, picking a lair, resolving a real battle, and
+## returning to the village -- by calling its handlers directly (the same
+## way a real button press would), instead of a passive boot check. This
+## is the strongest check this suite has that the UI glue code actually
+## works end to end.
+func test_game_screen_full_playthrough_smoke() -> void:
+	var screen: Control = load("res://scripts/ui/game_screen.gd").new()
+	screen._ready()   # called directly: this harness quits before the engine would ever fire NOTIFICATION_READY on its own
+	check(screen.mode == screen.Mode.PARTY_SETUP, "starts in party setup")
+
+	for id in ["warrior", "guardian", "monk", "mage", "cleric", "ranger"]:
+		screen._on_class_picked(id)
+	check(screen.game_state.is_party_full(), "party filled via simulated class picks")
+
+	screen._set_mode(screen.Mode.VILLAGE)
+	check(screen.mode == screen.Mode.VILLAGE, "moved to the village")
+	screen._on_assign_station("farming", "wheat")
+	check(screen.game_state.economy.stations.size() == 1, "assigning a station via the village UI actually creates one")
+	screen._process(10.0)
+	check(screen.game_state.economy.gold >= 0, "ticking the village doesn't crash")
+
+	screen._set_mode(screen.Mode.ZONE_SELECT)
+	check(screen.mode == screen.Mode.ZONE_SELECT, "moved to zone select")
+	screen._on_lair_picked("lair_1")
+	check(screen.mode == screen.Mode.BATTLE, "picking a lair starts a battle")
+
+	var guard := 0
+	while screen._battle_active and guard < 2000:
+		screen._process(0.5)
+		guard += 1
+	check(not screen._battle_active, "the battle actually resolves within a bounded number of ticks")
+	check(screen._battle_result_panel.get_child_count() > 0, "a result panel was shown")
+
+	var return_btn: Button = screen._battle_result_panel.get_children().back()
+	return_btn.pressed.emit()
+	check(screen.mode == screen.Mode.VILLAGE, "pressing Return to Village actually returns to the village")
+
+	screen.queue_free()
