@@ -1,405 +1,193 @@
 # Guildbound (working title)
 
-An idle JRPG auto-battler. Built in **Godot 4.5** (GDScript). Separate project/repo
-from Argos — nothing here depends on that codebase.
+**This is a full redesign.** Guildbound started as an idle/auto-battler
+(Melvor-style wings, real-time production, tactic-driven auto-combat). That
+whole direction is being scrapped. This document describes the new scope:
+a traditional, turn-based JRPG about joining a mercenary guild out of a
+capital city, going on missions, and -- eventually -- inheriting the guild
+itself. Nothing below is idle. Nothing ticks while the game isn't open.
 
-**Reference points:** Melvor Idle's pacing (slow exponential level curve, offline
-progress, passive production skills) + Octopath Traveler's presentation (named
-job classes, each with one unique mechanic) + Final Fantasy XII's tactic system
-(ordered condition → target → action rules instead of manual input) for combat.
+See `DEPRECATED-IDLE-DESIGN.md` for the old design, kept for reference only
+-- none of it is the plan anymore.
 
 ## Pitch
 
-You run a mercenary guild based out of **Frontier Village**, your home base.
-You recruit named members through story quests, slot them into a 10-person
-party split across a front and back line, write each of them a
-standing-orders list (a tactic) instead of controlling them turn by turn,
-and send the party off to auto-battle zones — on screen or while you're away.
-Between missions you run Frontier Village itself: seven wings — one of them
-the Tavern, where you recruit and cook, the rest turning raw goods into
-sellable gear and consumables — and the gold funds upgrades, recruiting, and
-gear for the party.
-
-The two loops (send the party out; run the guild at home) feed each other: the
-guild's wings gear the party, the party's loot and bounty gold funds the guild.
+You and your childhood friend set out from home to make your way as
+adventurers. You end up joining a mercenary guild based out of the capital
+city -- taking missions, earning a name, building a roster of allies met
+along the way. The story is heavily scripted and, eventually, puts you in
+a position to inherit the guild from its current guildmaster. Combat is
+classic turn-based JRPG, built around a per-turn Stamina Point system that
+rewards planning out a whole turn at once, not just picking one move.
 
 ## Party & Formation
 
-* **10 party slots**, one per class (one Warrior, one Mage, and so on —
-  see Classes below) — not a pick, since there are exactly 10 classes, 5
-  front-line and 5 back-line, matching the slot split one-for-one. Formation
-  is still editable within that: not necessarily 5/5, each line holds
-  1–9 members as long as the two lines sum to 10.
-* **Summon/pet slots are separate from the 10.** Engineer gadgets, conjured
-  allies, etc. occupy their own extra slots, appended to whichever line their
-  source member is standing in. They don't take a recruit's seat.
-* **One active summon per summoning member.** Each party member who can
-  summon (Engineer today) can only ever have a single pet of their own alive
-  at once — deploying again while theirs is still up does nothing; once it
-  dies, their tactic can redeploy. This is a flat rule, not a formation-wide
-  pool shared across the party.
-* Formation determines **targeting**, not turn order (see Combat below).
-* Swapping formation is free and instant, done between pulls, not a resource.
+- **Active combat party: 6.** Front line / back line only -- no middle
+  row, that's one layer of positioning too many for what this needs.
+- **The full roster travels with you at all times.** There's no "left
+  behind in storage" party member who needs an awkward cutscene excuse to
+  show back up -- everyone you've recruited is narratively present. You
+  pick which 6 are in the active combat party from a party menu, any time,
+  outside of battle.
+- **Full-share XP.** Every battle's XP goes to the entire roster, not just
+  the 6 who fought. The classic JRPG problem of a bench character being
+  hopelessly underleveled by the time you need them doesn't happen here --
+  deliberately. Fielding someone is a tactical choice, never a leveling
+  requirement.
+- Front/back split within the 6 (how many of each, whether it's rigid or
+  freely assigned) is still open -- see Open Questions.
 
 ## Classes
 
-Ten classes at launch, five front-line, five back-line. Each has one resource
-and one mechanic that's actually distinct — not just reskinned damage — and
-each leans on a specific guild wing, so gearing the party and running the guild
-are the same decision.
+- **Every recruited character has one fixed class for life** -- with one
+  exception (below). What you see is what you get; there's no multiclass
+  system for the general roster.
+- **Two protagonists, one exception each:** you and your childhood friend.
+  Both start with a player-chosen class, and both can **reclass freely**
+  at a guild NPC in the capital, any time you're in town (not mid-battle).
+  There's **one universal character level**, not a per-job level -- your
+  level is your level regardless of which class it's currently plugged
+  into, so reclassing never means re-grinding from scratch.
+- **Duplicate-class rule:** among everyone else you recruit, only the
+  class *you* chose for your own protagonist can appear more than once.
+  Every other class is effectively a single named character in the world
+  -- there is exactly one Cleric, one Ranger, etc., to meet and recruit,
+  unless that happens to be your own class. Your class choice shapes which
+  archetype is common versus singular, as a side effect of character
+  creation.
 
-| Class | Line | Resource | Mechanic | Leans on |
-|---|---|---|---|---|
-| Warrior | Front | Valor (builds on taking a hit) | Spend Valor for a big single-target hit | Blacksmithing |
-| Guardian | Front | — | Can taunt: redirect one enemy's next attack from an ally to itself | Blacksmithing |
-| Berserker | Front | — | Damage scales up as its own HP drops | Blacksmithing |
-| Monk | Front | — | Attacks heal a small flat amount to a random ally | Farming |
-| Paladin | Front | Faith (shared pool w/ Cleric) | Can spend Faith to shield an ally | Crystalology |
-| Mage | Back | Mana | Elemental nukes; stronger with Crystalology catalysts equipped | Crystalology |
-| Cleric | Back | Faith (builds as allies take damage) | Spend Faith on a big heal or a revive | Farming |
-| Ranger | Back | Ammo (consumed per shot) | Needs Fletching-made arrows in inventory to act at full power; falls back to a weak unarmed shot at 0 ammo | Fletching |
-| Engineer | Back | — | Deploys a turret/drone pet into an open summon slot; it acts on its own tactic | Engineering |
-| Alchemist | Back | — | Throws single-use bombs/potions crafted by Crystalology/Farming for burst or debuffs | Crystalology, Farming |
+## Combat -- turn-based with a Stamina Point economy
 
-Paladin is confirmed as the 5th front-line class — the roster stays a clean
-5 front / 5 back split.
+Classic turn-based: initiative order, each character gets a turn, pick
+actions, resolve, repeat. The twist is **Stamina Points (SP)**:
 
-## Combat — real-time ticks, not strict turns
+- Every character has an SP pool that **fully resets to max at the start
+  of their turn** and **must be fully spent** that turn -- no banking
+  leftover SP for later (the opposite of an Octopath-style Boost Point:
+  you're never saving up, only ever fully committing each turn).
+- Max SP is a stat like HP/ATK -- it varies by class and (eventually)
+  gear/level, not a universal hardcoded number. (3 is the working
+  placeholder value for early design/prototyping.)
+- Attacks cost SP scaled to their weight: **Light = 1, Medium = 2,
+  Heavy = 3** (exact numbers tunable; the shape -- light is cheap, heavy
+  eats the whole turn -- is the point). A turn's actions must sum to
+  exactly the character's current max SP, e.g. one Heavy, or Medium +
+  Light, or three Lights.
+- **Every character always has a Light attack (1 SP)**, guaranteed,
+  regardless of class. This is what keeps the "spend it all exactly"
+  constraint from ever producing an unspendable remainder -- there's
+  always a 1-cost option to round out a turn.
+- **Magic works the same SP-wise**, but heavy spells also carry a real
+  mana cost on top of their SP cost -- a big spell costs both a full
+  turn's SP *and* a large chunk of mana, so going nova is expensive on two
+  resources at once, not just one.
+- **Defend costs 1 SP and grants one stacking "armor point."** An armor
+  point blunts the damage of the next hit the character takes, then
+  breaks. Spending all 3 SP on Defend buys three armor points, mitigating
+  up to three incoming hits that turn (at the cost of doing zero damage
+  yourself). This makes Defend a real SP-spending choice, not a separate
+  "half-turn" action bolted on the side -- it's exactly as filling-the-SP-
+  bar as attacking is.
 
-Combat is simultaneous and continuous, like Melvor's, not FF's alternating
-turn order:
+Enemy AI, status effects, elemental/weakness systems, and the exact
+Light/Medium/Heavy damage curve are all still to be designed -- see Open
+Questions.
 
-* Every combatant (party and monster) has an **attack timer** seeded from its
-  Speed stat (`base_interval / (1 + speed_bonus)`, baseline interval ~3s,
-  matching Melvor's combat cadence).
-* When a unit's timer fills, it **acts immediately** — the game isn't paused
-  waiting for input. Multiple units can act in the same tick.
-* **Targeting respects formation:** melee/physical actions can only hit the
-  enemy **front line** while it has a living member; only once the enemy front
-  line is empty can melee reach the back line. Ranged and magic actions can
-  target either line directly. This is what makes formation a real decision
-  and not just flavor.
-* Combat resolves the same way whether you're watching it or it's running
-  offline — see Progression & Pacing.
+## The Guild & the Capital City
+
+No wings, no production stations, no idle ticking. The guild is a hub,
+not an economy sim:
+
+- **Mission board.** Story missions (heavily scripted, drive the plot)
+  plus a pool of **random, untimed side missions** for gold/materials --
+  pick one up when you want, no pressure, no expiry.
+- **Guild crafters.** An NPC area where you hand over the specific
+  materials a piece of gear needs, pay a (smaller) gold fee, and they
+  craft it for you on the spot -- no real-time production timers, no
+  stockpile/auto-sell economy behind it. A recipe is materials + gold in,
+  item out.
+- **Guild consignment store.** You can list items for the guild to sell
+  on your behalf, for more than a vendor would pay outright -- a limited
+  number of listing slots at a time, with more slots unlocked as you
+  progress. Exact mechanics (how long a listing takes to sell, whether it
+  can fail to sell, the guild's cut) are still open.
+- **Vendors.** Plain, instant, lower-value sell-for-gold, same as any
+  JRPG shop -- the simple option when you don't want to wait on a
+  consignment listing.
+- **Guildmaster endgame.** Once the story arc puts you in charge of the
+  guild, some lighter version of guild-management systems may return --
+  deliberately deferred; nothing about it is designed yet, and it is
+  explicitly *not* a return to the old idle-production loop.
+
+## Story & Progression
+
+Heavily scripted campaign: capital-city hub, named NPCs, a plot that
+carries you from new recruit to (eventually) guildmaster. Actual story
+content -- the plot itself, specific missions, named characters beyond
+"you and your friend" -- is intentionally not designed yet; that comes
+later. This document only needs to lock down the systems the story will
+run on top of.
 
 ## Presentation & UI direction
 
-Two different visual languages for two different screens — nothing below is
-implemented yet (see "Not built yet"), this is the target to build toward:
-
-* **Frontier Village and every management screen (wings, Tavern, Larder,
-  recruitment, inventory) follow Melvor Idle's menu conventions:** a
-  sidebar/tab-driven layout, dense information-first tables and numbers,
-  clean flat icons, minimal animation. The point is legibility and speed —
-  you're scanning production queues and stock counts, not admiring art.
-* **The combat screen looks and plays like Octopath Traveler** — painterly/
-  HD-2D-style backdrops, the party lined up in a row with distinct sprite
-  art per character and per monster, battle UI chrome (HP/MP bars, turn
-  order, floating damage numbers) in that chibi-pixel JRPG style. It's
-  still a pure auto-battler under that skin: no manual command input mid-
-  fight, the tactics from the Tactics section are what's actually "playing"
-  the battle. The Octopath look is for watching the fight, not controlling it.
-* These two languages never mix: nothing in Frontier Village tries to look
-  like a JRPG battle screen, and nothing in combat tries to look like a
-  Melvor skill page.
-
-## Tactics — the FFXII-style priority list
-
-Each party member has an **ordered list of rules**, evaluated top-to-bottom
-every time their attack timer fills. First matching rule fires; if nothing
-matches, they fall back to a default basic attack on the standard target.
-
-A rule is **condition → target rule → action**:
-
-* **Conditions:** self HP% below/above X, an ally's HP% below X, a specific
-  status present/absent on self/ally/target, resource (Mana/Valor/Ammo/Faith)
-  at/above a threshold, enemy count above X, "always" (the catch-all last
-  rule).
-* **Target rules:** weakest enemy (lowest current HP), strongest enemy,
-  nearest (first alive in targetable line), random, self, lowest-HP ally,
-  an ally with a named status.
-* **Actions:** basic attack, a specific class skill (spends its resource),
-  use a consumable from the shared party inventory.
-
-You start with **3 tactic slots per character** and unlock more through
-Frontier Village upgrades (a "Tactics Board" wing upgrade) and character
-bond/level milestones — this is one of the main things gold buys early, since
-it's pure quality-of-life for the idle loop and not a power stat.
-
-## Recruitment
-
-You start the game as the guildmaster of Frontier Village, with an empty
-roster. **Everyone who joins the guild — named cast and generic mercenaries
-alike — comes in through the Tavern** (see below), the guild's recruitment
-wing:
-
-* **Named party members** arrive through story quests run out of the Tavern,
-  Octopath-style — each with a short recruitment vignette, a fixed starting
-  class, and their own small personal side-quest line, not a random unlock.
-  These are the only ones who ever fill the 10 combat slots (one per class).
-* **Generic mercenaries** (unnamed, randomized stats within a class) can be
-  hired at the Tavern for gold once it's upgraded enough. They're guild
-  assets, not party members — they staff the other four production wings
-  instead of fighting, freeing named party members from wing duty when
-  they're not out on a mission.
-
-## Frontier Village & its wings
-
-Frontier Village is the hub screen — your home base. Seven wings, each a
-Melvor-style passive skill: assign an idle guild member (an off-duty party
-member or a hired mercenary, never whoever's out on a mission) to a wing,
-pick a recipe, and it produces on its own timer whether you're watching or
-not.
-
-| Wing | Makes | Feeds |
-|---|---|---|
-| Tavern | Recruitment (named quests + hired mercenaries), Cooking (dishes) | The whole roster; Cooking turns Farming goods into party consumables |
-| Farming | Food, herbs, flax | Cleric/Monk/Alchemist consumables, Cooking's and Tailoring's raw ingredients |
-| Fletching | Arrows, bolts, bows | Ranger ammo & weapons |
-| Blacksmithing | **Heavy armor and melee weapons only** | Warrior/Guardian/Berserker/Paladin gear |
-| Tailoring | **Light/medium armor (cloth + leather) and gear enhancements** | Mage/Cleric/Ranger/Engineer/Alchemist/Monk gear |
-| Crystalology | Catalysts, gems, enchantments | Mage/Paladin/Alchemist power |
-| Engineering | Gadgets, turret/drone pets | Engineer pets, utility items |
-
-Blacksmithing and Tailoring split gear by weight, not by class list overlap
-— Paladin, for instance, is heavy enough to be Blacksmithing-fed like the
-other front-liners, while every back-line class plus Monk (unarmored,
-front-line but light) goes through Tailoring instead. Tailoring also makes
-**enhancements** (Trim Kits today) — upgrades applied to existing gear
-rather than new base items; what exactly an enhancement does to a piece of
-gear isn't designed yet (see Open Questions).
-
-The Tavern is a little different from the other six production wings:
-instead of a single
-recipe list, it's split into **Recruitment** (spend gold/reputation to bring
-in a mercenary, or trigger the next named-recruit quest once its
-requirements are met) and **Cooking**, a normal production skill like the
-other wings — it just draws its raw ingredients from Farming's output
-(wheat, herbs, potatoes) and from combat loot (wolf meat) instead of
-mining/growing its own.
-
-Wing output elsewhere is split: some auto-consumed to gear/supply the active
-party, the rest **sold automatically for gold** (a standing "sell surplus"
-setting per good, Melvor-shop-style). Gold is the single currency spent on:
-wing station upgrades (speed/yield/new recipes), new wings/stations,
-recruiting, and buying gear outright instead of crafting it.
-
-## The Larder — food slots and passive bonuses
-
-Cooking's whole point is the **Larder**: a handful of food slots (starts at
-1, upgradable) at Frontier Village. Drop a cooked dish into a slot and, as
-long as it has stock, the **entire roster** gets that dish's passive stat
-bonus — not just whoever's out fighting. Multiple occupied slots stack.
-
-The roster eats through it passively: **1 unit of food consumed per hour,
-per guild member**, drawn from each occupied slot independently (so a
-10-member roster burns 10 units/hour out of each stocked slot). Once a slot's
-stock hits zero it goes inert — no bonus, no further consumption — until
-restocked from Cooking's output.
-
-| Dish | Needs | Bonus |
-|---|---|---|
-| Bread | Wheat | +2% Magic Defense |
-| Baked Potato | Potato (Farming) | +4% Defense |
-| Wolf Meat Roast | Wolf Meat (zone loot) | +4% Attack |
-| Hearty Stew | Ration + Herb Bundle | +6% HP |
-| Feast | 2x Hearty Stew | +5% to every stat |
-
-Implemented in `scripts/core/larder.gd` (`Larder`) and `Combatant.food_bonus_pct`.
-Numbers above are a first pass, not balanced.
-
-## Progression & pacing
-
-* **Level cap 99** is the intended design, one shared curve for party
-  members and wings alike, reusing the same shape Melvor/RuneScape use:
-  `xp(level)` grows roughly exponentially, so early levels pass in
-  seconds/minutes and the tail levels take many hours of cumulative play.
-  Exact formula in `data/progression.json` and implemented in `game_db.gd`
-  — see that file before changing numbers. **Temporarily capped at 10**
-  for the first playable build (see Resolved) — the real steep-lategame
-  shape of the curve doesn't show up until well past level 10, so don't
-  read the current in-game numbers as representative yet.
-* **Idle/offline progress:** a mission or wing job keeps simulating while the
-  app is closed, capped at a maximum offline duration (placeholder 24h,
-  tunable) and then fast-resolved on return rather than replayed tick-by-tick.
-* Combat tick baseline (~3s) and wing production tick baseline are the same
-  order of magnitude on purpose, so "go fight" and "go produce" feel like
-  comparable time investments.
-
-## Zones, dungeons & gathering
-
-Idle battle **zones** unlock via guild reputation and story quests, the same
-way routes in Argos gate on tournament wins — i.e. progression is guild-wide,
-not just party-level. Each zone defines a monster pool, a level range, and a
-loot table; sending the party to a zone starts continuous auto-battle against
-that pool until recalled.
-
-**Every zone ends in a dungeon** — a capstone encounter, tougher than the
-zone's regular pool. Clearing it is a one-time, permanent unlock (not
-repeatable loot) that opens up gathering **at that zone**, feeding the wings
-back at Frontier Village:
-
-* A **mine** — ore from that zone, for Blacksmithing (and eventually
-  Crystalology/Engineering).
-* **Herbalist gathering** — the Herbalist can pull wild herbs straight from
-  the zone, a second herb source alongside Farming's grown herb bundles.
-* **+1 general Farming plot** and **+1 dedicated Herb Farming plot** —
-  more simultaneous Farming stations, with the herb plot usable only for
-  herb-tagged recipes (wild herbs, herb bundles), on top of the general
-  plots that run any Farming recipe.
-
-First zone: **Wolfsedge Woods**, levels 2–15 — a placeholder name, easy to
-rename. **Animals don't drop gold.** Their value comes from what they're
-made of: a guaranteed cut of meat (for Cooking) plus a chance at a hide
-(for Tailoring — see below). `roll_gold()` still exists in `GameDB` for a
-later zone with actual bounty-paying targets (bandits, say), it's just
-unused by anything here.
-
-**A zone is a bestiary plus a sequence of lairs, capped by a dungeon.** The
-bestiary is the zone's full species list (level/stats/loot, once each);
-each lair is its own weighted encounter table drawn from that bestiary, and
-lairs escalate — later lairs drop weak early species and add tougher ones,
-so the zone reads as a journey rather than one flat pool:
-
-| Lair | Encounter mix |
-|---|---|
-| 1. Wolfsedge Outskirts | Wolf (lvl 2), Alpha Wolf (lvl 5) |
-| 2. Wolfsedge Hollow | Wolf, Alpha Wolf, **+ Bear** (lvl 8) |
-| 3. Wolfsedge Depths | Alpha Wolf, Bear, **+ Werewolf** (lvl 11) — plain Wolf drops out |
-
-Each bestiary entry's loot is its own value source (no gold anywhere):
-Wolf/Alpha Wolf drop Wolf Meat (guaranteed) and a leather chance (Light
-Leather, rarely Wolf Pelt on the Alpha); Bear drops Bear Meat (guaranteed)
-and a chance at Thick Hide; Werewolf drops Wolf Meat (guaranteed, more of
-it) and a chance at Heavy Pelt — Tailoring's higher material tiers.
-
-**The dungeon isn't just a solo boss fight.** `data/zones.json`'s
-`dungeon.escorts` seats 2 Bears and 2 Werewolves alongside the named boss,
-**Alpha Werewolf** (level 15); the boss's own `summons` list (Wolf,
-Werewolf) is reinforcements it can call in mid-fight. `GameDB.roll_boss_summon()`
-picks which. None of this is wired into an actual running fight yet (see
-"Not built yet") — it's the data and the roll helpers
-(`roll_monster(zone_id, lair_id, rng)`, `roll_pack_size()`, `roll_loot()`,
-`dungeon_escorts()`, `roll_boss_summon()`), ready for whatever eventually
-drives a mission.
-
-Clearing the dungeon is a one-time, permanent unlock (not repeatable loot)
-that opens up gathering **at that zone**, feeding the wings back at
-Frontier Village: an iron ore mine (Blacksmithing), Herbalist gathering
-(wild herbs), **+1 general Farming plot**, and **+1 dedicated Herb Farming
-plot** (herb-tagged recipes only, on top of the general plots). Sketched in
-`data/zones.json`'s `clear_reward`; see `scripts/core/guild_progress.gd` for
-the unlock-tracking and recipe-gating this enables — `requires_zone_clear`
-on a recipe blocks `GuildEconomy.assign()` until the dungeon is down.
-
-**Not yet wired up:** the plot *cap itself*. Today `GuildEconomy.assign()`
-lets you staff as many Farming stations as you have idle workers for;
-`GuildProgress`'s plot-bonus numbers are tracked and tested, but nothing
-yet enforces a plot limit against them. That's the next increment once
-there's a reason to (i.e. once hiring/staffing has real scarcity).
+Carried over in spirit from the old design: Octopath Traveler-style
+presentation for the battle screen itself (real sprites eventually; boxes/
+bars as placeholder in the meantime) is still the visual target for
+combat. The old "Melvor-style dense menu" direction was specifically for
+an idle economy's wall of numbers and doesn't really apply anymore -- the
+capital city's guild services (mission board, crafters, consignment,
+vendor) call for ordinary JRPG town-hub menus instead. Exact look is open.
 
 ## Resolved
 
-* **Frontier Village is a Melvor-style sidebar, not one long scroll.** A nav
-  rail (Roster, Gear, Combat Class Skills, one item per production wing,
-  Stockpile, Larder) picks what shows in a single content pane, mirroring
-  Melvor Idle's skill-sidebar-plus-one-page structure instead of dumping
-  the whole village into a single giant scrolling column. There's no
-  single leveled "combat skill" here the way Melvor has Attack/Strength/
-  Defence, so **Combat Class Skills replaces that nav slot**: a read-only
-  page listing every class's abilities and default standing orders
-  (FFXII-style tactics), organized per class since the skill IS the class.
-  A real tactics editor (letting the player rewrite these) is still an
-  open question.
-* **Recipes can carry a gold_cost on top of their material inputs** —
-  `ProductionStation.advance()` now spends gold from `GuildEconomy` the same
-  way it consumes stockpiled materials: both are checked before a cycle
-  completes, and if either is short, the station stalls (progress capped,
-  nothing consumed) rather than going into debt. Applied to the finished
-  gear recipes (Longbow, Plate Armor, Longsword, Padded Vest, Leather
-  Jerkin, Catalyst) and Engineering's pet-tier items (Turret Frame, Drone
-  Core) as a crafting fee on top of materials — raw gathering and
-  intermediate goods stay free. The crafting list shows it inline, e.g.
-  "Cost: 4x Iron Ingot + 10g".
-* **Gear is a flat stat bonus, equipped from the shared stockpile** — no
-  separate inventory system. A recipe tagged `equip: {slot, stat, amount}`
-  (weapon/armor/accessory) adds a flat bonus to that stat once worn, applied
-  on top of level growth and the Larder's food percentage (so food and gear
-  are two independent multiplier-then-flat layers, neither scaling off the
-  other). Equippable gear defaults to **not** auto-selling — the point of
-  crafting a Longsword is to wear it — while everything else keeps the
-  existing sell-surplus behavior. Each party member has three slots
-  (weapon/armor/accessory); equipping swaps the old piece back into stock
-  instead of discarding it. Frontier Village's Gear section gives every
-  member three dropdowns, one per slot, listing whatever's currently in
-  stock for it.
-* **Enemy pack size scales with party size** (`GameState.scaled_enemy_count`):
-  a lair's declared pack range assumes a full 10-person roster, and scales
-  down proportionally for a smaller one (never below 1). Lair pack ranges
-  were also rebalanced upward for the new 10-person party — a lone wolf
-  was never a real fight for a full roster. Spawned packs split across the
-  enemy front/back lines (first half front, rest back) instead of
-  everyone piling into front, so melee's "can't reach the back line while
-  the front is up" rule actually matters against wild encounters too.
-* **Battle formation renders as column-paired lanes**, not two
-  disconnected rows: front[i] and back[i] share a column on both sides,
-  padded with blank spacers when the two rows differ in length.
-* **Party size is 10, one of each class** (5 front-line, 5 back-line) —
-  not a 6-of-10 pick. Since slots now equal the class count exactly,
-  "recruiting" is really just "recruit everyone"; the real choice left is
-  formation (who's in front vs back), not who makes the cut.
-* **First playable build**: level cap temporarily dropped to 10
-  (`data/progression.json`), and only Wolfsedge Woods' Lair 1 and Lair 2
-  are selectable for now — Lair 3 (Werewolf, lvl 11) and the dungeon
-  (Alpha Werewolf, lvl 15) both exceed the temporary cap, so they're
-  hidden from the zone-select screen until the cap goes back up. The
-  loop itself (pick a party, fight, loot, manage the village) is real;
-  the visuals are placeholder boxes/bars, not the Octopath-style art
-  described under "Presentation & UI direction" — that comes later.
-* **Mercenaries are wing labor only** — never a combat party slot.
-* **One summon per summoning member** (not a shared formation-wide pool).
-* **Paladin stays** as the 5th front-line class; roster is a clean 5/5.
-* **Home base is named Frontier Village.**
-* **Cooking feeds the Larder**, not a tactic-usable consumable: dishes sit
-  in food slots and grant the whole roster a passive stat bonus for as long
-  as they're stocked, draining at 1 unit/hour/member (see "The Larder").
-* **Zones end in a dungeon**; clearing it permanently unlocks that zone's
-  mine, herbalist gathering, and +1 general/+1 herb Farming plot (see
-  "Zones, dungeons & gathering"). First zone is Wolfsedge Woods, 2–15.
-* **Animals never drop gold** — their value is in a guaranteed meat drop
-  plus a chance at leather, both sellable/craftable, not a bounty.
-* **Zones are a bestiary + a sequence of escalating lairs**, not one flat
-  monster pool. Wolfsedge Woods: Lair 1 (Wolf, Alpha Wolf) → Lair 2 (+Bear)
-  → Lair 3 (Alpha Wolf, Bear, Werewolf — plain Wolf drops out). Its dungeon
-  seats Bear/Werewolf escorts alongside the boss, Alpha Werewolf, who
-  summons Wolves/Werewolves mid-fight.
-* **Tailoring is its own (7th) wing**: cloth and leather make light/medium
-  gear and gear enhancements; Blacksmithing stays heavy gear and melee
-  weapons only (see "Frontier Village & its wings").
-* **UI direction**: Melvor-style dense menus for Frontier Village/management
-  screens, Octopath Traveler-style JRPG presentation for the combat screen
-  itself — both as pure visual language, combat stays a tactic-driven
-  auto-battler with no manual input (see "Presentation & UI direction").
-* **Ship as a Windows executable with GitHub-Releases-based auto-update**
-  (not a storefront like Steam/itch) — see the README's "Building &
-  releasing". There's now a real debug-browser scene to export (Melvor-
-  style tabs over the live data) while actual game UI doesn't exist yet.
+* **Scope pivot: traditional turn-based JRPG, idle/auto-battle design
+  fully retired.** See the top of this document.
+* **Combat is turn-based with a must-spend-fully, resets-every-turn SP
+  economy** (Light/Medium/Heavy costs, universal Light as a remainder-
+  filler, Defend-as-stacking-armor-points, magic's extra mana cost on
+  heavy spells). See "Combat" above.
+* **Active party is 6, front/back only; full roster travels with you and
+  gets full-share XP regardless of who's actively fielded.** See "Party &
+  Formation" above.
+* **Every character has one fixed class except the two protagonists**,
+  who share one universal level and can reclass freely at a town NPC
+  (never mid-battle). Only the protagonist's own chosen class can be
+  duplicated among recruits; every other class is a single named
+  character. See "Classes" above.
+* **The guild is a capital-city hub, not a production sim**: mission
+  board (story + untimed random side missions), pay-materials-and-gold
+  crafters, a slot-limited consignment store, and plain vendor sale. No
+  wings, no real-time ticking, no auto-sell. See "The Guild & the Capital
+  City" above.
 
 ## Open questions / not decided yet
 
-* Exact base stats and skill lists per class.
-* Full zone list / story beats for recruiting each named character, and
-  Wolfsedge Woods's actual story/flavor for the Alpha Werewolf fight.
-* **The Farming/Herb plot cap** isn't enforced yet (see the note under
-  "Zones, dungeons & gathering") — needs real staffing scarcity to matter.
-* **Mercenary hiring cost/unlock curve** at the Tavern, and whether
-  reputation (not just gold) gates which mercenaries or recruit quests are
-  available yet.
-* Whether named recruit quests are strictly linear/story-gated or whether
-  some can be triggered early by Tavern reputation alone.
-* **What a Tailoring enhancement (Trim Kit) actually does** to a piece of
-  gear — a flat stat bump, a socket/slot system, something tied to the
-  Larder's percent-bonus math, or its own thing entirely.
-* Whether ore ever replaces Blacksmithing's current free `iron_ingot` input
-  (today ore unlocks as its own gated good, but the ingot chain hasn't been
-  re-plumbed to actually require it yet).
+* Front/back split within the active 6 -- fixed ratio (e.g. 3/3) or
+  freely assigned per battle?
+* Exact Light/Medium/Heavy SP costs and max-SP values per class (3 is a
+  placeholder); how gear/level affect max SP.
+* Enemy AI design for turn-based combat (replaces the old player-facing
+  Tactic/gambit system, which was specifically for unattended auto-battle
+  and doesn't fit manual combat the same way -- enemies still need some
+  decision logic, just not one the player authors).
+* Status effects, elemental/weakness systems, and whether Octopath-style
+  "Break" is part of this at all (explicitly not adopting Boost Points,
+  per the SP design above, but Break wasn't ruled in or out).
+* Mission board specifics: mission types, how "random" missions are
+  generated/rotated, reward curve.
+* Crafting specifics: is every recipe available from the start, or
+  gated/unlocked by story progress? Recipe discovery?
+* Consignment store mechanics: listing duration, success/fail chance, the
+  guild's cut, how slot count scales with progress.
+* Story content itself -- plot, named NPCs and missions, the actual path
+  from new recruit to guildmaster. Deliberately not started.
+* What (if anything) carries over from the old `data/classes.json` base
+  stats/skill shape -- likely needs a real rework once turn-based combat's
+  action economy (SP costs, Light/Medium/Heavy tiers per class) is
+  designed, rather than reusing the auto-battle `default_tactics` shape.
+* Whether any guildmaster-endgame management layer returns, and in what
+  form -- explicitly deferred, not idle production.
+* Art direction, platform/export target, and the release/auto-update
+  pipeline (`scripts/core/updater.gd`, the GitHub Actions release
+  workflow) are assumed to carry over unchanged, but haven't been
+  explicitly revisited for this pivot.
