@@ -60,8 +60,13 @@ through `GameState.award_kill` -> back to the village. End to end, for
 real, not just data.
 
 What this build deliberately isn't yet:
-* **Placeholder visuals only** -- colored bars and plain labels, not the
-  Octopath-style presentation `DESIGN.md` describes.
+* **Placeholder art, real layout** -- the battle screen shows actual
+  formation (both sides' front lines facing off, back lines behind),
+  color-coded HP bars, and dimmed/defeated units, but every portrait is a
+  solid ColorRect keyed off class/species, not the Octopath-style art
+  `DESIGN.md` describes (real sprites are expected to come from outside
+  this session -- see the portrait color logic in `game_screen.gd` for
+  where a texture would drop in instead).
 * **Level cap 10, Lair 1-2 only** -- see `data/progression.json` and
   DESIGN.md's Resolved section. Lair 3 and the dungeon are hidden in zone
   select until the cap goes back up.

@@ -41,11 +41,19 @@ func _ready() -> void:
 
 	party_setup_panel = _build_party_setup_panel()
 	add_child(party_setup_panel)
+	# Each of these needs its own FULL_RECT anchoring, not just the root's --
+	# anchors aren't inherited, and a bare Control defaults to zero size.
+	# A VBoxContainer placed directly inside one is "rescued" by its
+	# content-driven minimum size, which is how this went unnoticed until a
+	# ScrollContainer (near-zero minimum size, no such rescue) was added.
 	village_panel = Control.new()
+	village_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(village_panel)
 	zone_select_panel = Control.new()
+	zone_select_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(zone_select_panel)
 	battle_panel = Control.new()
+	battle_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(battle_panel)
 
 	_set_mode(Mode.PARTY_SETUP)
@@ -338,31 +346,46 @@ func _start_battle(zone_id: String, lair_id: String) -> void:
 	_rebuild_battle_panel()
 
 
+## Octopath-ish arrangement: both sides' front lines face each other across
+## the middle of the screen, back lines arrayed further out -- a flat list
+## (the old layout) didn't show formation at all, which matters here since
+## front/back determines who melee can even reach. Portraits are plain
+## ColorRects sized and positioned for art to drop into later (see
+## DESIGN.md's "Presentation & UI direction") -- no texture system exists
+## yet, so a solid color stands in, keyed off class/species so it's at
+## least a consistent visual identity per unit type.
+const PORTRAIT_SIZE := Vector2(64, 64)
+const CARD_WIDTH := 96.0
+
 func _rebuild_battle_panel() -> void:
 	_battle_party_bars.clear()
 	_battle_enemy_bars.clear()
-	var vbox := _rebuild_scrollable(battle_panel)
+	for child in battle_panel.get_children():
+		child.queue_free()
 
-	var columns := HBoxContainer.new()
-	vbox.add_child(columns)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0.09, 0.09, 0.14)
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	battle_panel.add_child(backdrop)
 
-	var party_col := VBoxContainer.new()
-	party_col.custom_minimum_size = Vector2(260, 0)
-	columns.add_child(party_col)
-	var party_title := Label.new()
-	party_title.text = "Party"
-	party_col.add_child(party_title)
-	for m in _battle_party_formation.all_members():
-		party_col.add_child(_build_combatant_row(m, _battle_party_bars))
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
+	battle_panel.add_child(scroll)
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(vbox)
 
-	var enemy_col := VBoxContainer.new()
-	enemy_col.custom_minimum_size = Vector2(260, 0)
-	columns.add_child(enemy_col)
-	var enemy_title := Label.new()
-	enemy_title.text = "Enemies"
-	enemy_col.add_child(enemy_title)
-	for m in _battle_enemy_formation.all_members():
-		enemy_col.add_child(_build_combatant_row(m, _battle_enemy_bars))
+	vbox.add_child(_build_line_row(_battle_enemy_formation.back, _battle_enemy_bars))
+	vbox.add_child(_build_line_row(_battle_enemy_formation.front + _battle_enemy_formation.summons, _battle_enemy_bars))
+
+	var vs_label := Label.new()
+	vs_label.text = "VS"
+	vs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vs_label.add_theme_font_size_override("font_size", 20)
+	vbox.add_child(vs_label)
+
+	vbox.add_child(_build_line_row(_battle_party_formation.front + _battle_party_formation.summons, _battle_party_bars))
+	vbox.add_child(_build_line_row(_battle_party_formation.back, _battle_party_bars))
 
 	_battle_log = RichTextLabel.new()
 	_battle_log.custom_minimum_size = Vector2(0, 160)
@@ -373,21 +396,54 @@ func _rebuild_battle_panel() -> void:
 	vbox.add_child(_battle_result_panel)
 
 
-func _build_combatant_row(m: Combatant, bars: Dictionary) -> Control:
-	var row := VBoxContainer.new()
+func _build_line_row(members: Array, bars: Dictionary) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for m in members:
+		row.add_child(_build_combatant_card(m, bars))
+	return row
+
+
+func _build_combatant_card(m: Combatant, bars: Dictionary) -> Control:
+	var card := VBoxContainer.new()
+	card.custom_minimum_size = Vector2(CARD_WIDTH, 0)
+	card.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	var portrait := ColorRect.new()
+	portrait.custom_minimum_size = PORTRAIT_SIZE
+	portrait.color = _portrait_color(m)
+	var portrait_wrap := CenterContainer.new()
+	portrait_wrap.add_child(portrait)
+	card.add_child(portrait_wrap)
+
 	var name_label := Label.new()
-	name_label.text = "%s (Lv %d)" % [m.display_name, m.level]
-	row.add_child(name_label)
+	name_label.text = "%s\nLv %d" % [m.display_name, m.level]
+	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(name_label)
+
 	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(CARD_WIDTH - 10, 14)
 	bar.max_value = m.max_hp()
 	bar.value = m.current_hp
 	bar.show_percentage = false
-	row.add_child(bar)
+	card.add_child(bar)
+
 	var hp_label := Label.new()
 	hp_label.text = "%d / %d" % [m.current_hp, m.max_hp()]
-	row.add_child(hp_label)
-	bars[m] = {"bar": bar, "hp_label": hp_label}
-	return row
+	hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.add_child(hp_label)
+
+	bars[m] = {"card": card, "bar": bar, "hp_label": hp_label}
+	return card
+
+
+## Deterministic placeholder color per class (party) or species (monster) --
+## not random, so the same class/species always reads the same until real
+## art replaces it.
+func _portrait_color(m: Combatant) -> Color:
+	var seed_text: String = m.class_id if m.class_id != "" else m.display_name
+	var hue := float(hash(seed_text) % 360) / 360.0
+	return Color.from_hsv(hue, 0.55, 0.85)
 
 
 func _update_battle_bars() -> void:
@@ -404,6 +460,18 @@ func _update_one_bar(m: Combatant, info: Dictionary) -> void:
 	info["bar"].max_value = m.max_hp()
 	info["bar"].value = m.current_hp
 	info["hp_label"].text = "%d / %d" % [m.current_hp, m.max_hp()]
+	var frac: float = float(m.current_hp) / float(m.max_hp())
+	var bar_color: Color
+	if frac > 0.6:
+		bar_color = Color(0.32, 0.72, 0.32)
+	elif frac > 0.3:
+		bar_color = Color(0.85, 0.74, 0.22)
+	else:
+		bar_color = Color(0.78, 0.26, 0.26)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = bar_color
+	info["bar"].add_theme_stylebox_override("fill", fill)
+	info["card"].modulate = Color(1, 1, 1, 1) if m.is_alive() else Color(0.45, 0.45, 0.45, 0.6)
 
 
 func _check_battle_deaths() -> void:
