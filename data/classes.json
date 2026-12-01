@@ -1,133 +1,113 @@
 {
   "classes": [
     {
-      "id": "warrior", "name": "Warrior", "line": "front", "wing": "blacksmithing",
-      "resource": "valor", "resource_max": 100,
+      "id": "warrior", "name": "Warrior", "line": "front",
+      "resource": null, "resource_max": 0,
       "base_stats": {"hp": 46, "atk": 12, "def": 10, "mag": 2, "mdf": 6, "spe": 8},
-      "mechanic": "Gains Valor when it takes a hit; can spend a full bar for a heavy single-target strike.",
+      "max_sp": 3,
       "skills": [
-        {"id": "slash", "name": "Slash", "kind": "melee", "pool": "enemy", "power": 1.0, "cost": 0},
-        {"id": "reckoning", "name": "Reckoning", "kind": "melee", "pool": "enemy", "power": 2.6, "cost": 100, "cost_resource": "valor"}
-      ],
-      "default_tactics": [
-        {"condition": "resource_at_least", "value": 100, "skill": "reckoning"},
-        {"condition": "always", "skill": "slash"}
+        {"id": "slash", "name": "Slash", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
+        {"id": "power_slash", "name": "Power Slash", "tier": "medium", "sp_cost": 2, "power": 2.1, "kind": "melee", "pool": "enemy"},
+        {"id": "reckoning", "name": "Reckoning", "tier": "heavy", "sp_cost": 3, "power": 3.4, "kind": "melee", "pool": "enemy"}
       ]
     },
     {
-      "id": "guardian", "name": "Guardian", "line": "front", "wing": "blacksmithing",
+      "id": "guardian", "name": "Guardian", "line": "front",
       "resource": null, "resource_max": 0,
       "base_stats": {"hp": 58, "atk": 8, "def": 16, "mag": 1, "mdf": 10, "spe": 6},
-      "mechanic": "Can taunt an enemy, redirecting its next attack from an ally onto itself.",
+      "max_sp": 3,
       "skills": [
-        {"id": "shield_bash", "name": "Shield Bash", "kind": "melee", "pool": "enemy", "power": 0.8, "cost": 0},
-        {"id": "taunt", "name": "Taunt", "kind": "support", "pool": "enemy", "target_rule": "random", "power": 0, "cost": 0, "effect": "taunt_target"}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "shield_bash"}
+        {"id": "shield_bash", "name": "Shield Bash", "tier": "light", "sp_cost": 1, "power": 0.8, "kind": "melee", "pool": "enemy"},
+        {"id": "shield_slam", "name": "Shield Slam", "tier": "medium", "sp_cost": 2, "power": 1.7, "kind": "melee", "pool": "enemy"},
+        {"id": "bulwark_slam", "name": "Bulwark Slam", "tier": "heavy", "sp_cost": 3, "power": 2.6, "kind": "melee", "pool": "enemy"}
       ]
     },
     {
-      "id": "berserker", "name": "Berserker", "line": "front", "wing": "blacksmithing",
+      "id": "berserker", "name": "Berserker", "line": "front",
       "resource": null, "resource_max": 0,
       "base_stats": {"hp": 40, "atk": 15, "def": 6, "mag": 1, "mdf": 4, "spe": 10},
-      "mechanic": "Damage scales up the lower its own current HP falls.",
+      "max_sp": 3,
       "skills": [
-        {"id": "cleave", "name": "Cleave", "kind": "melee", "pool": "enemy", "power": 1.1, "cost": 0, "effect": "low_hp_bonus_damage"}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "cleave"}
+        {"id": "cleave", "name": "Cleave", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
+        {"id": "reckless_cleave", "name": "Reckless Cleave", "tier": "medium", "sp_cost": 2, "power": 2.3, "kind": "melee", "pool": "enemy"},
+        {"id": "bloodfury", "name": "Bloodfury", "tier": "heavy", "sp_cost": 3, "power": 3.6, "kind": "melee", "pool": "enemy"}
       ]
     },
     {
-      "id": "monk", "name": "Monk", "line": "front", "wing": "farming",
+      "id": "monk", "name": "Monk", "line": "front",
       "resource": null, "resource_max": 0,
       "base_stats": {"hp": 42, "atk": 10, "def": 9, "mag": 4, "mdf": 8, "spe": 9},
-      "mechanic": "Its attacks heal a small flat amount to a random ally.",
+      "max_sp": 3,
       "skills": [
-        {"id": "palm_strike", "name": "Palm Strike", "kind": "melee", "pool": "enemy", "power": 0.9, "cost": 0, "effect": "heal_random_ally_on_hit"}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "palm_strike"}
+        {"id": "palm_strike", "name": "Palm Strike", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "melee", "pool": "enemy"},
+        {"id": "flowing_palm", "name": "Flowing Palm", "tier": "medium", "sp_cost": 2, "power": 1.8, "kind": "melee", "pool": "enemy"},
+        {"id": "crescent_fist", "name": "Crescent Fist", "tier": "heavy", "sp_cost": 3, "power": 2.9, "kind": "melee", "pool": "enemy"}
       ]
     },
     {
-      "id": "paladin", "name": "Paladin", "line": "front", "wing": "crystalology",
-      "resource": "faith", "resource_max": 100,
+      "id": "paladin", "name": "Paladin", "line": "front",
+      "resource": "mana", "resource_max": 50,
       "base_stats": {"hp": 48, "atk": 9, "def": 12, "mag": 6, "mdf": 10, "spe": 6},
-      "mechanic": "Shares a Faith pool with the Cleric; can spend it to shield an ally.",
+      "max_sp": 3,
       "skills": [
-        {"id": "smite", "name": "Smite", "kind": "melee", "pool": "enemy", "power": 1.0, "cost": 0},
-        {"id": "sanctuary", "name": "Sanctuary", "kind": "support", "pool": "ally", "target_rule": "lowest_hp", "power": 0, "cost": 60, "cost_resource": "faith", "effect": "shield_ally"}
-      ],
-      "default_tactics": [
-        {"condition": "ally_hp_below", "value": 0.4, "skill": "sanctuary"},
-        {"condition": "always", "skill": "smite"}
+        {"id": "smite", "name": "Smite", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
+        {"id": "smite_of_virtue", "name": "Smite of Virtue", "tier": "medium", "sp_cost": 2, "power": 2.0, "kind": "melee", "pool": "enemy", "mana_cost": 10},
+        {"id": "sacred_ward", "name": "Sacred Ward", "tier": "heavy", "sp_cost": 3, "power": 3.2, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 25}
       ]
     },
     {
-      "id": "mage", "name": "Mage", "line": "back", "wing": "crystalology",
+      "id": "mage", "name": "Mage", "line": "back",
       "resource": "mana", "resource_max": 100,
       "base_stats": {"hp": 30, "atk": 4, "def": 4, "mag": 16, "mdf": 8, "spe": 8},
-      "mechanic": "Elemental nukes; damage scales up with Crystalology catalysts equipped.",
+      "max_sp": 3,
       "skills": [
-        {"id": "firebolt", "name": "Firebolt", "kind": "magic", "pool": "enemy", "power": 1.3, "cost": 20, "cost_resource": "mana"}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "firebolt"}
+        {"id": "spark", "name": "Spark", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "magic", "pool": "enemy"},
+        {"id": "firebolt", "name": "Firebolt", "tier": "medium", "sp_cost": 2, "power": 1.8, "kind": "magic", "pool": "enemy", "mana_cost": 15},
+        {"id": "meteor", "name": "Meteor", "tier": "heavy", "sp_cost": 3, "power": 3.2, "kind": "magic", "pool": "enemy", "mana_cost": 35}
       ]
     },
     {
-      "id": "cleric", "name": "Cleric", "line": "back", "wing": "farming",
-      "resource": "faith", "resource_max": 100,
+      "id": "cleric", "name": "Cleric", "line": "back",
+      "resource": "mana", "resource_max": 100,
       "base_stats": {"hp": 32, "atk": 3, "def": 5, "mag": 12, "mdf": 10, "spe": 7},
-      "mechanic": "Faith builds as allies take damage; spend a full bar for a big heal or a revive.",
+      "max_sp": 3,
       "skills": [
-        {"id": "mend", "name": "Mend", "kind": "heal", "pool": "ally", "target_rule": "lowest_hp", "power": 1.0, "cost": 0},
-        {"id": "revival", "name": "Revival", "kind": "heal", "pool": "ally", "target_rule": "lowest_hp", "power": 3.0, "cost": 100, "cost_resource": "faith", "effect": "revive"}
-      ],
-      "default_tactics": [
-        {"condition": "resource_at_least", "value": 100, "skill": "revival"},
-        {"condition": "ally_hp_below", "value": 0.5, "skill": "mend"},
-        {"condition": "always", "skill": "mend"}
+        {"id": "mend", "name": "Mend", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp"},
+        {"id": "greater_mend", "name": "Greater Mend", "tier": "medium", "sp_cost": 2, "power": 2.1, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 18},
+        {"id": "revival_light", "name": "Revival Light", "tier": "heavy", "sp_cost": 3, "power": 3.4, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 40}
       ]
     },
     {
-      "id": "ranger", "name": "Ranger", "line": "back", "wing": "fletching",
-      "resource": "ammo", "resource_max": 0,
+      "id": "ranger", "name": "Ranger", "line": "back",
+      "resource": null, "resource_max": 0,
       "base_stats": {"hp": 34, "atk": 13, "def": 5, "mag": 2, "mdf": 6, "spe": 11},
-      "mechanic": "Consumes crafted arrows per shot for full power; falls back to a weak unarmed shot at 0 ammo.",
+      "max_sp": 3,
       "skills": [
-        {"id": "arrow_shot", "name": "Arrow Shot", "kind": "ranged", "pool": "enemy", "power": 1.2, "cost": 1, "cost_resource": "ammo"},
-        {"id": "unarmed_shot", "name": "Unarmed Shot", "kind": "ranged", "pool": "enemy", "power": 0.4, "cost": 0}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "arrow_shot"}
+        {"id": "quick_shot", "name": "Quick Shot", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "ranged", "pool": "enemy"},
+        {"id": "aimed_shot", "name": "Aimed Shot", "tier": "medium", "sp_cost": 2, "power": 2.2, "kind": "ranged", "pool": "enemy"},
+        {"id": "piercing_volley", "name": "Piercing Volley", "tier": "heavy", "sp_cost": 3, "power": 3.5, "kind": "ranged", "pool": "enemy"}
       ]
     },
     {
-      "id": "engineer", "name": "Engineer", "line": "back", "wing": "engineering",
+      "id": "engineer", "name": "Engineer", "line": "back",
       "resource": null, "resource_max": 0,
       "base_stats": {"hp": 32, "atk": 6, "def": 6, "mag": 6, "mdf": 7, "spe": 7},
-      "mechanic": "Deploys a turret/drone pet into an open summon slot; the pet acts on its own tactic.",
+      "max_sp": 3,
       "skills": [
-        {"id": "wrench_jab", "name": "Wrench Jab", "kind": "melee", "pool": "enemy", "power": 0.7, "cost": 0},
-        {"id": "deploy_turret", "name": "Deploy Turret", "kind": "support", "pool": "self", "power": 0, "cost": 0, "effect": "summon_turret"}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "wrench_jab"}
+        {"id": "wrench_jab", "name": "Wrench Jab", "tier": "light", "sp_cost": 1, "power": 0.7, "kind": "melee", "pool": "enemy"},
+        {"id": "overcharge_jab", "name": "Overcharge Jab", "tier": "medium", "sp_cost": 2, "power": 1.6, "kind": "melee", "pool": "enemy"},
+        {"id": "demolition_charge", "name": "Demolition Charge", "tier": "heavy", "sp_cost": 3, "power": 2.8, "kind": "melee", "pool": "enemy"}
       ]
     },
     {
-      "id": "alchemist", "name": "Alchemist", "line": "back", "wing": "crystalology",
-      "resource": null, "resource_max": 0,
+      "id": "alchemist", "name": "Alchemist", "line": "back",
+      "resource": "mana", "resource_max": 80,
       "base_stats": {"hp": 32, "atk": 5, "def": 5, "mag": 10, "mdf": 9, "spe": 8},
-      "mechanic": "Throws single-use bombs/potions crafted by Crystalology and Farming for burst damage or debuffs.",
+      "max_sp": 3,
       "skills": [
-        {"id": "firebomb", "name": "Firebomb", "kind": "magic", "pool": "enemy", "target_rule": "lowest_hp", "power": 1.1, "cost": 0}
-      ],
-      "default_tactics": [
-        {"condition": "always", "skill": "firebomb"}
+        {"id": "reagent_toss", "name": "Reagent Toss", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "magic", "pool": "enemy"},
+        {"id": "firebomb", "name": "Firebomb", "tier": "medium", "sp_cost": 2, "power": 1.9, "kind": "magic", "pool": "enemy", "default_target_rule": "lowest_hp", "mana_cost": 15},
+        {"id": "volatile_brew", "name": "Volatile Brew", "tier": "heavy", "sp_cost": 3, "power": 3.1, "kind": "magic", "pool": "enemy", "default_target_rule": "lowest_hp", "mana_cost": 30}
       ]
     }
   ]

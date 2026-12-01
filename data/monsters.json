@@ -1,0 +1,34 @@
+{
+  "monsters": [
+    {
+      "id": "slime", "name": "Slime", "level": 1,
+      "base_stats": {"hp": 18, "atk": 5, "def": 3, "mag": 1, "mdf": 2, "spe": 4},
+      "max_sp": 3, "xp_yield": 8,
+      "skills": [
+        {"id": "bump", "name": "Bump", "tier": "light", "sp_cost": 1, "power": 0.8, "kind": "melee", "pool": "enemy"},
+        {"id": "splat", "name": "Splat", "tier": "medium", "sp_cost": 2, "power": 1.6, "kind": "melee", "pool": "enemy"},
+        {"id": "body_slam", "name": "Body Slam", "tier": "heavy", "sp_cost": 3, "power": 2.4, "kind": "melee", "pool": "enemy"}
+      ]
+    },
+    {
+      "id": "goblin", "name": "Goblin", "level": 2,
+      "base_stats": {"hp": 26, "atk": 8, "def": 5, "mag": 1, "mdf": 3, "spe": 7},
+      "max_sp": 3, "xp_yield": 14,
+      "skills": [
+        {"id": "jab", "name": "Jab", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "melee", "pool": "enemy"},
+        {"id": "hack", "name": "Hack", "tier": "medium", "sp_cost": 2, "power": 1.8, "kind": "melee", "pool": "enemy"},
+        {"id": "frenzy", "name": "Frenzy", "tier": "heavy", "sp_cost": 3, "power": 2.8, "kind": "melee", "pool": "enemy"}
+      ]
+    },
+    {
+      "id": "goblin_brute", "name": "Goblin Brute", "level": 4,
+      "base_stats": {"hp": 54, "atk": 12, "def": 9, "mag": 1, "mdf": 5, "spe": 5},
+      "max_sp": 3, "xp_yield": 30,
+      "skills": [
+        {"id": "club_swing", "name": "Club Swing", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
+        {"id": "club_smash", "name": "Club Smash", "tier": "medium", "sp_cost": 2, "power": 2.0, "kind": "melee", "pool": "enemy"},
+        {"id": "overhead_crush", "name": "Overhead Crush", "tier": "heavy", "sp_cost": 3, "power": 3.0, "kind": "melee", "pool": "enemy"}
+      ]
+    }
+  ]
+}

@@ -1,9 +1,8 @@
 extends Control
-## Placeholder front door: a Melvor-style dense debug browser over the real
-## data (classes, wings, zones, progression) plus the updater, so there's
-## something real to export and run while actual game scenes don't exist
-## yet. Built entirely in code, no .tscn content, same pattern as Argos's
-## scripts/ui/data_browser.gd.
+## Placeholder front door: a dense debug browser over the real data
+## (classes, progression) plus the updater -- a dev tool, not the actual
+## game (see scripts/ui/game_screen.gd for that). Built entirely in code,
+## no .tscn content, same pattern as Argos's scripts/ui/data_browser.gd.
 
 var _version_label: RichTextLabel
 var _update_status: RichTextLabel
@@ -29,8 +28,6 @@ func _ready() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(tabs)
 	tabs.add_child(_build_classes_tab())
-	tabs.add_child(_build_wings_tab())
-	tabs.add_child(_build_zones_tab())
 	tabs.add_child(_build_progression_tab())
 	tabs.add_child(_build_updater_tab())
 
@@ -62,83 +59,18 @@ func _build_classes_tab() -> Control:
 func _class_text(id: String) -> String:
 	var c := GameDB.class_def(id)
 	var s := "[font_size=24][b]%s[/b][/font_size]   %s line\n\n" % [c["name"], c["line"].capitalize()]
-	s += "[i]%s[/i]\n\n" % c["mechanic"]
 	s += "[b]Base stats[/b]\n"
 	for k in GameDB.STAT_KEYS:
 		s += "[code]%-4s %3d[/code]\n" % [k.to_upper(), int(c["base_stats"][k])]
-	s += "\n[b]Resource:[/b] %s\n" % (c["resource"] if c.get("resource") != null else "—")
-	s += "[b]Leans on:[/b] %s\n\n" % c["wing"].capitalize()
+	s += "\n[b]Max SP:[/b] %d\n" % int(c["max_sp"])
+	s += "[b]Resource:[/b] %s\n\n" % (c["resource"] if c.get("resource") != null else "—")
 	s += "[b]Skills[/b]\n"
 	for sk in c["skills"]:
-		s += "[code]%-14s[/code] %s, power %.1f" % [sk["name"], sk["kind"], float(sk.get("power", 0.0))]
-		if sk.get("cost", 0) > 0:
-			s += " (%d %s)" % [sk["cost"], sk.get("cost_resource", "")]
+		s += "[code]%-16s[/code] %s tier, %s, power %.1f, %d SP" % [sk["name"], sk["tier"], sk["kind"], float(sk.get("power", 0.0)), int(sk["sp_cost"])]
+		if sk.get("mana_cost", 0) > 0:
+			s += ", %d mana" % int(sk["mana_cost"])
 		s += "\n"
 	return s
-
-
-func _build_wings_tab() -> Control:
-	var split := HSplitContainer.new()
-	split.name = "Wings"
-	var list := ItemList.new()
-	list.custom_minimum_size = Vector2(220, 0)
-	split.add_child(list)
-	var detail := RichTextLabel.new()
-	detail.bbcode_enabled = true
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	split.add_child(detail)
-	var ids: Array = GameDB.wings.keys()
-	ids.sort()
-	for id in ids:
-		list.add_item(GameDB.wings[id]["name"])
-	list.item_selected.connect(func(i): detail.text = _wing_text(ids[i]))
-	list.select(0)
-	detail.text = _wing_text(ids[0])
-	return split
-
-
-func _wing_text(id: String) -> String:
-	var w := GameDB.wing(id)
-	var s := "[font_size=24][b]%s[/b][/font_size]\n\n" % w["name"]
-	if not w.get("feeds", []).is_empty():
-		s += "[b]Feeds:[/b] %s\n\n" % ", ".join(w["feeds"])
-	s += "[b]Recipes[/b]\n"
-	for r in w["recipes"]:
-		s += "[code]%-16s[/code] %ds, sells %dg" % [r["name"], int(r["seconds"]), int(r["sell_price"])]
-		if not r.get("inputs", {}).is_empty():
-			var parts: Array = []
-			for input_id in r["inputs"]:
-				parts.append("%dx %s" % [int(r["inputs"][input_id]), input_id])
-			s += "  needs " + ", ".join(parts)
-		if r.has("requires_zone_clear"):
-			s += "  [color=orange](locked until %s is cleared)[/color]" % r["requires_zone_clear"]
-		if r.has("passive_effect"):
-			var e: Dictionary = r["passive_effect"]
-			s += "  [color=green](+%d%% %s)[/color]" % [int(e["percent"]), e["stat"]]
-		s += "\n"
-	return s
-
-
-func _build_zones_tab() -> Control:
-	var panel := RichTextLabel.new()
-	panel.name = "Zones"
-	panel.bbcode_enabled = true
-	var s := ""
-	for zid in GameDB.zones:
-		var z := GameDB.zone(zid)
-		s += "[font_size=24][b]%s[/b][/font_size]  (levels %d–%d)\n\n" % [z["name"], int(z["level_range"][0]), int(z["level_range"][1])]
-		for lair in z["lairs"]:
-			var species: Array = []
-			for e in lair["encounters"]:
-				species.append(GameDB.monster(zid, e["monster"])["name"])
-			s += "[b]%s[/b] — %s\n" % [lair["name"], ", ".join(species)]
-		s += "\n[b]Dungeon: %s[/b]\n" % z["dungeon"]["name"]
-		for escort in GameDB.dungeon_escorts(zid):
-			s += "  %dx %s\n" % [escort["count"], escort["monster"]["name"]]
-		var boss: Dictionary = z["dungeon"]["boss"]
-		s += "  Boss: %s (lvl %d), summons: %s\n" % [boss["name"], int(boss["level"]), ", ".join(boss.get("summons", []))]
-	panel.text = s
-	return panel
 
 
 func _build_progression_tab() -> Control:
