@@ -13,30 +13,35 @@ func _init(p_wing_id: String, p_recipe_id: String) -> void:
 	recipe_id = p_recipe_id
 
 
-## Advances by dt seconds, pulling inputs from and adding output to the shared
-## stockpile. Returns how many units it actually produced. If a cycle finishes
-## but the inputs it needs aren't in stock, it stalls -- progress is capped at
-## one cycle's length rather than piling up while waiting.
-func advance(dt: float, stockpile: Dictionary) -> int:
+## Advances by dt seconds, pulling inputs (and, if the recipe has a gold_cost,
+## gold) from the economy and adding output to its stockpile. Returns how many
+## units it actually produced. If a cycle finishes but the inputs or gold it
+## needs aren't available, it stalls -- progress is capped at one cycle's
+## length rather than piling up while waiting.
+func advance(dt: float, economy: GuildEconomy) -> int:
 	var recipe := GameDB.recipe(recipe_id)
 	var seconds: float = recipe["seconds"]
 	progress += dt
 	var produced := 0
 	while progress >= seconds:
-		if not _consume_inputs(recipe, stockpile):
+		if not _consume_cost(recipe, economy):
 			progress = minf(progress, seconds)
 			break
-		stockpile[recipe_id] = stockpile.get(recipe_id, 0) + 1
+		economy.stockpile[recipe_id] = economy.stockpile.get(recipe_id, 0) + 1
 		produced += 1
 		progress -= seconds
 	return produced
 
 
-func _consume_inputs(recipe: Dictionary, stockpile: Dictionary) -> bool:
+func _consume_cost(recipe: Dictionary, economy: GuildEconomy) -> bool:
 	var inputs: Dictionary = recipe.get("inputs", {})
+	var gold_cost: int = int(recipe.get("gold_cost", 0))
+	if economy.gold < gold_cost:
+		return false
 	for input_id in inputs:
-		if stockpile.get(input_id, 0) < int(inputs[input_id]):
+		if economy.stockpile.get(input_id, 0) < int(inputs[input_id]):
 			return false
+	economy.gold -= gold_cost
 	for input_id in inputs:
-		stockpile[input_id] -= int(inputs[input_id])
+		economy.stockpile[input_id] -= int(inputs[input_id])
 	return true

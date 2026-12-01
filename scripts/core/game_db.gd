@@ -257,6 +257,8 @@ static func validate() -> Array[String]:
 					errors.append("%s recipe %s: equip has an unknown stat %s" % [wid, r["id"], eq.get("stat", "<missing>")])
 				if int(eq.get("amount", 0)) <= 0:
 					errors.append("%s recipe %s: equip needs a positive amount" % [wid, r["id"]])
+				if r.has("gold_cost") and int(r["gold_cost"]) < 0:
+					errors.append("%s recipe %s: gold_cost can't be negative" % [wid, r["id"]])
 	for zid in zones:
 		var zn: Dictionary = zones[zid]
 		var bestiary: Dictionary = zn.get("bestiary", {})

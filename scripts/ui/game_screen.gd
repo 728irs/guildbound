@@ -177,51 +177,153 @@ func _any_gear_popup_open() -> bool:
 	return false
 
 
+const VILLAGE_TOP_SECTIONS := [
+	{"id": "roster", "label": "Roster"},
+	{"id": "gear", "label": "Gear"},
+	{"id": "combat_skills", "label": "Combat Class Skills"},
+]
+const VILLAGE_BOTTOM_SECTIONS := [
+	{"id": "stockpile", "label": "Stockpile"},
+	{"id": "larder", "label": "Larder"},
+]
+var _village_section: String = "roster"
+
+
+## Melvor-style layout: a persistent header (gold) and footer (Go to Battle)
+## around a nav rail + single content pane, instead of one giant scrolling
+## dump of the whole village. _village_section picks what's in the pane;
+## clicking a sidebar button just changes it and re-refreshes.
 func _refresh_village() -> void:
 	_gear_option_buttons.clear()
-	var vbox := _rebuild_scrollable(village_panel)
+	for child in village_panel.get_children():
+		child.queue_free()
+
+	var root := VBoxContainer.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	village_panel.add_child(root)
 
 	var header := Label.new()
 	header.text = "Frontier Village -- Gold: %d" % game_state.economy.gold
 	header.add_theme_font_size_override("font_size", 22)
-	vbox.add_child(header)
+	root.add_child(header)
 
-	var roster_label := Label.new()
-	roster_label.text = "Party:"
-	vbox.add_child(roster_label)
-	for m in game_state.party:
-		var l := Label.new()
-		l.text = "  %s (Lv %d)  HP %d/%d  XP %d%s" % [m.display_name, m.level, m.current_hp, m.max_hp(), m.xp, _equipped_summary(m)]
-		vbox.add_child(l)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	body.add_child(_build_village_sidebar())
 
-	var gear_label := Label.new()
-	gear_label.text = "\nGear:"
-	vbox.add_child(gear_label)
-	for m in game_state.party:
-		vbox.add_child(_build_gear_row(m))
+	var content_scroll := ScrollContainer.new()
+	content_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(content_scroll)
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content_scroll.add_child(content)
+	_build_village_section(content)
 
-	var wings_label := Label.new()
-	wings_label.text = "\nCrafting (%d / %d slots staffed):" % [game_state.economy.stations.size(), game_state.party_slots()]
-	vbox.add_child(wings_label)
+	var battle_btn := Button.new()
+	battle_btn.text = "Go to Battle"
+	battle_btn.pressed.connect(func(): _set_mode(Mode.ZONE_SELECT))
+	root.add_child(battle_btn)
+
+
+## Roster/Gear/Combat Class Skills, one item per production wing, then
+## Stockpile/Larder -- Melvor's skill-icon rail, in text form.
+func _build_village_sidebar() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(180, 0)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sb := VBoxContainer.new()
+	sb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(sb)
+
+	for sec in VILLAGE_TOP_SECTIONS:
+		sb.add_child(_build_sidebar_button(sec["id"], sec["label"]))
+
+	var wings_header := Label.new()
+	wings_header.text = "\nWings"
+	sb.add_child(wings_header)
 	var wing_ids: Array = GameDB.wings.keys()
 	wing_ids.sort()
 	for wid in wing_ids:
-		var w := GameDB.wing(wid)
-		var wname := Label.new()
-		wname.text = "  %s" % w["name"]
-		wname.add_theme_font_size_override("font_size", 16)
-		vbox.add_child(wname)
-		for r in w["recipes"]:
-			vbox.add_child(_build_recipe_row(wid, r))
+		sb.add_child(_build_sidebar_button(wid, GameDB.wing(wid)["name"]))
 
+	var village_header := Label.new()
+	village_header.text = "\nVillage"
+	sb.add_child(village_header)
+	for sec in VILLAGE_BOTTOM_SECTIONS:
+		sb.add_child(_build_sidebar_button(sec["id"], sec["label"]))
+
+	return scroll
+
+
+func _build_sidebar_button(section_id: String, label: String) -> Button:
+	var btn := Button.new()
+	var selected: bool = _village_section == section_id
+	btn.text = ("> " if selected else "  ") + label
+	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	btn.disabled = selected   # doubles as the "current tab" highlight
+	btn.pressed.connect(_on_village_section_selected.bind(section_id))
+	return btn
+
+
+func _on_village_section_selected(section_id: String) -> void:
+	_village_section = section_id
+	_refresh_village()
+
+
+func _build_village_section(content: VBoxContainer) -> void:
+	match _village_section:
+		"roster":
+			_build_roster_section(content)
+		"gear":
+			_build_gear_section(content)
+		"combat_skills":
+			_build_combat_skills_section(content)
+		"stockpile":
+			_build_stockpile_section(content)
+		"larder":
+			_build_larder_section(content)
+		_:
+			if GameDB.wings.has(_village_section):
+				_build_wing_section(content, _village_section)
+
+
+func _build_roster_section(content: VBoxContainer) -> void:
+	var label := Label.new()
+	label.text = "Party:"
+	content.add_child(label)
+	for m in game_state.party:
+		var l := Label.new()
+		l.text = "  %s (Lv %d)  HP %d/%d  XP %d%s" % [m.display_name, m.level, m.current_hp, m.max_hp(), m.xp, _equipped_summary(m)]
+		content.add_child(l)
+
+
+func _build_gear_section(content: VBoxContainer) -> void:
+	for m in game_state.party:
+		content.add_child(_build_gear_row(m))
+
+
+func _build_wing_section(content: VBoxContainer, wid: String) -> void:
+	var w := GameDB.wing(wid)
+	var header := Label.new()
+	header.text = "%s (%d / %d guild slots staffed overall)" % [w["name"], game_state.economy.stations.size(), game_state.party_slots()]
+	header.add_theme_font_size_override("font_size", 18)
+	content.add_child(header)
+	for r in w["recipes"]:
+		content.add_child(_build_recipe_row(wid, r))
+
+	var active: Array = game_state.economy.stations.filter(func(s): return s.wing_id == wid)
+	if active.is_empty():
+		return
 	var active_label := Label.new()
-	active_label.text = "\nActive stations:"
-	vbox.add_child(active_label)
-	for s in game_state.economy.stations:
+	active_label.text = "\nActive in this wing:"
+	content.add_child(active_label)
+	for s in active:
 		var row := HBoxContainer.new()
-		vbox.add_child(row)
+		content.add_child(row)
 		var lbl := Label.new()
-		lbl.text = "  %s: %s" % [GameDB.wing(s.wing_id)["name"], GameDB.recipe(s.recipe_id)["name"]]
+		lbl.text = "  %s" % GameDB.recipe(s.recipe_id)["name"]
 		lbl.custom_minimum_size = Vector2(200, 0)
 		row.add_child(lbl)
 		var stop_btn := Button.new()
@@ -229,24 +331,28 @@ func _refresh_village() -> void:
 		stop_btn.pressed.connect(_on_unassign_station.bind(s))
 		row.add_child(stop_btn)
 
-	var stock_label := Label.new()
-	stock_label.text = "\nStockpile:"
-	vbox.add_child(stock_label)
+
+func _build_stockpile_section(content: VBoxContainer) -> void:
 	var good_ids: Array = game_state.economy.stockpile.keys()
 	good_ids.sort()
+	var any_stock := false
 	for good_id in good_ids:
 		var amt: int = game_state.economy.stockpile[good_id]
 		if amt > 0:
+			any_stock = true
 			var l := Label.new()
 			l.text = "  %s x%d" % [GameDB.good(good_id)["name"], amt]
-			vbox.add_child(l)
+			content.add_child(l)
+	if not any_stock:
+		var l := Label.new()
+		l.text = "  (empty)"
+		content.add_child(l)
 
-	var larder_label := Label.new()
-	larder_label.text = "\nLarder:"
-	vbox.add_child(larder_label)
+
+func _build_larder_section(content: VBoxContainer) -> void:
 	for i in range(game_state.larder.slot_count):
 		var row := HBoxContainer.new()
-		vbox.add_child(row)
+		content.add_child(row)
 		var slot: Dictionary = game_state.larder.slots[i]
 		var desc := "empty"
 		if not slot.is_empty():
@@ -266,21 +372,77 @@ func _refresh_village() -> void:
 			btn.pressed.connect(_on_load_larder.bind(i, r["id"]))
 			row.add_child(btn)
 
-	var battle_btn := Button.new()
-	battle_btn.text = "\nGo to Battle"
-	battle_btn.pressed.connect(func(): _set_mode(Mode.ZONE_SELECT))
-	vbox.add_child(battle_btn)
+
+## Read-only view of each class's abilities and default standing orders
+## (FFXII-style tactics). Stands in for Melvor's "Combat" nav item, but ours
+## is organized per class rather than per combat stat (Attack/Strength/...)
+## since there's no single leveled "combat skill" here -- the skill IS the
+## class. A real tactics editor (letting the player rewrite these) is still
+## an open question in DESIGN.md; this page is read-only for now.
+func _build_combat_skills_section(content: VBoxContainer) -> void:
+	var class_ids: Array = GameDB.classes.keys()
+	class_ids.sort()
+	for cid in class_ids:
+		var c := GameDB.class_def(cid)
+		var resource_id: String = String(c.get("resource", "") if c.get("resource") != null else "")
+		var resource_suffix := ", %s" % resource_id.capitalize() if resource_id != "" else ""
+		var header := Label.new()
+		header.text = "\n%s (%s line%s)" % [c["name"], String(c["line"]).capitalize(), resource_suffix]
+		header.add_theme_font_size_override("font_size", 16)
+		content.add_child(header)
+
+		for s in c["skills"]:
+			var cost_text := ""
+			if int(s.get("cost", 0)) > 0:
+				cost_text = " -- costs %d %s" % [int(s["cost"]), String(s.get("cost_resource", "")).capitalize()]
+			var l := Label.new()
+			l.text = "  %s (%s, power %.1f)%s" % [s["name"], s["kind"], float(s["power"]), cost_text]
+			content.add_child(l)
+
+		var tactics_label := Label.new()
+		tactics_label.text = "  Tactics (in priority order):"
+		content.add_child(tactics_label)
+		var i := 1
+		for t in c["default_tactics"]:
+			var skill_name := String(t["skill"])
+			for s in c["skills"]:
+				if s["id"] == t["skill"]:
+					skill_name = s["name"]
+			var l := Label.new()
+			l.text = "    %d. If %s -> %s" % [i, _tactic_condition_text(t), skill_name]
+			content.add_child(l)
+			i += 1
 
 
-## "4x Iron Ingot, 1x Wolf Meat" -- or "no cost" for a gathered raw good.
+func _tactic_condition_text(t: Dictionary) -> String:
+	match String(t["condition"]):
+		"always":
+			return "always"
+		"self_hp_below":
+			return "self HP < %d%%" % int(float(t["value"]) * 100)
+		"ally_hp_below":
+			return "an ally's HP < %d%%" % int(float(t["value"]) * 100)
+		"resource_at_least":
+			return "resource >= %d" % int(t["value"])
+		"enemy_count_at_least":
+			return "enemy count >= %d" % int(t["value"])
+		_:
+			return String(t["condition"])
+
+
+## "4x Iron Ingot, 1x Wolf Meat + 10g" -- or "no cost" for a gathered raw good
+## with no gold_cost either.
 func _recipe_cost_text(r: Dictionary) -> String:
 	var inputs: Dictionary = r.get("inputs", {})
-	if inputs.is_empty():
-		return "no cost"
+	var gold_cost: int = int(r.get("gold_cost", 0))
 	var parts: Array = []
 	for good_id in inputs:
 		parts.append("%dx %s" % [int(inputs[good_id]), GameDB.good(good_id)["name"]])
-	return ", ".join(parts)
+	if gold_cost > 0:
+		parts.append("%dg" % gold_cost)
+	if parts.is_empty():
+		return "no cost"
+	return " + ".join(parts)
 
 
 ## One recipe's full line in the Crafting list: an assign/full/locked button,
@@ -303,7 +465,7 @@ func _build_recipe_row(wid: String, r: Dictionary) -> Control:
 
 	var cost_label := Label.new()
 	cost_label.text = "Cost: %s" % _recipe_cost_text(r)
-	cost_label.custom_minimum_size = Vector2(240, 0)
+	cost_label.custom_minimum_size = Vector2(270, 0)
 	row.add_child(cost_label)
 
 	var time_label := Label.new()

@@ -13,7 +13,7 @@ shared code or data.
 ## Layout
 ```
 data/classes.json         The 10 playable classes: stats, resource, skills, which guild wing feeds them.
-data/guild_wings.json     The 7 wings and their recipes (inputs/seconds/sell price/passive_effect) -- Tavern (recruitment + Cooking), Tailoring (light/medium gear) + 5 others.
+data/guild_wings.json     The 7 wings and their recipes (inputs/gold_cost/seconds/sell price/passive_effect) -- Tavern (recruitment + Cooking), Tailoring (light/medium gear) + 5 others.
 data/zones.json           Battle zones: a bestiary, escalating lairs (weighted encounters drawn from it), a dungeon (fixed escorts + a boss with its own summons), and the clear_reward the dungeon permanently unlocks.
 data/progression.json     Level cap, tick speeds, party/tactic slot limits, Tavern food-slot & plot config.
 scripts/core/game_db.gd        Loads/validates the JSON above; the Melvor-shaped XP curve; the merged goods registry; roll_monster/roll_pack_size/roll_loot/roll_gold/dungeon_escorts/roll_boss_summon.
@@ -27,7 +27,7 @@ scripts/core/guild_progress.gd GuildProgress: which zones' dungeons are cleared,
 scripts/core/larder.gd         Larder: the Tavern's food slots, hourly consumption, passive roster-wide bonuses.
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a Melvor-style debug browser (Classes/Wings/Zones/Progression/Updater tabs) over the real data. Dev tool, not auto-launched.
-scripts/ui/game_screen.gd      res://scenes/game.tscn, the actual game (and project.godot's run/main_scene): party setup -> Frontier Village -> zone select -> a real battle -> back to the village.
+scripts/ui/game_screen.gd      res://scenes/game.tscn, the actual game (and project.godot's run/main_scene): party setup -> Frontier Village -> zone select -> a real battle -> back to the village. Frontier Village is a Melvor-style sidebar nav (Roster/Gear/Combat Class Skills/one item per wing/Stockpile/Larder) over a single content pane, not one long scrolling page.
 scripts/core/game_state.gd     GameState: the roster + GuildEconomy + GuildProgress + Larder for one play session (runtime only, no save/load yet), plus the mission-boundary glue (heal_party, award_kill, equip_item/unequip_item).
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
 installer/guildbound.iss  Inno Setup script for Guildbound-Setup.exe, compiled on a windows-latest CI runner -- see "Building & releasing".
@@ -72,6 +72,8 @@ What this build deliberately isn't yet:
   select until the cap goes back up.
 * **No tactics editor** -- every class fights on its `classes.json`
   default_tactics; there's no UI yet to write your own standing orders.
+  Frontier Village's Combat Class Skills page shows every class's skills
+  and tactics now, but it's read-only.
 * **No manual reformation** -- front/back is whatever each class's own
   `line` is; you can't drag anyone between rows.
 * **No save/load** -- `GameState` is runtime-only. Closing the game loses

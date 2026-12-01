@@ -483,6 +483,7 @@ func test_boss_summons_only_bestiary_species() -> void:
 
 func test_tailoring_produces_light_gear_from_farmed_flax() -> void:
 	var econ := GuildEconomy.new()
+	econ.gold = 100   # Padded Vest has a gold_cost on top of its materials
 	econ.assign("farming", "flax")
 	econ.assign("tailoring", "cloth")
 	econ.assign("tailoring", "padded_vest")
@@ -491,17 +492,29 @@ func test_tailoring_produces_light_gear_from_farmed_flax() -> void:
 	# GuildEconomy._init) -- it piles up in stock waiting to be worn, unlike
 	# a plain sellable good.
 	check(econ.stockpile.get("padded_vest", 0) > 0, "flax -> cloth -> Padded Vest actually gets crafted")
-	check(econ.gold == 0, "equippable gear doesn't auto-sell -- nothing else here was sellable either")
+	check(econ.gold < 100, "its gold_cost was actually spent, not just its materials")
 
 
 func test_tailoring_turns_looted_leather_into_a_jerkin() -> void:
 	var econ := GuildEconomy.new()
+	econ.gold = 100   # Leather Jerkin has a gold_cost on top of its materials
 	econ.stockpile["light_leather"] = 8   # standing in for combat-looted leather, not yet wired to missions
 	econ.assign("tailoring", "leather_jerkin")
 	econ.tick(24.0)
 	check(econ.stockpile.get("light_leather", 0) < 8, "the Leather Jerkin station actually consumed looted leather")
 	check(econ.stockpile.get("leather_jerkin", 0) > 0, "a finished Leather Jerkin is sitting in stock, not sold off")
-	check(econ.gold == 0, "equippable gear doesn't auto-sell")
+	check(econ.gold < 100, "its gold_cost was actually spent, not just its materials")
+
+
+func test_production_station_stalls_when_gold_runs_out() -> void:
+	var econ := GuildEconomy.new()
+	econ.gold = 5   # Padded Vest costs 8g -- not enough for even one
+	econ.stockpile["cloth"] = 100
+	econ.assign("tailoring", "padded_vest")
+	econ.tick(60.0)
+	check(econ.stockpile.get("padded_vest", 0) == 0, "can't afford the gold_cost, so nothing gets crafted even with materials in stock")
+	check(econ.gold == 5, "a stalled station never actually spends the gold it couldn't afford")
+	check(econ.stockpile["cloth"] == 100, "a stalled station never consumes materials it can't pay the gold_cost for either")
 
 
 func test_updater_current_version_reads_data_file() -> void:

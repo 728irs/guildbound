@@ -300,6 +300,27 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
 
 ## Resolved
 
+* **Frontier Village is a Melvor-style sidebar, not one long scroll.** A nav
+  rail (Roster, Gear, Combat Class Skills, one item per production wing,
+  Stockpile, Larder) picks what shows in a single content pane, mirroring
+  Melvor Idle's skill-sidebar-plus-one-page structure instead of dumping
+  the whole village into a single giant scrolling column. There's no
+  single leveled "combat skill" here the way Melvor has Attack/Strength/
+  Defence, so **Combat Class Skills replaces that nav slot**: a read-only
+  page listing every class's abilities and default standing orders
+  (FFXII-style tactics), organized per class since the skill IS the class.
+  A real tactics editor (letting the player rewrite these) is still an
+  open question.
+* **Recipes can carry a gold_cost on top of their material inputs** —
+  `ProductionStation.advance()` now spends gold from `GuildEconomy` the same
+  way it consumes stockpiled materials: both are checked before a cycle
+  completes, and if either is short, the station stalls (progress capped,
+  nothing consumed) rather than going into debt. Applied to the finished
+  gear recipes (Longbow, Plate Armor, Longsword, Padded Vest, Leather
+  Jerkin, Catalyst) and Engineering's pet-tier items (Turret Frame, Drone
+  Core) as a crafting fee on top of materials — raw gathering and
+  intermediate goods stay free. The crafting list shows it inline, e.g.
+  "Cost: 4x Iron Ingot + 10g".
 * **Gear is a flat stat bonus, equipped from the shared stockpile** — no
   separate inventory system. A recipe tagged `equip: {slot, stat, amount}`
   (weapon/armor/accessory) adds a flat bonus to that stat once worn, applied

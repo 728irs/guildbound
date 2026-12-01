@@ -40,7 +40,7 @@ func unassign(station: ProductionStation) -> void:
 
 func tick(dt: float) -> void:
 	for s in stations:
-		s.advance(dt, stockpile)
+		s.advance(dt, self)
 	_auto_sell()
 
 
