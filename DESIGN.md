@@ -4,8 +4,8 @@
 (Melvor-style wings, real-time production, tactic-driven auto-combat). That
 whole direction is being scrapped. This document describes the new scope:
 a traditional, turn-based JRPG about joining a mercenary guild out of a
-capital city, going on missions, and -- eventually -- inheriting the guild
-itself. Nothing below is idle. Nothing ticks while the game isn't open.
+capital city and going on missions. Nothing below is idle. Nothing ticks
+while the game isn't open.
 
 See `DEPRECATED-IDLE-DESIGN.md` for the old design, kept for reference only
 -- none of it is the plan anymore.
@@ -15,10 +15,17 @@ See `DEPRECATED-IDLE-DESIGN.md` for the old design, kept for reference only
 You and your childhood friend set out from home to make your way as
 adventurers. You end up joining a mercenary guild based out of the capital
 city -- taking missions, earning a name, building a roster of allies met
-along the way. The story is heavily scripted and, eventually, puts you in
-a position to inherit the guild from its current guildmaster. Combat is
-classic turn-based JRPG, built around a per-turn Stamina Point system that
-rewards planning out a whole turn at once, not just picking one move.
+along the way. The story is heavily scripted. Inheriting the guild
+yourself is one possible direction the story could end up going, not a
+guaranteed endpoint -- see "Story & Progression" below.
+
+The guild is the game's spine: it's where the story gets dispatched to you
+(main-quest missions alongside a standing pool of untimed side missions),
+and it's meant to be a genuine source of replayability -- the goal is a
+game you can lose hours in just doing whatever, not just a corridor to the
+next cutscene. Combat is classic turn-based JRPG, built around a per-turn
+Stamina Point system that rewards planning out a whole turn at once, not
+just picking one move.
 
 ## Party & Formation
 
@@ -114,19 +121,23 @@ not an economy sim:
 - **Vendors.** Plain, instant, lower-value sell-for-gold, same as any
   JRPG shop -- the simple option when you don't want to wait on a
   consignment listing.
-- **Guildmaster endgame.** Once the story arc puts you in charge of the
-  guild, some lighter version of guild-management systems may return --
-  deliberately deferred; nothing about it is designed yet, and it is
-  explicitly *not* a return to the old idle-production loop.
+- **Possible guildmaster endgame.** *If* the story ends up going that
+  direction (not committed -- see "Story & Progression"), some lighter
+  version of guild-management systems might return for an endgame. Not
+  designed, not assumed, and explicitly *not* a return to the old
+  idle-production loop.
 
 ## Story & Progression
 
 Heavily scripted campaign: capital-city hub, named NPCs, a plot that
-carries you from new recruit to (eventually) guildmaster. Actual story
-content -- the plot itself, specific missions, named characters beyond
-"you and your friend" -- is intentionally not designed yet; that comes
-later. This document only needs to lock down the systems the story will
-run on top of.
+carries you from new recruit onward through the guild. **Becoming
+guildmaster is a possible story direction, not a committed ending** -- it
+depends on how the story actually develops during production, and nothing
+should be built that assumes it's locked in. Actual story content -- the
+plot itself, specific missions, named characters beyond "you and your
+friend" -- is intentionally not designed yet; that comes later. This
+document only needs to lock down the systems the story will run on top
+of.
 
 ## Presentation & UI direction
 
@@ -137,6 +148,10 @@ combat. The old "Melvor-style dense menu" direction was specifically for
 an idle economy's wall of numbers and doesn't really apply anymore -- the
 capital city's guild services (mission board, crafters, consignment,
 vendor) call for ordinary JRPG town-hub menus instead. Exact look is open.
+Actual art (portraits, backgrounds, UI skinning) is being produced outside
+this codebase (ChatGPT-generated); engineering work here stays in
+placeholder boxes/labels/ColorRects with clear drop-in points for real art
+later, same approach as before.
 
 ## Resolved
 
@@ -179,8 +194,9 @@ vendor) call for ordinary JRPG town-hub menus instead. Exact look is open.
   gated/unlocked by story progress? Recipe discovery?
 * Consignment store mechanics: listing duration, success/fail chance, the
   guild's cut, how slot count scales with progress.
-* Story content itself -- plot, named NPCs and missions, the actual path
-  from new recruit to guildmaster. Deliberately not started.
+* Story content itself -- plot, named NPCs and missions, and whether it
+  actually heads toward a guildmaster ending or somewhere else entirely.
+  Deliberately not started.
 * What (if anything) carries over from the old `data/classes.json` base
   stats/skill shape -- likely needs a real rework once turn-based combat's
   action economy (SP costs, Light/Medium/Heavy tiers per class) is
