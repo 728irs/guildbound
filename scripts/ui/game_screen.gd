@@ -332,10 +332,15 @@ func _start_battle(zone_id: String, lair_id: String) -> void:
 	_battle_rng.randomize()
 
 	var data := GameDB.roll_monster(zone_id, lair_id, _battle_rng)
-	var pack_size := GameDB.roll_pack_size(data, _battle_rng)
+	var pack_size := game_state.scaled_enemy_count(GameDB.roll_pack_size(data, _battle_rng))
 	_battle_enemy_formation = Formation.new()
+	# Split the pack across both enemy lines instead of dumping everyone in
+	# front -- front line's first half also matters mechanically now: melee
+	# can't reach the back half while any front-liner is still standing.
+	var front_count := int(ceil(pack_size / 2.0))
 	for i in range(pack_size):
-		_battle_enemy_formation.add(Combatant.from_monster_data(data))
+		var line := "front" if i < front_count else "back"
+		_battle_enemy_formation.add(Combatant.from_monster_data(data, line))
 
 	_battle_party_formation = game_state.build_formation()
 	_battle_engine = CombatEngine.new(_battle_party_formation, _battle_enemy_formation, _battle_rng)
@@ -375,8 +380,7 @@ func _rebuild_battle_panel() -> void:
 	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(vbox)
 
-	vbox.add_child(_build_line_row(_battle_enemy_formation.back, _battle_enemy_bars))
-	vbox.add_child(_build_line_row(_battle_enemy_formation.front + _battle_enemy_formation.summons, _battle_enemy_bars))
+	vbox.add_child(_build_formation_grid(_battle_enemy_formation.back, _battle_enemy_formation.front + _battle_enemy_formation.summons, _battle_enemy_bars))
 
 	var vs_label := Label.new()
 	vs_label.text = "VS"
@@ -384,8 +388,7 @@ func _rebuild_battle_panel() -> void:
 	vs_label.add_theme_font_size_override("font_size", 20)
 	vbox.add_child(vs_label)
 
-	vbox.add_child(_build_line_row(_battle_party_formation.front + _battle_party_formation.summons, _battle_party_bars))
-	vbox.add_child(_build_line_row(_battle_party_formation.back, _battle_party_bars))
+	vbox.add_child(_build_formation_grid(_battle_party_formation.front + _battle_party_formation.summons, _battle_party_formation.back, _battle_party_bars))
 
 	_battle_log = RichTextLabel.new()
 	_battle_log.custom_minimum_size = Vector2(0, 160)
@@ -396,12 +399,39 @@ func _rebuild_battle_panel() -> void:
 	vbox.add_child(_battle_result_panel)
 
 
-func _build_line_row(members: Array, bars: Dictionary) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	for m in members:
-		row.add_child(_build_combatant_card(m, bars))
-	return row
+## Lays `top_row` and `bottom_row` out as a column-paired grid: position i in
+## each row shares a column, so (say) a front-liner and their back-line
+## "lane partner" read as a pair instead of two disconnected rows. Rows of
+## different lengths are padded with blank spacer cells (always on the
+## right) so columns still line up; the whole grid is centered horizontally.
+func _build_formation_grid(top_row: Array, bottom_row: Array, bars: Dictionary) -> Control:
+	var columns := maxi(maxi(top_row.size(), bottom_row.size()), 1)
+	var grid := GridContainer.new()
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 8)
+	for m in _pad_row(top_row, columns):
+		grid.add_child(_build_grid_cell(m, bars))
+	for m in _pad_row(bottom_row, columns):
+		grid.add_child(_build_grid_cell(m, bars))
+	var center := CenterContainer.new()
+	center.add_child(grid)
+	return center
+
+
+func _pad_row(members: Array, columns: int) -> Array:
+	var padded: Array = members.duplicate()
+	while padded.size() < columns:
+		padded.append(null)
+	return padded
+
+
+func _build_grid_cell(m: Variant, bars: Dictionary) -> Control:
+	if m == null:
+		var spacer := Control.new()
+		spacer.custom_minimum_size = Vector2(CARD_WIDTH, 1)
+		return spacer
+	return _build_combatant_card(m, bars)
 
 
 func _build_combatant_card(m: Combatant, bars: Dictionary) -> Control:

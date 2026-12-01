@@ -35,8 +35,9 @@ func has_class(class_id: String) -> bool:
 
 
 ## One of each class, by design (DESIGN.md's Classes section) -- there's no
-## recruitment story yet, so party setup just lets the player pick which 6
-## of the 10 classes to start with.
+## recruitment story yet, so party setup just lets the player add classes
+## one at a time; since party_slots() equals the class count, that always
+## ends with the whole roster recruited.
 func recruit(class_id: String) -> Combatant:
 	assert(not is_party_full(), "GameState.recruit: party is already full")
 	assert(not has_class(class_id), "GameState.recruit: already have a %s" % class_id)
@@ -71,6 +72,18 @@ func heal_party() -> void:
 		m.resource_current = 0
 		m.shield = 0
 		m.taunted_by = null
+
+
+## Scales a lair encounter's rolled pack size to how many party members
+## you've actually got, so a half-recruited roster doesn't get buried by a
+## pack sized for the full 10 (and, if the roster ever shrinks below 10 for
+## some other reason later -- injury, desertion, whatever -- fights scale
+## down with it too). Zone data's own pack ranges are tuned assuming a full
+## roster; this is a multiplier on top of that, not a replacement for it.
+## Always at least 1, even with an empty roster.
+func scaled_enemy_count(base_pack_size: int) -> int:
+	var scaled := int(round(float(base_pack_size) * float(party.size()) / float(party_slots())))
+	return maxi(1, scaled)
 
 
 ## Pays out one defeated enemy's xp (to every living party member) and

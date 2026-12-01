@@ -661,6 +661,37 @@ func test_game_state_award_kill_pays_out_once() -> void:
 	check(warrior.xp == mob.xp_yield, "xp wasn't paid out twice")
 
 
+func test_game_state_scales_enemy_count_with_party_size() -> void:
+	var gs := GameState.new()
+	check(gs.party_slots() == 10, "sanity check: 10 slots")
+	check(gs.scaled_enemy_count(3) == 1, "an empty roster still guarantees at least 1 enemy, not 0")
+
+	for id in ["warrior", "mage", "cleric", "guardian", "monk"]:
+		gs.recruit(id)
+	check(gs.party.size() == 5, "sanity check: half the roster recruited")
+	check(gs.scaled_enemy_count(4) == 2, "half a roster roughly halves the lair's declared pack size")
+
+	for id in ["paladin", "ranger", "engineer", "alchemist", "berserker"]:
+		gs.recruit(id)
+	check(gs.party.size() == 10, "sanity check: full roster recruited")
+	check(gs.scaled_enemy_count(4) == 4, "a full roster faces the lair's declared pack size unscaled")
+
+
+func test_start_battle_splits_the_pack_across_front_and_back() -> void:
+	var screen: Control = load("res://scripts/ui/game_screen.gd").new()
+	screen._ready()
+	for id in GameDB.classes.keys():
+		screen._on_class_picked(id)
+	screen._start_battle("wolfsedge_woods", "lair_2")
+	var front_n: int = screen._battle_enemy_formation.front.size()
+	var back_n: int = screen._battle_enemy_formation.back.size()
+	var total := front_n + back_n
+	check(total >= 1, "at least one enemy spawned")
+	check(front_n == int(ceil(total / 2.0)), "front line gets the ceiling half of the pack")
+	check(back_n == total - front_n, "back line gets the remainder, however big the roll was")
+	screen.queue_free()
+
+
 ## Drives the actual GameScreen through the whole playable loop -- party
 ## setup, assigning a wing, picking a lair, resolving a real battle, and
 ## returning to the village -- by calling its handlers directly (the same

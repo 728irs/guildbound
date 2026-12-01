@@ -300,6 +300,17 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
 
 ## Resolved
 
+* **Enemy pack size scales with party size** (`GameState.scaled_enemy_count`):
+  a lair's declared pack range assumes a full 10-person roster, and scales
+  down proportionally for a smaller one (never below 1). Lair pack ranges
+  were also rebalanced upward for the new 10-person party — a lone wolf
+  was never a real fight for a full roster. Spawned packs split across the
+  enemy front/back lines (first half front, rest back) instead of
+  everyone piling into front, so melee's "can't reach the back line while
+  the front is up" rule actually matters against wild encounters too.
+* **Battle formation renders as column-paired lanes**, not two
+  disconnected rows: front[i] and back[i] share a column on both sides,
+  padded with blank spacers when the two rows differ in length.
 * **Party size is 10, one of each class** (5 front-line, 5 back-line) —
   not a 6-of-10 pick. Since slots now equal the class count exactly,
   "recruiting" is really just "recruit everyone"; the real choice left is

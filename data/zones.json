@@ -43,24 +43,24 @@
         {
           "id": "lair_1", "name": "Wolfsedge Outskirts",
           "encounters": [
-            {"monster": "wolf", "weight": 65, "pack": {"min": 1, "max": 3}},
-            {"monster": "alpha_wolf", "weight": 35, "pack": {"min": 1, "max": 1}}
+            {"monster": "wolf", "weight": 65, "pack": {"min": 2, "max": 5}},
+            {"monster": "alpha_wolf", "weight": 35, "pack": {"min": 1, "max": 2}}
           ]
         },
         {
           "id": "lair_2", "name": "Wolfsedge Hollow",
           "encounters": [
-            {"monster": "wolf", "weight": 45, "pack": {"min": 1, "max": 2}},
-            {"monster": "alpha_wolf", "weight": 30, "pack": {"min": 1, "max": 1}},
-            {"monster": "bear", "weight": 25, "pack": {"min": 1, "max": 1}}
+            {"monster": "wolf", "weight": 45, "pack": {"min": 2, "max": 3}},
+            {"monster": "alpha_wolf", "weight": 30, "pack": {"min": 1, "max": 2}},
+            {"monster": "bear", "weight": 25, "pack": {"min": 1, "max": 2}}
           ]
         },
         {
           "id": "lair_3", "name": "Wolfsedge Depths",
           "encounters": [
-            {"monster": "alpha_wolf", "weight": 35, "pack": {"min": 1, "max": 2}},
-            {"monster": "bear", "weight": 35, "pack": {"min": 1, "max": 1}},
-            {"monster": "werewolf", "weight": 30, "pack": {"min": 1, "max": 1}}
+            {"monster": "alpha_wolf", "weight": 35, "pack": {"min": 2, "max": 3}},
+            {"monster": "bear", "weight": 35, "pack": {"min": 1, "max": 2}},
+            {"monster": "werewolf", "weight": 30, "pack": {"min": 1, "max": 2}}
           ]
         }
       ],
