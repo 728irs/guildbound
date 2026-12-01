@@ -201,28 +201,18 @@ func _refresh_village() -> void:
 		vbox.add_child(_build_gear_row(m))
 
 	var wings_label := Label.new()
-	wings_label.text = "\nWings (%d / %d slots staffed):" % [game_state.economy.stations.size(), game_state.party_slots()]
+	wings_label.text = "\nCrafting (%d / %d slots staffed):" % [game_state.economy.stations.size(), game_state.party_slots()]
 	vbox.add_child(wings_label)
 	var wing_ids: Array = GameDB.wings.keys()
 	wing_ids.sort()
 	for wid in wing_ids:
 		var w := GameDB.wing(wid)
-		var wing_box := HBoxContainer.new()
-		vbox.add_child(wing_box)
 		var wname := Label.new()
-		wname.text = w["name"]
-		wname.custom_minimum_size = Vector2(120, 0)
-		wing_box.add_child(wname)
+		wname.text = "  %s" % w["name"]
+		wname.add_theme_font_size_override("font_size", 16)
+		vbox.add_child(wname)
 		for r in w["recipes"]:
-			var btn := Button.new()
-			btn.text = "+ %s" % r["name"]
-			var locked: bool = not game_state.progress.can_use_recipe(r["id"])
-			var full: bool = game_state.economy.stations.size() >= game_state.party_slots()
-			btn.disabled = locked or full
-			if locked:
-				btn.tooltip_text = "Locked until %s is cleared" % r["requires_zone_clear"]
-			btn.pressed.connect(_on_assign_station.bind(wid, r["id"]))
-			wing_box.add_child(btn)
+			vbox.add_child(_build_recipe_row(wid, r))
 
 	var active_label := Label.new()
 	active_label.text = "\nActive stations:"
@@ -280,6 +270,62 @@ func _refresh_village() -> void:
 	battle_btn.text = "\nGo to Battle"
 	battle_btn.pressed.connect(func(): _set_mode(Mode.ZONE_SELECT))
 	vbox.add_child(battle_btn)
+
+
+## "4x Iron Ingot, 1x Wolf Meat" -- or "no cost" for a gathered raw good.
+func _recipe_cost_text(r: Dictionary) -> String:
+	var inputs: Dictionary = r.get("inputs", {})
+	if inputs.is_empty():
+		return "no cost"
+	var parts: Array = []
+	for good_id in inputs:
+		parts.append("%dx %s" % [int(inputs[good_id]), GameDB.good(good_id)["name"]])
+	return ", ".join(parts)
+
+
+## One recipe's full line in the Crafting list: an assign/full/locked button,
+## its material cost, craft time, sell price, and whatever it's actually for
+## (an equip bonus, or a Larder passive effect) -- everything needed to
+## decide whether it's worth staffing, with no tooltip required.
+func _build_recipe_row(wid: String, r: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+
+	var btn := Button.new()
+	btn.text = "+ %s" % r["name"]
+	btn.custom_minimum_size = Vector2(170, 0)
+	var locked: bool = not game_state.progress.can_use_recipe(r["id"])
+	var full: bool = game_state.economy.stations.size() >= game_state.party_slots()
+	btn.disabled = locked or full
+	if locked:
+		btn.tooltip_text = "Locked until %s is cleared" % r["requires_zone_clear"]
+	btn.pressed.connect(_on_assign_station.bind(wid, r["id"]))
+	row.add_child(btn)
+
+	var cost_label := Label.new()
+	cost_label.text = "Cost: %s" % _recipe_cost_text(r)
+	cost_label.custom_minimum_size = Vector2(240, 0)
+	row.add_child(cost_label)
+
+	var time_label := Label.new()
+	time_label.text = "%ss" % int(r["seconds"])
+	time_label.custom_minimum_size = Vector2(45, 0)
+	row.add_child(time_label)
+
+	var sell_label := Label.new()
+	sell_label.text = "Sells %dg" % int(r["sell_price"])
+	sell_label.custom_minimum_size = Vector2(80, 0)
+	row.add_child(sell_label)
+
+	var extra_label := Label.new()
+	if r.has("equip"):
+		var eq: Dictionary = r["equip"]
+		extra_label.text = "[%s +%d %s]" % [String(eq["slot"]).capitalize(), int(eq["amount"]), String(eq["stat"]).to_upper()]
+	elif r.has("passive_effect"):
+		var eff: Dictionary = r["passive_effect"]
+		extra_label.text = "[Larder +%d%% %s]" % [int(eff.get("percent", 0)), String(eff.get("stat", "?")).to_upper()]
+	row.add_child(extra_label)
+
+	return row
 
 
 func _on_assign_station(wing_id: String, recipe_id: String) -> void:
