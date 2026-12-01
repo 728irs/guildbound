@@ -26,7 +26,7 @@
       "recipes": [
         {"id": "arrow", "name": "Arrow", "seconds": 3, "sell_price": 1, "inputs": {}},
         {"id": "bolt", "name": "Bolt", "seconds": 5, "sell_price": 2, "inputs": {}},
-        {"id": "longbow", "name": "Longbow", "seconds": 15, "sell_price": 20, "inputs": {"arrow": 5}}
+        {"id": "longbow", "name": "Longbow", "seconds": 15, "sell_price": 20, "inputs": {"arrow": 5}, "equip": {"slot": "weapon", "stat": "atk", "amount": 4}}
       ]
     },
     {
@@ -34,16 +34,16 @@
       "recipes": [
         {"id": "iron_ore", "name": "Iron Ore", "seconds": 5, "sell_price": 2, "inputs": {}, "requires_zone_clear": "wolfsedge_woods"},
         {"id": "iron_ingot", "name": "Iron Ingot", "seconds": 4, "sell_price": 2, "inputs": {}},
-        {"id": "plate_armor", "name": "Plate Armor", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}},
-        {"id": "longsword", "name": "Longsword", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}}
+        {"id": "plate_armor", "name": "Plate Armor", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}, "equip": {"slot": "armor", "stat": "def", "amount": 6}},
+        {"id": "longsword", "name": "Longsword", "seconds": 12, "sell_price": 18, "inputs": {"iron_ingot": 4}, "equip": {"slot": "weapon", "stat": "atk", "amount": 5}}
       ]
     },
     {
       "id": "tailoring", "name": "Tailoring", "feeds": ["mage", "cleric", "ranger", "engineer", "alchemist", "monk"],
       "recipes": [
         {"id": "cloth", "name": "Cloth", "seconds": 5, "sell_price": 3, "inputs": {"flax": 2}},
-        {"id": "padded_vest", "name": "Padded Vest", "seconds": 10, "sell_price": 16, "inputs": {"cloth": 4}},
-        {"id": "leather_jerkin", "name": "Leather Jerkin", "seconds": 12, "sell_price": 20, "inputs": {"light_leather": 4}},
+        {"id": "padded_vest", "name": "Padded Vest", "seconds": 10, "sell_price": 16, "inputs": {"cloth": 4}, "equip": {"slot": "armor", "stat": "mdf", "amount": 4}},
+        {"id": "leather_jerkin", "name": "Leather Jerkin", "seconds": 12, "sell_price": 20, "inputs": {"light_leather": 4}, "equip": {"slot": "armor", "stat": "def", "amount": 4}},
         {"id": "trim_kit", "name": "Trim Kit", "seconds": 10, "sell_price": 15, "inputs": {"cloth": 2, "light_leather": 1}}
       ]
     },
@@ -51,7 +51,7 @@
       "id": "crystalology", "name": "Crystalology", "feeds": ["mage", "paladin", "alchemist"],
       "recipes": [
         {"id": "raw_crystal", "name": "Raw Crystal", "seconds": 5, "sell_price": 3, "inputs": {}},
-        {"id": "catalyst", "name": "Catalyst", "seconds": 10, "sell_price": 14, "inputs": {"raw_crystal": 3}},
+        {"id": "catalyst", "name": "Catalyst", "seconds": 10, "sell_price": 14, "inputs": {"raw_crystal": 3}, "equip": {"slot": "accessory", "stat": "mag", "amount": 5}},
         {"id": "enchant_dust", "name": "Enchant Dust", "seconds": 8, "sell_price": 9, "inputs": {"raw_crystal": 2}}
       ]
     },

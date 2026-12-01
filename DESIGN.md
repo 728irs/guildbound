@@ -300,6 +300,18 @@ there's a reason to (i.e. once hiring/staffing has real scarcity).
 
 ## Resolved
 
+* **Gear is a flat stat bonus, equipped from the shared stockpile** — no
+  separate inventory system. A recipe tagged `equip: {slot, stat, amount}`
+  (weapon/armor/accessory) adds a flat bonus to that stat once worn, applied
+  on top of level growth and the Larder's food percentage (so food and gear
+  are two independent multiplier-then-flat layers, neither scaling off the
+  other). Equippable gear defaults to **not** auto-selling — the point of
+  crafting a Longsword is to wear it — while everything else keeps the
+  existing sell-surplus behavior. Each party member has three slots
+  (weapon/armor/accessory); equipping swaps the old piece back into stock
+  instead of discarding it. Frontier Village's Gear section gives every
+  member three dropdowns, one per slot, listing whatever's currently in
+  stock for it.
 * **Enemy pack size scales with party size** (`GameState.scaled_enemy_count`):
   a lair's declared pack range assumes a full 10-person roster, and scales
   down proportionally for a smaller one (never below 1). Lair pack ranges

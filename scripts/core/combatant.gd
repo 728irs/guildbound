@@ -31,6 +31,8 @@ var xp_yield: int = 0          # monsters only: xp awarded to the party for defe
 var xp_awarded := false        # monsters only: set once its xp has been paid out, so it's never double-paid
 var loot_table: Array = []     # monsters only: see GameDB.roll_loot()
 
+var equipped: Dictionary = {}  # slot ("weapon"/"armor"/"accessory") -> good id; see GameState.equip_item()
+
 
 static func from_class(class_id: String, level: int, line_override: String = "") -> Combatant:
 	var c := Combatant.new()
@@ -92,13 +94,26 @@ func gain_xp(amount: int) -> void:
 ## Linear growth off the class/monster's base stat, ~8%/level -- gentle enough
 ## that a level-99 unit is a clear powerhouse without dwarfing a fresh recruit.
 ## Then the Larder's food bonuses apply on top (a specific stat plus "all"
-## stack additively), so a well-stocked roster is strictly stronger, never
-## differently-shaped.
+## stack additively, as a percentage), and equipped gear adds its flat
+## bonus last, on top of that -- so food and gear are two independent ways
+## to get stronger, neither one scaling off the other.
 func stat(key: String) -> int:
 	var base: float = base_stats[key]
 	var growth := base * (1.0 + (level - 1) * 0.08)
 	var food_pct := float(food_bonus_pct.get(key, 0)) + float(food_bonus_pct.get("all", 0))
-	return int(floor(growth * (1.0 + food_pct / 100.0)))
+	return int(floor(growth * (1.0 + food_pct / 100.0))) + equip_bonus(key)
+
+
+## Flat bonus to `key` from every equipped item that boosts it (at most one
+## per slot, so at most 3 items total -- weapon/armor/accessory).
+func equip_bonus(key: String) -> int:
+	var total := 0
+	for slot in equipped:
+		var good_id: String = equipped[slot]
+		var eq: Dictionary = GameDB.recipe(good_id).get("equip", {})
+		if eq.get("stat", "") == key:
+			total += int(eq.get("amount", 0))
+	return total
 
 
 func max_hp() -> int:

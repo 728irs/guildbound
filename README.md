@@ -17,7 +17,7 @@ data/guild_wings.json     The 7 wings and their recipes (inputs/seconds/sell pri
 data/zones.json           Battle zones: a bestiary, escalating lairs (weighted encounters drawn from it), a dungeon (fixed escorts + a boss with its own summons), and the clear_reward the dungeon permanently unlocks.
 data/progression.json     Level cap, tick speeds, party/tactic slot limits, Tavern food-slot & plot config.
 scripts/core/game_db.gd        Loads/validates the JSON above; the Melvor-shaped XP curve; the merged goods registry; roll_monster/roll_pack_size/roll_loot/roll_gold/dungeon_escorts/roll_boss_summon.
-scripts/core/combatant.gd      One fighter (recruit, pet, or monster): stats, resource, skills, food bonuses.
+scripts/core/combatant.gd      One fighter (recruit, pet, or monster): stats, resource, skills, food bonuses, equipped gear.
 scripts/core/formation.gd      One side's front line / back line / summon slots.
 scripts/core/tactic.gd         One standing-orders rule: condition -> target rule -> skill.
 scripts/core/combat_engine.gd  Real-time simultaneous auto-battle: ticks, targeting, tactic resolution.
@@ -28,7 +28,7 @@ scripts/core/larder.gd         Larder: the Tavern's food slots, hourly consumpti
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a Melvor-style debug browser (Classes/Wings/Zones/Progression/Updater tabs) over the real data. Dev tool, not auto-launched.
 scripts/ui/game_screen.gd      res://scenes/game.tscn, the actual game (and project.godot's run/main_scene): party setup -> Frontier Village -> zone select -> a real battle -> back to the village.
-scripts/core/game_state.gd     GameState: the roster + GuildEconomy + GuildProgress + Larder for one play session (runtime only, no save/load yet), plus the mission-boundary glue (heal_party, award_kill).
+scripts/core/game_state.gd     GameState: the roster + GuildEconomy + GuildProgress + Larder for one play session (runtime only, no save/load yet), plus the mission-boundary glue (heal_party, award_kill, equip_item/unequip_item).
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
 installer/guildbound.iss  Inno Setup script for Guildbound-Setup.exe, compiled on a windows-latest CI runner -- see "Building & releasing".
 tests/run_tests.gd        Headless tests covering all of the above.
@@ -131,9 +131,8 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Recruitment/story content (party setup is a free pick of any 6 classes, no
-quests), gear and items (no equipment system at all yet, despite the
-wings producing armor/weapons), a tactics editor and manual reformation
+Recruitment/story content (party setup is just recruiting all 10 classes,
+no quests), a tactics editor and manual reformation
 (see "First playable build"), save/load and offline-progress fast-
 resolution, the Farming/Herb plot *cap* actually being enforced (today's
 plot bonus numbers are tracked but nothing limits station count against

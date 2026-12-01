@@ -487,8 +487,11 @@ func test_tailoring_produces_light_gear_from_farmed_flax() -> void:
 	econ.assign("tailoring", "cloth")
 	econ.assign("tailoring", "padded_vest")
 	econ.tick(120.0)
-	check(econ.gold > 0, "flax -> cloth -> Padded Vest sells for gold with nobody touching it")
-	check(econ.stockpile.get("padded_vest", 0) == 0, "finished Padded Vests sell rather than piling up")
+	# Padded Vest is equippable gear, so it defaults to NOT auto-selling (see
+	# GuildEconomy._init) -- it piles up in stock waiting to be worn, unlike
+	# a plain sellable good.
+	check(econ.stockpile.get("padded_vest", 0) > 0, "flax -> cloth -> Padded Vest actually gets crafted")
+	check(econ.gold == 0, "equippable gear doesn't auto-sell -- nothing else here was sellable either")
 
 
 func test_tailoring_turns_looted_leather_into_a_jerkin() -> void:
@@ -497,7 +500,8 @@ func test_tailoring_turns_looted_leather_into_a_jerkin() -> void:
 	econ.assign("tailoring", "leather_jerkin")
 	econ.tick(24.0)
 	check(econ.stockpile.get("light_leather", 0) < 8, "the Leather Jerkin station actually consumed looted leather")
-	check(econ.gold > 0, "a finished Leather Jerkin sold for gold")
+	check(econ.stockpile.get("leather_jerkin", 0) > 0, "a finished Leather Jerkin is sitting in stock, not sold off")
+	check(econ.gold == 0, "equippable gear doesn't auto-sell")
 
 
 func test_updater_current_version_reads_data_file() -> void:
@@ -731,3 +735,81 @@ func test_game_screen_full_playthrough_smoke() -> void:
 	check(screen.mode == screen.Mode.VILLAGE, "pressing Return to Village actually returns to the village")
 
 	screen.queue_free()
+
+
+func test_equip_bonus_adds_a_flat_amount_on_top_of_stats() -> void:
+	var warrior := Combatant.from_class("warrior", 10)
+	var baseline_atk := warrior.stat("atk")
+	warrior.equipped["weapon"] = "longsword"
+	check(warrior.stat("atk") == baseline_atk + 5, "Longsword's +5 atk is added flat on top of the usual stat calc")
+	check(warrior.equip_bonus("def") == 0, "a weapon slot item with no def bonus contributes nothing to def")
+
+
+func test_equip_bonus_sums_multiple_slots() -> void:
+	var paladin := Combatant.from_class("paladin", 10)
+	paladin.equipped["armor"] = "plate_armor"
+	paladin.equipped["accessory"] = "catalyst"
+	check(paladin.equip_bonus("def") == 6, "Plate Armor's +6 def shows up")
+	check(paladin.equip_bonus("mag") == 5, "Catalyst's +5 mag shows up too, independently")
+
+
+func test_game_state_equip_item_pulls_from_stock_and_bonus_applies() -> void:
+	var gs := GameState.new()
+	var warrior := gs.recruit("warrior")
+	check(not gs.equip_item(warrior, "longsword"), "equipping fails when there's none in stock")
+	gs.economy.stockpile["longsword"] = 1
+	var baseline_atk := warrior.stat("atk")
+	check(gs.equip_item(warrior, "longsword"), "equipping succeeds once there's stock")
+	check(gs.economy.stockpile["longsword"] == 0, "the equipped copy was removed from the stockpile")
+	check(warrior.stat("atk") == baseline_atk + 5, "the equipped Longsword's bonus actually applies")
+
+
+func test_game_state_equip_item_swaps_and_returns_the_old_item() -> void:
+	var gs := GameState.new()
+	var warrior := gs.recruit("warrior")
+	gs.economy.stockpile["longsword"] = 1
+	gs.economy.stockpile["plate_armor"] = 1
+	gs.equip_item(warrior, "longsword")
+	gs.equip_item(warrior, "plate_armor")
+	check(warrior.equipped.get("weapon") == "longsword" and warrior.equipped.get("armor") == "plate_armor", "different slots don't interfere with each other")
+
+	gs.economy.stockpile["iron_ore"] = 0   # unrelated good, sanity baseline
+	check(gs.equip_item(warrior, "longsword"), "re-equipping the same weapon is a harmless no-op success")
+	check(gs.economy.stockpile.get("longsword", 0) == 0, "no duplicate was pulled from stock for the no-op re-equip")
+
+
+func test_game_state_unequip_item_returns_it_to_stock() -> void:
+	var gs := GameState.new()
+	var warrior := gs.recruit("warrior")
+	var baseline_atk := warrior.stat("atk")
+	gs.economy.stockpile["longsword"] = 1
+	gs.equip_item(warrior, "longsword")
+	check(warrior.stat("atk") == baseline_atk + 5, "equipped bonus is active")
+	gs.unequip_item(warrior, "weapon")
+	check(not warrior.equipped.has("weapon"), "the slot is empty again")
+	check(gs.economy.stockpile["longsword"] == 1, "the Longsword went back to the stockpile, not lost")
+	check(warrior.stat("atk") == baseline_atk, "unequipping actually dropped the bonus")
+
+
+func test_game_state_available_gear_for_slot_reflects_stock() -> void:
+	var gs := GameState.new()
+	check(gs.available_gear_for_slot("weapon").is_empty(), "nothing available with an empty stockpile")
+	gs.economy.stockpile["longsword"] = 2
+	gs.economy.stockpile["longbow"] = 1
+	gs.economy.stockpile["plate_armor"] = 1
+	var weapons := gs.available_gear_for_slot("weapon")
+	check(weapons.size() == 2 and weapons.has("longsword") and weapons.has("longbow"), "both in-stock weapons show up, armor doesn't")
+
+
+## Regression test: the stockpile also holds loot-only goods (combat drops like
+## light_leather or wolf_meat) that were never a crafting recipe, so they don't
+## exist in GameDB.recipes. available_gear_for_slot() used to call
+## GameDB.recipe() unconditionally on every stockpile key, which crashed the
+## instant any battle loot sat in stock next to a weapon.
+func test_game_state_available_gear_for_slot_ignores_loot_only_goods() -> void:
+	var gs := GameState.new()
+	gs.economy.stockpile["light_leather"] = 5
+	gs.economy.stockpile["wolf_meat"] = 3
+	gs.economy.stockpile["longsword"] = 1
+	var weapons := gs.available_gear_for_slot("weapon")
+	check(weapons.size() == 1 and weapons.has("longsword"), "loot-only goods in stock don't crash or show up as gear")

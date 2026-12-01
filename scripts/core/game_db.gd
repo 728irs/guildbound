@@ -249,6 +249,14 @@ static func validate() -> Array[String]:
 					errors.append("%s recipe %s: passive_effect needs stat and percent" % [wid, r["id"]])
 				elif not (effect["stat"] == "all" or STAT_KEYS.has(effect["stat"])):
 					errors.append("%s recipe %s: passive_effect has an unknown stat %s" % [wid, r["id"], effect["stat"]])
+			if r.has("equip"):
+				var eq: Dictionary = r["equip"]
+				if not (["weapon", "armor", "accessory"].has(eq.get("slot", ""))):
+					errors.append("%s recipe %s: equip has an unknown slot %s" % [wid, r["id"], eq.get("slot", "<missing>")])
+				if not STAT_KEYS.has(eq.get("stat", "")):
+					errors.append("%s recipe %s: equip has an unknown stat %s" % [wid, r["id"], eq.get("stat", "<missing>")])
+				if int(eq.get("amount", 0)) <= 0:
+					errors.append("%s recipe %s: equip needs a positive amount" % [wid, r["id"]])
 	for zid in zones:
 		var zn: Dictionary = zones[zid]
 		var bestiary: Dictionary = zn.get("bestiary", {})

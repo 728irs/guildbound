@@ -21,6 +21,7 @@ var _class_buttons: Dictionary = {}       # class id -> Button
 var _party_setup_status: Label
 var _party_continue_button: Button
 var _village_refresh_accum := 0.0
+var _gear_option_buttons: Array = []      # OptionButton[], rebuilt each _refresh_village
 
 var _battle_rng: RandomNumberGenerator
 var _battle_engine: CombatEngine
@@ -66,7 +67,11 @@ func _process(delta: float) -> void:
 
 	if mode == Mode.VILLAGE:
 		_village_refresh_accum += delta
-		if _village_refresh_accum >= 1.0:
+		# Skip the rebuild while a gear dropdown is open -- _refresh_village()
+		# frees and recreates the whole panel, which would yank the popup out
+		# from under a click before it ever reaches the option the player
+		# meant to pick. Accum just keeps growing until the popup closes.
+		if _village_refresh_accum >= 1.0 and not _any_gear_popup_open():
 			_village_refresh_accum = 0.0
 			_refresh_village()
 	elif mode == Mode.BATTLE and _battle_active:
@@ -165,7 +170,15 @@ func _update_party_setup_status() -> void:
 
 # --------------------------------------------------------------------- Village
 
+func _any_gear_popup_open() -> bool:
+	for ob in _gear_option_buttons:
+		if is_instance_valid(ob) and ob.get_popup().visible:
+			return true
+	return false
+
+
 func _refresh_village() -> void:
+	_gear_option_buttons.clear()
 	var vbox := _rebuild_scrollable(village_panel)
 
 	var header := Label.new()
@@ -178,8 +191,14 @@ func _refresh_village() -> void:
 	vbox.add_child(roster_label)
 	for m in game_state.party:
 		var l := Label.new()
-		l.text = "  %s (Lv %d)  HP %d/%d  XP %d" % [m.display_name, m.level, m.current_hp, m.max_hp(), m.xp]
+		l.text = "  %s (Lv %d)  HP %d/%d  XP %d%s" % [m.display_name, m.level, m.current_hp, m.max_hp(), m.xp, _equipped_summary(m)]
 		vbox.add_child(l)
+
+	var gear_label := Label.new()
+	gear_label.text = "\nGear:"
+	vbox.add_child(gear_label)
+	for m in game_state.party:
+		vbox.add_child(_build_gear_row(m))
 
 	var wings_label := Label.new()
 	wings_label.text = "\nWings (%d / %d slots staffed):" % [game_state.economy.stations.size(), game_state.party_slots()]
@@ -286,6 +305,62 @@ func _on_load_larder(slot_index: int, food_id: String) -> void:
 	if not slot.is_empty() and slot["food_id"] == food_id:
 		new_stock += slot["stock"]
 	game_state.larder.set_slot(slot_index, food_id, new_stock)
+	_refresh_village()
+
+
+const GEAR_SLOTS := ["weapon", "armor", "accessory"]
+
+
+func _equipped_summary(m: Combatant) -> String:
+	var parts: Array = []
+	for slot in GEAR_SLOTS:
+		if m.equipped.has(slot):
+			parts.append(GameDB.recipe(m.equipped[slot])["name"])
+	if parts.is_empty():
+		return ""
+	return "  [%s]" % ", ".join(parts)
+
+
+func _build_gear_row(m: Combatant) -> Control:
+	var row := HBoxContainer.new()
+	var name_label := Label.new()
+	name_label.text = m.display_name
+	name_label.custom_minimum_size = Vector2(90, 0)
+	row.add_child(name_label)
+	for slot in GEAR_SLOTS:
+		row.add_child(_build_gear_option(m, slot))
+	return row
+
+
+## One slot's dropdown for one member: "Empty" plus every copy of matching
+## gear currently in stock, plus whatever's already equipped there even if
+## stock has since run out (so it stays visible/selectable, e.g. to swap
+## back out). Each item spells out its own slot, so the dropdown reads fine
+## without a separate header label.
+func _build_gear_option(m: Combatant, slot: String) -> OptionButton:
+	var opt := OptionButton.new()
+	opt.custom_minimum_size = Vector2(190, 0)
+	var options: Array = [""]
+	for good_id in game_state.available_gear_for_slot(slot):
+		options.append(good_id)
+	var equipped_id: String = m.equipped.get(slot, "")
+	if equipped_id != "" and not options.has(equipped_id):
+		options.append(equipped_id)
+	for good_id in options:
+		var item_name: String = "Empty" if good_id == "" else GameDB.recipe(good_id)["name"]
+		opt.add_item("%s: %s" % [slot.capitalize(), item_name])
+	opt.selected = maxi(options.find(equipped_id), 0)
+	opt.item_selected.connect(_on_gear_selected.bind(m, slot, options))
+	_gear_option_buttons.append(opt)
+	return opt
+
+
+func _on_gear_selected(index: int, m: Combatant, slot: String, options: Array) -> void:
+	var good_id: String = options[index]
+	if good_id == "":
+		game_state.unequip_item(m, slot)
+	else:
+		game_state.equip_item(m, good_id)
 	_refresh_village()
 
 

@@ -86,6 +86,52 @@ func scaled_enemy_count(base_pack_size: int) -> int:
 	return maxi(1, scaled)
 
 
+## Every good in the stockpile that fits `slot` (weapon/armor/accessory)
+## and has at least 1 unit available to equip right now. For UI population --
+## doesn't account for a specific member's own currently-equipped item (the
+## caller adds that back in if it's not already in this list).
+func available_gear_for_slot(slot: String) -> Array:
+	var ids: Array = []
+	for good_id in economy.stockpile:
+		if economy.stockpile[good_id] <= 0:
+			continue
+		if not GameDB.recipes.has(good_id):
+			continue
+		if GameDB.recipe(good_id).get("equip", {}).get("slot", "") == slot:
+			ids.append(good_id)
+	return ids
+
+
+## Equips `good_id` into whichever slot it belongs to, pulling it from the
+## stockpile (returning whatever was already in that slot there first, if
+## anything). Fails -- stockpile and equipment both untouched -- if the
+## good isn't equippable or there's none in stock. Equipping something
+## that's already equipped there is a harmless no-op.
+func equip_item(member: Combatant, good_id: String) -> bool:
+	var eq: Dictionary = GameDB.recipe(good_id).get("equip", {})
+	var slot: String = eq.get("slot", "")
+	if slot == "":
+		return false
+	if member.equipped.get(slot, "") == good_id:
+		return true
+	if economy.stockpile.get(good_id, 0) < 1:
+		return false
+	unequip_item(member, slot)
+	economy.stockpile[good_id] -= 1
+	member.equipped[slot] = good_id
+	return true
+
+
+## Clears `slot` and returns whatever was equipped there to the stockpile.
+## A no-op if the slot was already empty.
+func unequip_item(member: Combatant, slot: String) -> void:
+	if not member.equipped.has(slot):
+		return
+	var old_id: String = member.equipped[slot]
+	economy.stockpile[old_id] = economy.stockpile.get(old_id, 0) + 1
+	member.equipped.erase(slot)
+
+
 ## Pays out one defeated enemy's xp (to every living party member) and
 ## rolls its loot into the guild stockpile. Idempotent -- safe to call more
 ## than once for the same enemy, it only ever pays out the first time.

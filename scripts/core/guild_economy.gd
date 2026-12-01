@@ -14,6 +14,13 @@ var progress: GuildProgress = null   # optional; when set, gates requires_zone_c
 
 func _init(p_progress: GuildProgress = null) -> void:
 	progress = p_progress
+	# Equippable gear defaults to NOT auto-selling -- the whole point of
+	# crafting a Longsword is to wear it, not liquidate it the instant it's
+	# finished. Anything else (raw materials, food, ammo) keeps auto-selling.
+	GameDB.ensure_loaded()
+	for id in GameDB.recipes:
+		if GameDB.recipe(id).has("equip"):
+			sell_enabled[id] = false
 
 
 ## Returns null (no station created) if the recipe is locked behind a zone
