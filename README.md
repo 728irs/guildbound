@@ -14,13 +14,14 @@ shared code or data.
 
 ## Layout
 ```
-data/classes.json         The 10 playable classes: stats, max_sp, resource (mana or none), and their Light/Medium/Heavy skill tiers.
+data/classes.json         The 10 playable classes: stats, max_sp, resource (mana or none), their Light/Medium/Heavy skill tiers, and an optional "minion" (only Engineer has one so far).
+data/protagonists.json    Hero and Heroine -- the two fixed, premade characters (no character creation), each with a preset starting class.
 data/monsters.json        Enemies for test battles: same stat/skill shape as classes, plus level and xp_yield. Small and placeholder -- no mission/encounter system yet.
-data/progression.json     Level cap and active_party_size (6).
-scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/monster() lookups.
-scripts/core/combatant.gd      One fighter (recruit or monster): stats, current/max SP, mana, armor points, skills.
-scripts/core/formation.gd      One side's front line / back line; reachable_targets() enforces the front-line-first melee/ranged rule (magic ignores it).
-scripts/core/combat_engine.gd  Turn-based combat: Speed-ordered initiative, perform_action() resolves one action immediately and auto-advances once SP hits 0, take_ai_turn() drives simple built-in AI.
+data/progression.json     Level cap, active_party_size (5), and the front_slots/back_slots (3/3) grid it fits into.
+scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/monster()/protagonist() lookups.
+scripts/core/combatant.gd      One fighter (recruit, monster, or minion): stats, current/max SP, mana, armor points, skills. from_protagonist() builds Hero/Heroine; from_minion_def() builds a passive minion.
+scripts/core/formation.gd      One side's front line / back line (capped at front_slots()/back_slots()) plus a minions side-table; reachable_targets() enforces the front-line-first melee/ranged rule (magic ignores it), living_minion_of() tracks which owners currently have a shield up.
+scripts/core/combat_engine.gd  Turn-based combat: Speed-ordered initiative, perform_action() resolves one action immediately and auto-advances once SP hits 0, take_ai_turn() drives simple built-in AI. valid_targets() redirects an attack on a member with a living minion to the minion instead.
 scripts/core/game_state.gd     GameState: the full roster (always "with you") + which members are active, full-share XP across the whole roster.
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows. Unchanged by the redesign.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a dev-tool data browser (Classes/Progression/Updater tabs). Not auto-launched.
@@ -47,14 +48,18 @@ editor) to get the Classes/Progression/Updater data tables instead.
 
 ## Current playable slice
 
-Recruit a party (pick up to 6 of the 10 classes) -> a real turn-based
-battle against a small fixed monster pack, driven entirely through actual
-UI: pick a skill, pick a target if it needs one, repeat until your SP hits
-0 (every kit guarantees a free 1-SP Light skill so there's never SP left
+Hero and Heroine are always in the roster (no character-creation step);
+fill out the rest of the 5-person active party from the other 8 classes,
+respecting the 3-front/3-back slot caps -> a real turn-based battle
+against a small fixed monster pack, driven entirely through actual UI:
+pick a skill, pick a target if it needs one, repeat until your SP hits 0
+(every kit guarantees a free 1-SP Light skill so there's never SP left
 over), then the engine fast-forwards through enemy/ally-AI turns until
 it's a party member's turn again -> a result screen (win pays full-share
 XP to the whole roster) -> recruit again. End to end, for real, not just
-headless tests.
+headless tests. Engineer's Deploy Turret summons a minion that visibly
+takes hits aimed at the Engineer until it falls -- the only class with one
+so far.
 
 What this is deliberately **not** yet:
 * **No capital city / mission board / crafting / consignment store** --
@@ -65,12 +70,13 @@ What this is deliberately **not** yet:
   roster each time rather than letting you reselect from who you already
   have. Full-share XP and a real roster/active-party-selection UI are a
   real feature, just not built yet (see DESIGN.md's "Party & Formation").
-* **No story, no named NPCs, no capital city** -- you and your friend, the
-  duplicate-class recruiting rule, and reclassing are all designed in
-  DESIGN.md but not implemented; party setup here is just "pick any
-  classes" with no character-creation flow yet.
+* **No story, no named NPCs, no capital city** -- Hero and Heroine are
+  placeholder names, and the duplicate-class recruiting rule and
+  reclassing are designed in DESIGN.md but not implemented yet.
 * **No gear/equipment** -- dropped along with the old idle system's
   crafting; itemization needs the new crafting system designed first.
+* **Only one minion-capable class** -- Engineer's Deploy Turret is the
+  only one that exists; whether/which other classes get one is open.
 * **Placeholder art** -- plain labels and buttons throughout. Real art is
   being produced outside this codebase (ChatGPT-generated); see DESIGN.md's
   "Presentation & UI direction".
@@ -127,12 +133,12 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Everything under DESIGN.md's "Open questions" (front/back split ratio,
+Everything under DESIGN.md's "Open questions" (which class the duplicate-
+recruit exemption now anchors to, whether more classes get a minion,
 enemy AI depth, status effects, mission board/crafting/consignment
 specifics, the story itself), plus: a persistent roster/active-party
-selection UI, character creation (your protagonist + friend, reclassing,
-the duplicate-class recruiting rule), gear/equipment, save/load, and
-offline-progress or idle systems of any kind (deliberately -- see
+selection UI, reclassing, gear/equipment, save/load, and offline-progress
+or idle systems of any kind (deliberately -- see
 `DEPRECATED-IDLE-DESIGN.md`), a verified-on-real-Windows auto-update
 install step, and a verified-to-actually-run `installer` CI job (see
 "Building & releasing" for both).

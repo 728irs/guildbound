@@ -5,13 +5,14 @@ extends RefCounted
 
 const DATA_DIR := "res://data/"
 const STAT_KEYS: Array[String] = ["hp", "atk", "def", "mag", "mdf", "spe"]
-const SKILL_TIERS: Array[String] = ["light", "medium", "heavy"]
-const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal"]
+const SKILL_TIERS: Array[String] = ["light", "medium", "heavy", "support"]
+const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "support"]
 const SKILL_POOLS: Array[String] = ["enemy", "ally", "self"]
 
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
+static var protagonists: Dictionary = {}  # id -> {id, name, gender, class_id}
 static var progression: Dictionary = {}
 static var _xp_table: Array[int] = []      # _xp_table[level] = total xp to reach `level`
 
@@ -24,6 +25,8 @@ static func ensure_loaded() -> void:
 		classes[c["id"]] = c
 	for m in _load("monsters.json")["monsters"]:
 		monsters[m["id"]] = m
+	for p in _load("protagonists.json")["protagonists"]:
+		protagonists[p["id"]] = p
 	progression = _load("progression.json")
 	_build_xp_table(progression["level_cap"])
 
@@ -64,6 +67,12 @@ static func monster(id: String) -> Dictionary:
 	return monsters[id]
 
 
+static func protagonist(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(protagonists.has(id), "Unknown protagonist: " + id)
+	return protagonists[id]
+
+
 ## Total XP needed to reach `level` (1-indexed; level 1 = 0 xp).
 static func xp_to_reach(level: int) -> int:
 	ensure_loaded()
@@ -90,15 +99,47 @@ static func active_party_size() -> int:
 	return progression["active_party_size"]
 
 
+## The formation grid is front_slots() + back_slots() wide (6 by default)
+## even though active_party_size() (5) is smaller -- one slot sits empty by
+## choice. See DESIGN.md's "Party & Formation".
+static func front_slots() -> int:
+	ensure_loaded()
+	return progression["front_slots"]
+
+
+static func back_slots() -> int:
+	ensure_loaded()
+	return progression["back_slots"]
+
+
 ## Checks cross-references in the data. Returns a list of problems (empty = OK).
 static func validate() -> Array[String]:
 	ensure_loaded()
 	var errors: Array[String] = []
 	for id in classes:
 		_validate_combat_kit(errors, id, classes[id], true)
+		if classes[id].has("minion"):
+			_validate_minion(errors, id, classes[id]["minion"])
 	for id in monsters:
 		_validate_combat_kit(errors, id, monsters[id], false)
+	for id in protagonists:
+		var p: Dictionary = protagonists[id]
+		if not classes.has(p.get("class_id", "")):
+			errors.append("protagonist %s: unknown class_id %s" % [id, p.get("class_id", "<missing>")])
+		if not ["male", "female"].has(p.get("gender", "")):
+			errors.append("protagonist %s: gender must be 'male' or 'female'" % id)
+	if front_slots() <= 0 or back_slots() <= 0:
+		errors.append("progression: front_slots and back_slots must both be positive")
+	if active_party_size() > front_slots() + back_slots():
+		errors.append("progression: active_party_size can't exceed front_slots + back_slots")
 	return errors
+
+
+static func _validate_minion(errors: Array[String], class_id: String, minion: Dictionary) -> void:
+	if not minion.has("name") or String(minion["name"]).is_empty():
+		errors.append("%s minion: needs a name" % class_id)
+	if int(minion.get("hp", 0)) <= 0:
+		errors.append("%s minion: hp must be positive" % class_id)
 
 
 ## Shared checks for anything that fights: a class or a monster. Classes

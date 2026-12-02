@@ -93,10 +93,12 @@
       "resource": null, "resource_max": 0,
       "base_stats": {"hp": 32, "atk": 6, "def": 6, "mag": 6, "mdf": 7, "spe": 7},
       "max_sp": 3,
+      "minion": {"name": "Turret", "hp": 24, "atk": 7, "def": 4},
       "skills": [
         {"id": "wrench_jab", "name": "Wrench Jab", "tier": "light", "sp_cost": 1, "power": 0.7, "kind": "melee", "pool": "enemy"},
         {"id": "overcharge_jab", "name": "Overcharge Jab", "tier": "medium", "sp_cost": 2, "power": 1.6, "kind": "melee", "pool": "enemy"},
-        {"id": "demolition_charge", "name": "Demolition Charge", "tier": "heavy", "sp_cost": 3, "power": 2.8, "kind": "melee", "pool": "enemy"}
+        {"id": "demolition_charge", "name": "Demolition Charge", "tier": "heavy", "sp_cost": 3, "power": 2.8, "kind": "melee", "pool": "enemy"},
+        {"id": "deploy_turret", "name": "Deploy Turret", "tier": "support", "sp_cost": 2, "power": 0, "kind": "support", "pool": "self"}
       ]
     },
     {

@@ -29,39 +29,48 @@ just picking one move.
 
 ## Party & Formation
 
-- **Active combat party: 6.** Front line / back line only -- no middle
-  row, that's one layer of positioning too many for what this needs.
+- **Active combat party: 5.** Formation is a **3-front/3-back slot grid**
+  (6 slots) -- a 5-person party always leaves exactly one slot empty,
+  which slot is a real tactical choice rather than everyone always
+  standing shoulder to shoulder.
+- **Every party slot has a paired minion slot.** Not every class can fill
+  it -- only specific classes summon a minion at all (Engineer's Deploy
+  Turret is the first; more may follow) -- but when a class can, its
+  minion stands in that paired slot and **takes any hit aimed at its
+  owner first**, regardless of attack type, until the minion itself falls.
+  It's a personal shield a character brings with them, independent of the
+  front/back reach rule.
 - **The full roster travels with you at all times.** There's no "left
   behind in storage" party member who needs an awkward cutscene excuse to
   show back up -- everyone you've recruited is narratively present. You
-  pick which 6 are in the active combat party from a party menu, any time,
+  pick which 5 are in the active combat party from a party menu, any time,
   outside of battle.
 - **Full-share XP.** Every battle's XP goes to the entire roster, not just
-  the 6 who fought. The classic JRPG problem of a bench character being
+  the 5 who fought. The classic JRPG problem of a bench character being
   hopelessly underleveled by the time you need them doesn't happen here --
   deliberately. Fielding someone is a tactical choice, never a leveling
   requirement.
-- Front/back split within the 6 (how many of each, whether it's rigid or
-  freely assigned) is still open -- see Open Questions.
 
 ## Classes
 
-- **Every recruited character has one fixed class for life** -- with one
-  exception (below). What you see is what you get; there's no multiclass
-  system for the general roster.
-- **Two protagonists, one exception each:** you and your childhood friend.
-  Both start with a player-chosen class, and both can **reclass freely**
-  at a guild NPC in the capital, any time you're in town (not mid-battle).
-  There's **one universal character level**, not a per-job level -- your
-  level is your level regardless of which class it's currently plugged
-  into, so reclassing never means re-grinding from scratch.
+- **No character creation.** There's no player-built avatar -- Hero and
+  Heroine are two fixed, premade characters (a childhood-friend duo, one
+  male, one female) with preset starting classes. "Hero" and "Heroine" are
+  placeholder names; real names come whenever story content does.
+- **Every other recruited character has one fixed class for life.** What
+  you see is what you get; there's no multiclass system for the general
+  roster.
+- **Hero and Heroine can reclass freely**, at a guild NPC in the capital,
+  any time you're in town (not mid-battle). There's **one universal
+  character level**, not a per-job level -- your level is your level
+  regardless of which class it's currently plugged into, so reclassing
+  never means re-grinding from scratch.
 - **Duplicate-class rule:** among everyone else you recruit, only the
-  class *you* chose for your own protagonist can appear more than once.
-  Every other class is effectively a single named character in the world
-  -- there is exactly one Cleric, one Ranger, etc., to meet and recruit,
-  unless that happens to be your own class. Your class choice shapes which
-  archetype is common versus singular, as a side effect of character
-  creation.
+  class Hero (or Heroine?) actually started as can appear more than once
+  -- exactly which is still open, see Open Questions. Every other class is
+  effectively a single named character in the world -- there is exactly
+  one Cleric, one Ranger, etc., to meet and recruit, unless that's the
+  exempted class.
 
 ## Combat -- turn-based with a Stamina Point economy
 
@@ -161,14 +170,22 @@ later, same approach as before.
   economy** (Light/Medium/Heavy costs, universal Light as a remainder-
   filler, Defend-as-stacking-armor-points, magic's extra mana cost on
   heavy spells). See "Combat" above.
-* **Active party is 6, front/back only; full roster travels with you and
-  gets full-share XP regardless of who's actively fielded.** See "Party &
-  Formation" above.
-* **Every character has one fixed class except the two protagonists**,
-  who share one universal level and can reclass freely at a town NPC
-  (never mid-battle). Only the protagonist's own chosen class can be
-  duplicated among recruits; every other class is a single named
-  character. See "Classes" above.
+* **Active party is 5, in a 3-front/3-back slot grid (one slot always
+  empty); full roster travels with you and gets full-share XP regardless
+  of who's actively fielded.** See "Party & Formation" above.
+* **Every party slot has a paired minion slot**; only specific classes
+  (Engineer's Deploy Turret, for now) can summon one, and a living minion
+  takes any hit meant for its owner, any attack type, until it falls. See
+  "Party & Formation" above.
+* **No character creation -- Hero and Heroine are premade.** A fixed
+  childhood-friend duo (one male, one female, placeholder names) with
+  preset starting classes, replacing the earlier "player picks their own
+  class" plan entirely.
+* **Every character has one fixed class except Hero and Heroine**, who
+  share one universal level and can reclass freely at a town NPC (never
+  mid-battle). See "Classes" above. The duplicate-class rule (previously
+  tied to "whichever class the player picked for themselves") needs a new
+  anchor now that there's no player pick -- see Open Questions.
 * **The guild is a capital-city hub, not a production sim**: mission
   board (story + untimed random side missions), pay-materials-and-gold
   crafters, a slot-limited consignment store, and plain vendor sale. No
@@ -177,8 +194,14 @@ later, same approach as before.
 
 ## Open questions / not decided yet
 
-* Front/back split within the active 6 -- fixed ratio (e.g. 3/3) or
-  freely assigned per battle?
+* Which class the duplicate-recruit exemption now applies to, since it
+  used to be "whichever class the player picked for their own
+  protagonist" and there's no player pick any more -- Hero's class
+  (Warrior)? Heroine's (Cleric)? Both? Dropped entirely in favor of some
+  other rule?
+* Whether more classes beyond Engineer get a minion, and what summoning
+  one actually costs beyond SP long-term (a one-time resource? a cooldown?
+  unlimited redeploys, like now?).
 * Exact Light/Medium/Heavy SP costs and max-SP values per class (3 is a
   placeholder); how gear/level affect max SP.
 * Enemy AI design for turn-based combat (replaces the old player-facing
@@ -197,10 +220,6 @@ later, same approach as before.
 * Story content itself -- plot, named NPCs and missions, and whether it
   actually heads toward a guildmaster ending or somewhere else entirely.
   Deliberately not started.
-* What (if anything) carries over from the old `data/classes.json` base
-  stats/skill shape -- likely needs a real rework once turn-based combat's
-  action economy (SP costs, Light/Medium/Heavy tiers per class) is
-  designed, rather than reusing the auto-battle `default_tactics` shape.
 * Whether any guildmaster-endgame management layer returns, and in what
   form -- explicitly deferred, not idle production.
 * Art direction, platform/export target, and the release/auto-update

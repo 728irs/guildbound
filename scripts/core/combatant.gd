@@ -7,10 +7,12 @@ extends RefCounted
 
 var display_name: String
 var class_id: String = ""         # "" for monsters
+var protagonist_id: String = ""   # "" unless this is Hero/Heroine -- see GameDB.protagonist()
 var level: int = 1
 var line: String = "front"        # "front" or "back" -- which row it's standing in
 var base_stats: Dictionary = {}   # hp/atk/def/mag/mdf/spe, pre-level growth
 var skills: Dictionary = {}       # skill id -> skill dict (from classes.json/monsters.json)
+var minion_def: Dictionary = {}   # {} unless this class can summon one -- see classes.json "minion" and Formation
 
 var max_sp: int = 3               # see GameDB validate(): every kit has a 1-SP light skill
 var current_sp: int = 0           # resets to max_sp at the start of this unit's own turn; must be fully spent that turn
@@ -40,6 +42,33 @@ static func from_class(class_id: String, level: int) -> Combatant:
 	c.resource_name = String(def.get("resource", "") if def.get("resource") != null else "")
 	c.resource_max = int(def.get("resource_max", 0))
 	c.resource_current = c.resource_max
+	c.minion_def = def.get("minion", {})
+	c.current_hp = c.max_hp()
+	return c
+
+
+## Hero or Heroine -- a fixed character with a preset starting class (see
+## data/protagonists.json). Mechanically just a Combatant built from that
+## class, with its own name and protagonist_id set.
+static func from_protagonist(protagonist_id: String, level: int) -> Combatant:
+	var def: Dictionary = GameDB.protagonist(protagonist_id)
+	var c := from_class(def["class_id"], level)
+	c.display_name = def["name"]
+	c.protagonist_id = protagonist_id
+	return c
+
+
+## A minion summoned by its owner's skill (e.g. Engineer's Deploy Turret) --
+## see classes.json's "minion" and Formation.set_minion()/living_minion_of().
+## Passive for now: no skills, no turn of its own, pure HP shield.
+static func from_minion_def(def: Dictionary) -> Combatant:
+	var c := Combatant.new()
+	c.display_name = def["name"]
+	c.base_stats = {
+		"hp": int(def["hp"]), "atk": int(def.get("atk", 0)), "def": int(def.get("def", 0)),
+		"mag": int(def.get("mag", 0)), "mdf": int(def.get("mdf", 0)), "spe": int(def.get("spe", 0)),
+	}
+	c.max_sp = 0
 	c.current_hp = c.max_hp()
 	return c
 

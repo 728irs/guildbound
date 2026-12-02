@@ -50,11 +50,15 @@ func is_party_turn() -> bool:
 ## Every target `skill` could legally hit from `actor`'s perspective.
 ## Melee/ranged respect the front-line-first rule (see
 ## Formation.reachable_targets); magic reaches anyone on the target side.
+## Attacking a member with a living minion actually targets the minion --
+## it takes the hit first, in front of its owner, regardless of attack
+## kind (see Formation.living_minion_of).
 func valid_targets(actor: Combatant, skill: Dictionary) -> Array:
 	match skill["pool"]:
 		"enemy":
 			var foes := _opposing_formation_of(actor)
-			return foes.living_all() if skill["kind"] == "magic" else foes.reachable_targets()
+			var base: Array = foes.living_all() if skill["kind"] == "magic" else foes.reachable_targets()
+			return base.map(func(m): return foes.living_minion_of(m) if foes.living_minion_of(m) != null else m)
 		"ally":
 			return _formation_of(actor).living_all()
 		"self":
@@ -90,6 +94,7 @@ func perform_action(skill_id: String, target: Variant = null) -> String:
 ## its SP budget hits 0, which the guaranteed free light skill always makes
 ## reachable. Never picks Defend -- that's a player tool for now.
 func take_ai_turn() -> Array[String]:
+	assert(current_actor != null, "take_ai_turn called with no current actor (battle may already be over)")
 	var actor := current_actor
 	var turn_log: Array[String] = []
 	while current_actor == actor and actor.current_sp > 0:
@@ -136,9 +141,13 @@ func _resolve_action(actor: Combatant, skill_id: String, target: Variant) -> Str
 	var skill: Dictionary = actor.skills[skill_id]
 	actor.pay_for(skill)
 	var t: Combatant = target
-	if skill["kind"] == "heal":
-		return _resolve_heal(actor, skill, t)
-	return _resolve_damage(actor, skill, t)
+	match skill["kind"]:
+		"heal":
+			return _resolve_heal(actor, skill, t)
+		"support":
+			return _resolve_summon(actor, skill)
+		_:
+			return _resolve_damage(actor, skill, t)
 
 
 func _resolve_damage(actor: Combatant, skill: Dictionary, target: Combatant) -> String:
@@ -151,6 +160,18 @@ func _resolve_damage(actor: Combatant, skill: Dictionary, target: Combatant) -> 
 	var mitigated: float = maxf(1.0, raw - mdf * 0.5)
 	var dealt := target.take_damage(int(round(mitigated)))
 	return "%s used %s on %s for %d damage" % [actor.display_name, skill["name"], target.display_name, dealt]
+
+
+## The only "support" skill right now is a minion summon (e.g. Engineer's
+## Deploy Turret) -- spends the action even if a minion's already up
+## (see Formation.set_minion's docstring: no stacking/replacing exposed yet).
+func _resolve_summon(actor: Combatant, skill: Dictionary) -> String:
+	var formation := _formation_of(actor)
+	if formation.living_minion_of(actor) != null:
+		return "%s's %s already has an active minion" % [actor.display_name, skill["name"]]
+	var minion := Combatant.from_minion_def(actor.minion_def)
+	formation.set_minion(actor, minion)
+	return "%s uses %s, summoning %s (%d HP)" % [actor.display_name, skill["name"], minion.display_name, minion.max_hp()]
 
 
 func _resolve_heal(actor: Combatant, skill: Dictionary, target: Combatant) -> String:

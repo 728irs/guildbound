@@ -70,6 +70,21 @@ func test_level_curve_round_trips() -> void:
 		check(GameDB.level_for_xp(xp) == level, "xp_to_reach/level_for_xp round-trip for level %d" % level)
 
 
+func test_protagonists_load_with_valid_classes() -> void:
+	check(GameDB.protagonists.size() == 2, "hero and heroine both loaded")
+	check(GameDB.protagonist("hero")["gender"] == "male", "hero is male")
+	check(GameDB.protagonist("heroine")["gender"] == "female", "heroine is female")
+	for id in GameDB.protagonists:
+		var class_id: String = GameDB.protagonist(id)["class_id"]
+		check(GameDB.classes.has(class_id), "%s's class_id %s is a real class" % [id, class_id])
+
+
+func test_active_party_size_fits_the_slot_grid() -> void:
+	check(GameDB.active_party_size() == 5, "active party is 5")
+	check(GameDB.front_slots() == 3 and GameDB.back_slots() == 3, "a 3-front/3-back slot grid")
+	check(GameDB.active_party_size() <= GameDB.front_slots() + GameDB.back_slots(), "5 people fit in 6 slots, one left empty")
+
+
 # ------------------------------------------------------------------- Combatant
 
 func test_from_class_sets_basic_fields() -> void:
@@ -174,6 +189,22 @@ func test_gain_xp_levels_up() -> void:
 	check(w.level == 10, "enough xp actually levels a character up")
 
 
+func test_from_protagonist_uses_the_preset_name_and_class() -> void:
+	var hero := Combatant.from_protagonist("hero", 5)
+	check(hero.display_name == "Hero", "protagonist's own name is used, not the class name")
+	check(hero.protagonist_id == "hero", "protagonist_id is set")
+	check(hero.class_id == GameDB.protagonist("hero")["class_id"], "mechanically just that preset class")
+
+
+func test_from_minion_def_builds_a_passive_shield() -> void:
+	var turret_def: Dictionary = GameDB.class_def("engineer")["minion"]
+	var turret := Combatant.from_minion_def(turret_def)
+	check(turret.display_name == "Turret", "minion name loaded")
+	check(turret.max_hp() == int(turret_def["hp"]), "minion HP loaded, with no level scaling")
+	check(turret.max_sp == 0, "a minion has no turn of its own in this pass")
+	check(turret.is_alive(), "starts alive")
+
+
 # -------------------------------------------------------------------- Formation
 
 func test_formation_add_splits_front_and_back() -> void:
@@ -202,6 +233,29 @@ func test_formation_is_wiped_when_everyone_is_dead() -> void:
 	check(not f.is_wiped(), "a living formation isn't wiped")
 	a.current_hp = 0
 	check(f.is_wiped(), "a formation with no living members is wiped")
+
+
+## add() asserts past the cap rather than failing gracefully (see its
+## docstring) -- asserts abort the call and aren't catchable in GDScript, so
+## this only checks that filling exactly to the cap works, not the overflow
+## itself.
+func test_formation_add_fills_up_to_the_slot_cap() -> void:
+	var f := Formation.new()
+	for i in GameDB.front_slots():
+		f.add(Combatant.from_class("warrior", 1), true)
+	check(f.front.size() == GameDB.front_slots(), "front line filled to its cap (%d)" % GameDB.front_slots())
+
+
+func test_living_minion_of_reflects_minion_state() -> void:
+	var f := Formation.new()
+	var owner := Combatant.from_class("engineer", 1)
+	f.add(owner, false)
+	check(f.living_minion_of(owner) == null, "no minion summoned yet")
+	var turret := Combatant.from_minion_def(owner.minion_def)
+	f.set_minion(owner, turret)
+	check(f.living_minion_of(owner) == turret, "a living minion is returned")
+	turret.current_hp = 0
+	check(f.living_minion_of(owner) == null, "a dead minion no longer shields its owner")
 
 
 # ------------------------------------------------------------------ CombatEngine
@@ -296,7 +350,7 @@ func test_heal_skill_targets_and_heals_the_chosen_ally() -> void:
 	var enemy := Combatant.from_class("guardian", 1)
 	var engine := CombatEngine.new(party, _solo_formation(enemy), _rng())
 	# Force the cleric to act first regardless of speed, for a deterministic test.
-	while engine.current_actor != healer:
+	while engine.current_actor != healer and not engine.is_over():
 		engine.take_ai_turn()
 	engine.perform_action("mend", hurt_ally)
 	check(hurt_ally.current_hp > 1, "Mend actually healed the targeted ally")
@@ -306,7 +360,7 @@ func test_ai_turn_always_spends_the_full_sp_budget() -> void:
 	var monster := Combatant.from_monster("goblin_brute")
 	var dummy := Combatant.from_class("warrior", 1)
 	var engine := CombatEngine.new(_solo_formation(dummy), _solo_formation(monster), _rng(7))
-	while engine.current_actor != monster:
+	while engine.current_actor != monster and not engine.is_over():
 		engine.take_ai_turn()
 	engine.take_ai_turn()
 	check(monster.current_sp == 0, "the built-in AI always spends every point of its SP budget")
@@ -341,3 +395,81 @@ func test_engine_detects_party_loss() -> void:
 		guard += 1
 	check(engine.is_over(), "the battle ends")
 	check(not engine.party_won(), "an overwhelming enemy actually wins")
+
+
+## A level-1 Engineer is squishy enough that a level-1 Warrior's heaviest
+## hit would one-shot it before it ever got a turn -- using a weak, slow
+## monster as the lone "enemy" here avoids that (and the guard also stops
+## the loop outright if some other change makes that true again, instead of
+## spinning forever calling take_ai_turn() on a null current_actor).
+func test_deploy_turret_summons_a_minion_and_costs_sp() -> void:
+	var engineer := Combatant.from_class("engineer", 1)
+	var dummy := Combatant.from_monster("slime")
+	var engine := CombatEngine.new(_solo_formation(engineer), _solo_formation(dummy), _rng())
+	var guard := 0
+	while engine.current_actor != engineer and not engine.is_over() and guard < 20:
+		engine.take_ai_turn()
+		guard += 1
+	check(engine.current_actor == engineer, "the Engineer actually got a turn")
+	engine.perform_action("deploy_turret")
+	check(engine.party.living_minion_of(engineer) != null, "Deploy Turret actually summons a living minion")
+	check(engine.party.living_minion_of(engineer).display_name == "Turret", "it's the Engineer's own minion")
+	check(engineer.current_sp == engineer.max_sp - 2, "Deploy Turret spent its 2 SP")
+
+
+func test_deploy_turret_is_a_noop_while_one_is_already_active() -> void:
+	var engineer := Combatant.from_class("engineer", 1)
+	var dummy := Combatant.from_monster("slime")
+	var engine := CombatEngine.new(_solo_formation(engineer), _solo_formation(dummy), _rng())
+	var guard := 0
+	while engine.current_actor != engineer and not engine.is_over() and guard < 20:
+		engine.take_ai_turn()
+		guard += 1
+	check(engine.current_actor == engineer, "the Engineer actually got a turn")
+	engine.perform_action("deploy_turret")
+	var first_turret := engine.party.living_minion_of(engineer)
+	engineer.current_sp = engineer.max_sp   # pretend a fresh turn for this check
+	engine.perform_action("deploy_turret")
+	check(engine.party.living_minion_of(engineer) == first_turret, "a second Deploy Turret doesn't replace a living minion")
+
+
+func test_valid_targets_redirects_enemy_attacks_to_a_living_minion() -> void:
+	var engineer := Combatant.from_class("engineer", 1)
+	var attacker := Combatant.from_class("warrior", 1)
+	var party := _solo_formation(engineer)
+	var enemies := _solo_formation(attacker)
+	var engine := CombatEngine.new(party, enemies, _rng())
+	var turret := Combatant.from_minion_def(engineer.minion_def)
+	party.set_minion(engineer, turret)
+	var targets := engine.valid_targets(attacker, attacker.skills["slash"])
+	check(targets == [turret], "the minion is targeted in place of its owner, melee included")
+	var mage := Combatant.from_class("mage", 1)
+	var magic_targets := engine.valid_targets(mage, mage.skills["firebolt"])
+	check(magic_targets == [turret], "magic is redirected to a living minion too, not just melee/ranged")
+
+
+func test_minion_breaking_falls_back_to_targeting_its_owner() -> void:
+	var engineer := Combatant.from_class("engineer", 1)
+	var attacker := Combatant.from_class("warrior", 1)
+	var party := _solo_formation(engineer)
+	var enemies := _solo_formation(attacker)
+	var engine := CombatEngine.new(party, enemies, _rng())
+	var turret := Combatant.from_minion_def(engineer.minion_def)
+	party.set_minion(engineer, turret)
+	turret.current_hp = 0
+	var targets := engine.valid_targets(attacker, attacker.skills["slash"])
+	check(targets == [engineer], "once the minion falls, its owner is directly targetable again")
+
+
+func test_minion_actually_absorbs_the_hit_instead_of_its_owner() -> void:
+	var engineer := Combatant.from_class("engineer", 10)
+	var attacker := Combatant.from_class("warrior", 10)
+	var party := _solo_formation(engineer)
+	var enemies := _solo_formation(attacker)
+	var engine := CombatEngine.new(party, enemies, _rng())
+	var turret := Combatant.from_minion_def(engineer.minion_def)
+	party.set_minion(engineer, turret)
+	var engineer_hp_before := engineer.current_hp
+	engine.perform_action("reckoning", turret)   # the UI would only ever offer turret as the target, see valid_targets
+	check(turret.current_hp < turret.max_hp(), "the minion actually took the damage")
+	check(engineer.current_hp == engineer_hp_before, "its owner took none of it")

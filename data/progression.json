@@ -1,4 +1,6 @@
 {
   "level_cap": 50,
-  "active_party_size": 6
+  "active_party_size": 5,
+  "front_slots": 3,
+  "back_slots": 3
 }
