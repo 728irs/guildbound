@@ -55,22 +55,34 @@ just picking one move.
 
 - **No character creation.** There's no player-built avatar -- Hero and
   Heroine are two fixed, premade characters (a childhood-friend duo, one
-  male, one female) with preset starting classes. "Hero" and "Heroine" are
-  placeholder names; real names come whenever story content does.
-- **Every other recruited character has one fixed class for life.** What
-  you see is what you get; there's no multiclass system for the general
-  roster.
+  male, one female). "Hero" and "Heroine" are placeholder names; real
+  names come whenever story content does.
+- **Hero and Heroine each get their own signature class**, exclusive to
+  them -- no recruit can ever be one. **Astral Blade** (Hero): a lunar/
+  astral-themed front-line blade user whose attacks escalate from a plain
+  physical strike into astral-infused magic damage. **Dawn Weaver**
+  (Heroine): a solar-themed, heavy-hitting back-line mage whose signature
+  move is a big heal/support spell on top of otherwise pure offense.
+  Warrior and Cleric, their old placeholder classes, are ordinary
+  recruitable classes again now that Hero/Heroine have their own.
+- **Every recruited character (everyone except Hero/Heroine) has one
+  fixed class for life.** What you see is what you get; there's no
+  multiclass system for the general roster.
 - **Hero and Heroine can reclass freely**, at a guild NPC in the capital,
-  any time you're in town (not mid-battle). There's **one universal
+  any time you're in town (not mid-battle) -- into any of the 10 common
+  classes, presumably, though whether they can reclass *into each other's*
+  signature class, or whether Astral Blade/Dawn Weaver are always
+  available to switch back to, isn't decided. There's **one universal
   character level**, not a per-job level -- your level is your level
   regardless of which class it's currently plugged into, so reclassing
   never means re-grinding from scratch.
-- **Duplicate-class rule:** among everyone else you recruit, only the
-  class Hero (or Heroine?) actually started as can appear more than once
-  -- exactly which is still open, see Open Questions. Every other class is
-  effectively a single named character in the world -- there is exactly
-  one Cleric, one Ranger, etc., to meet and recruit, unless that's the
-  exempted class.
+- **Duplicate-class rule, now unanchored.** This used to exempt "whichever
+  class the player picked for their protagonist" from the one-copy-only
+  rule. With Hero and Heroine now on classes no recruit can ever take,
+  there's no natural class left to exempt -- either the rule is dropped
+  (every one of the 10 common classes, Warrior/Cleric included, is a
+  single named character to recruit) or it needs a new reason to exist.
+  Not decided -- see Open Questions.
 
 ## Combat -- turn-based with a Stamina Point economy
 
@@ -164,6 +176,12 @@ later, same approach as before.
 
 ## Resolved
 
+* **Hero and Heroine each have their own exclusive signature class**:
+  Astral Blade (Hero, lunar/astral-themed front-line blade user, physical
+  Light escalating into astral magic damage) and Dawn Weaver (Heroine,
+  solar-themed back-line mage, strong offense with a signature heal/
+  support Heavy spell). Warrior and Cleric -- their old placeholder
+  classes -- are ordinary recruitable classes again. See "Classes" above.
 * **Scope pivot: traditional turn-based JRPG, idle/auto-battle design
   fully retired.** See the top of this document.
 * **Combat is turn-based with a must-spend-fully, resets-every-turn SP
@@ -194,11 +212,14 @@ later, same approach as before.
 
 ## Open questions / not decided yet
 
-* Which class the duplicate-recruit exemption now applies to, since it
-  used to be "whichever class the player picked for their own
-  protagonist" and there's no player pick any more -- Hero's class
-  (Warrior)? Heroine's (Cleric)? Both? Dropped entirely in favor of some
-  other rule?
+* Whether the duplicate-recruit exemption still exists at all now that
+  Hero and Heroine are on their own exclusive classes (Astral Blade/Dawn
+  Weaver) with no overlap into the common 10 -- dropped, so every common
+  class (Warrior/Cleric included) is a single named recruit? Or does it
+  need a new reason to exist?
+* Whether Hero/Heroine can reclass into each other's signature class, and
+  whether Astral Blade/Dawn Weaver stay available to switch back into
+  once reclassed away.
 * Whether more classes beyond Engineer get a minion, and what summoning
   one actually costs beyond SP long-term (a one-time resource? a cooldown?
   unlimited redeploys, like now?).

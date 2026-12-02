@@ -41,10 +41,19 @@ func test_data_is_consistent() -> void:
 	check(errors.is_empty(), "data/classes.json and data/monsters.json pass validation")
 
 
-func test_all_ten_classes_are_loaded() -> void:
-	check(GameDB.classes.size() == 10, "all 10 classes loaded, got %d" % GameDB.classes.size())
-	for id in ["warrior", "guardian", "berserker", "monk", "paladin", "mage", "cleric", "ranger", "engineer", "alchemist"]:
+func test_all_classes_are_loaded() -> void:
+	check(GameDB.classes.size() == 12, "10 common classes + 2 protagonist-exclusive ones, got %d" % GameDB.classes.size())
+	for id in ["warrior", "guardian", "berserker", "monk", "paladin", "mage", "cleric", "ranger", "engineer", "alchemist", "astral_blade", "dawn_weaver"]:
 		check(GameDB.classes.has(id), "class %s exists" % id)
+
+
+## Astral Blade/Dawn Weaver are Hero's/Heroine's own signature classes, not
+## shared with the common 10 -- Warrior and Cleric (their old placeholder
+## classes) are back to being ordinary, independently-recruitable classes.
+func test_protagonist_classes_are_exclusive_to_them() -> void:
+	check(GameDB.protagonist("hero")["class_id"] == "astral_blade", "Hero's signature class is Astral Blade")
+	check(GameDB.protagonist("heroine")["class_id"] == "dawn_weaver", "Heroine's signature class is Dawn Weaver")
+	check(GameDB.classes.has("warrior") and GameDB.classes.has("cleric"), "Warrior and Cleric still exist as ordinary recruitable classes")
 
 
 func test_every_class_and_monster_has_a_guaranteed_1sp_light_skill() -> void:

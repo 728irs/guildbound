@@ -1,6 +1,6 @@
 {
   "protagonists": [
-    {"id": "hero", "name": "Hero", "gender": "male", "class_id": "warrior"},
-    {"id": "heroine", "name": "Heroine", "gender": "female", "class_id": "cleric"}
+    {"id": "hero", "name": "Hero", "gender": "male", "class_id": "astral_blade"},
+    {"id": "heroine", "name": "Heroine", "gender": "female", "class_id": "dawn_weaver"}
   ]
 }

@@ -111,6 +111,28 @@
         {"id": "firebomb", "name": "Firebomb", "tier": "medium", "sp_cost": 2, "power": 1.9, "kind": "magic", "pool": "enemy", "default_target_rule": "lowest_hp", "mana_cost": 15},
         {"id": "volatile_brew", "name": "Volatile Brew", "tier": "heavy", "sp_cost": 3, "power": 3.1, "kind": "magic", "pool": "enemy", "default_target_rule": "lowest_hp", "mana_cost": 30}
       ]
+    },
+    {
+      "id": "astral_blade", "name": "Astral Blade", "line": "front",
+      "resource": "mana", "resource_max": 60,
+      "base_stats": {"hp": 44, "atk": 11, "def": 9, "mag": 9, "mdf": 7, "spe": 9},
+      "max_sp": 3,
+      "skills": [
+        {"id": "moonlit_slash", "name": "Moonlit Slash", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
+        {"id": "astral_edge", "name": "Astral Edge", "tier": "medium", "sp_cost": 2, "power": 1.9, "kind": "magic", "pool": "enemy", "mana_cost": 12},
+        {"id": "lunar_eclipse", "name": "Lunar Eclipse", "tier": "heavy", "sp_cost": 3, "power": 3.3, "kind": "magic", "pool": "enemy", "mana_cost": 28}
+      ]
+    },
+    {
+      "id": "dawn_weaver", "name": "Dawn Weaver", "line": "back",
+      "resource": "mana", "resource_max": 100,
+      "base_stats": {"hp": 34, "atk": 3, "def": 5, "mag": 18, "mdf": 10, "spe": 8},
+      "max_sp": 3,
+      "skills": [
+        {"id": "sunray", "name": "Sunray", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "magic", "pool": "enemy"},
+        {"id": "solar_flare", "name": "Solar Flare", "tier": "medium", "sp_cost": 2, "power": 2.0, "kind": "magic", "pool": "enemy", "mana_cost": 16},
+        {"id": "dawnlight", "name": "Dawnlight", "tier": "heavy", "sp_cost": 3, "power": 3.2, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 38}
+      ]
     }
   ]
 }

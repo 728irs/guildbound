@@ -14,7 +14,7 @@ shared code or data.
 
 ## Layout
 ```
-data/classes.json         The 10 playable classes: stats, max_sp, resource (mana or none), their Light/Medium/Heavy skill tiers, and an optional "minion" (only Engineer has one so far).
+data/classes.json         The 12 playable classes (10 common + Hero's/Heroine's own Astral Blade/Dawn Weaver): stats, max_sp, resource (mana or none), their Light/Medium/Heavy skill tiers, and an optional "minion" (only Engineer has one so far).
 data/protagonists.json    Hero and Heroine -- the two fixed, premade characters (no character creation), each with a preset starting class.
 data/monsters.json        Enemies for test battles: same stat/skill shape as classes, plus level and xp_yield. Small and placeholder -- no mission/encounter system yet.
 data/progression.json     Level cap, active_party_size (5), and the front_slots/back_slots (3/3) grid it fits into.
