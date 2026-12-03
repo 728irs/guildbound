@@ -1,249 +1,234 @@
 # Guildbound (working title)
 
-**This is a full redesign.** Guildbound started as an idle/auto-battler
-(Melvor-style wings, real-time production, tactic-driven auto-combat). That
-whole direction is being scrapped. This document describes the new scope:
-a traditional, turn-based JRPG about joining a mercenary guild out of a
-capital city and going on missions. Nothing below is idle. Nothing ticks
-while the game isn't open.
+**This is a full redesign -- again.** Guildbound started as an idle/
+auto-battler, then pivoted to a turn-based, menu-driven JRPG (see
+`DEPRECATED-IDLE-DESIGN.md` and `DEPRECATED-JRPG-DESIGN.md`). Both are
+retired. This document describes the current scope: a real-time,
+MapleStory-style 2D side-scrolling platformer with a 5-person party --
+one character directly controlled, the rest autonomous.
 
-See `DEPRECATED-IDLE-DESIGN.md` for the old design, kept for reference only
--- none of it is the plan anymore.
+Built in **Godot 4.5** (GDScript), same as before -- nothing about the
+engine choice changed, and 2D platforming is one of Godot's core
+strengths, arguably a better fit for this than the previous menu-driven
+builds were.
 
 ## Pitch
 
-You and your childhood friend set out from home to make your way as
-adventurers. You end up joining a mercenary guild based out of the capital
-city -- taking missions, earning a name, building a roster of allies met
-along the way. The story is heavily scripted. Inheriting the guild
-yourself is one possible direction the story could end up going, not a
-guaranteed endpoint -- see "Story & Progression" below.
+A large, explorable 2D side-scrolling world in the MapleStory mold --
+maps full of monsters to fight and things to find, strung together
+without portals. You find and recruit a fixed cast of five people over
+the course of exploring; there's no single main character, everyone has
+their own story contributing to the world. You directly control one
+party member at a time (swappable outside combat) while the other four
+fight alongside you on their own, well-behaved but not micromanaged
+unless you want to. Classes run deep -- a MapleStory-job-flavored, but
+much more flexible, four-tier talent system -- and full respec means
+no choice is ever really permanent.
 
-The guild is the game's spine: it's where the story gets dispatched to you
-(main-quest missions alongside a standing pool of untimed side missions),
-and it's meant to be a genuine source of replayability -- the goal is a
-game you can lose hours in just doing whatever, not just a corridor to the
-next cutscene. Combat is classic turn-based JRPG, built around a per-turn
-Stamina Point system that rewards planning out a whole turn at once, not
-just picking one move.
+## The World & Traversal
 
-## Party & Formation
+- **No portals.** Zones connect at their edges -- walk off the side of a
+  map, you're in the next one. "Featured" transitions (a cave mouth, a
+  door) drop you into an interior map and can have multiple entrances/
+  exits scattered across the outdoor area, so a cave might be reachable
+  from more than one place above ground. Diegetic transitions, not
+  glowing pads.
+- **Death zones exist** (pits, hazards) and **the player character can
+  die to one** -- falling isn't just an inconvenience. Companions are
+  exempt (see below).
+- World structure beyond "MapleStory-style maps, no portals" -- how many
+  zones, how they're paced, what a map actually looks like -- isn't
+  designed yet. See Open Questions.
 
-- **Active combat party: 5.** Formation is a **3-front/3-back slot grid**
-  (6 slots) -- a 5-person party always leaves exactly one slot empty,
-  which slot is a real tactical choice rather than everyone always
-  standing shoulder to shoulder.
-- **Every party slot has a paired minion slot.** Not every class can fill
-  it -- only specific classes summon a minion at all (Engineer's Deploy
-  Turret is the first; more may follow) -- but when a class can, its
-  minion stands in that paired slot and **takes any hit aimed at its
-  owner first**, regardless of attack type, until the minion itself falls.
-  It's a personal shield a character brings with them, independent of the
-  front/back reach rule.
-- **The full roster travels with you at all times.** There's no "left
-  behind in storage" party member who needs an awkward cutscene excuse to
-  show back up -- everyone you've recruited is narratively present. You
-  pick which 5 are in the active combat party from a party menu, any time,
-  outside of battle.
-- **Full-share XP.** Every battle's XP goes to the entire roster, not just
-  the 5 who fought. The classic JRPG problem of a bench character being
-  hopelessly underleveled by the time you need them doesn't happen here --
-  deliberately. Fielding someone is a tactical choice, never a leveling
-  requirement.
+## The Cast
 
-## Classes
+- **Exactly five playable characters, total.** Not a recruit pool you
+  pick five out of -- the entire game's cast is five specific people,
+  found over the course of exploring the world. Once you have all five,
+  that's the whole roster, permanently.
+- **No main protagonist.** Ensemble cast; every one of the five has their
+  own story/motivation contributing to the world, none of them is "you"
+  specifically. (This replaces the old Hero/Heroine protagonist-duo
+  concept entirely -- see `DEPRECATED-JRPG-DESIGN.md` for what that used
+  to be.)
+- **Full freedom over each character's base class.** The five aren't
+  pre-assigned a class tied to their identity -- you decide who plays
+  what, and (per full respec, see Progression) can change your mind
+  completely later, gear and level intact.
+- **Guest party slots.** Story-driven encounters can temporarily add a
+  sixth, NPC-controlled party member for that encounter only -- additive,
+  not swapping one of your five out, so a scripted fight can demand a
+  specific character without disrupting anyone's build.
 
-- **No character creation.** There's no player-built avatar -- Hero and
-  Heroine are two fixed, premade characters (a childhood-friend duo, one
-  male, one female). "Hero" and "Heroine" are placeholder names; real
-  names come whenever story content does.
-- **Hero and Heroine each get their own signature class**, exclusive to
-  them -- no recruit can ever be one. **Astral Blade** (Hero): a lunar/
-  astral-themed front-line blade user whose attacks escalate from a plain
-  physical strike into astral-infused magic damage. **Dawn Weaver**
-  (Heroine): a solar-themed, heavy-hitting back-line mage whose signature
-  move is a big heal/support spell on top of otherwise pure offense.
-  Warrior and Cleric, their old placeholder classes, are ordinary
-  recruitable classes again now that Hero/Heroine have their own.
-- **Every recruited character (everyone except Hero/Heroine) has one
-  fixed class for life.** What you see is what you get; there's no
-  multiclass system for the general roster.
-- **Hero and Heroine can reclass freely**, at a guild NPC in the capital,
-  any time you're in town (not mid-battle) -- into any of the 10 common
-  classes, presumably, though whether they can reclass *into each other's*
-  signature class, or whether Astral Blade/Dawn Weaver are always
-  available to switch back to, isn't decided. There's **one universal
-  character level**, not a per-job level -- your level is your level
-  regardless of which class it's currently plugged into, so reclassing
-  never means re-grinding from scratch.
-- **Duplicate-class rule, now unanchored.** This used to exempt "whichever
-  class the player picked for their protagonist" from the one-copy-only
-  rule. With Hero and Heroine now on classes no recruit can ever take,
-  there's no natural class left to exempt -- either the rule is dropped
-  (every one of the 10 common classes, Warrior/Cleric included, is a
-  single named character to recruit) or it needs a new reason to exist.
-  Not decided -- see Open Questions.
+## Combat
 
-## Combat -- turn-based with a Stamina Point economy
+**Real-time, classic-MapleStory feel** -- not turn-based, no menus, no
+separate battle screen. Combat happens directly in the same 2D space as
+exploration/platforming.
 
-Classic turn-based: initiative order, each character gets a turn, pick
-actions, resolve, repeat. The twist is **Stamina Points (SP)**:
+- **Basic attack is mashable** -- low/no cooldown, no resource cost.
+- **Skills sit on real cooldowns and cost MP.** Positioning and timing
+  matter far less than in a combo-driven action game; it's closer to
+  "walk up, mash attack, pop a skill when it's up" than a fighting game.
+- **You directly control one party member; the other four fight on
+  their own.** Which one you're piloting is freely swappable **outside
+  combat only** -- once a fight starts, you're locked into whoever you
+  walked in as. This is also how you get to actually play every class:
+  nobody's locked out of any of the five characters.
 
-- Every character has an SP pool that **fully resets to max at the start
-  of their turn** and **must be fully spent** that turn -- no banking
-  leftover SP for later (the opposite of an Octopath-style Boost Point:
-  you're never saving up, only ever fully committing each turn).
-- Max SP is a stat like HP/ATK -- it varies by class and (eventually)
-  gear/level, not a universal hardcoded number. (3 is the working
-  placeholder value for early design/prototyping.)
-- Attacks cost SP scaled to their weight: **Light = 1, Medium = 2,
-  Heavy = 3** (exact numbers tunable; the shape -- light is cheap, heavy
-  eats the whole turn -- is the point). A turn's actions must sum to
-  exactly the character's current max SP, e.g. one Heavy, or Medium +
-  Light, or three Lights.
-- **Every character always has a Light attack (1 SP)**, guaranteed,
-  regardless of class. This is what keeps the "spend it all exactly"
-  constraint from ever producing an unspendable remainder -- there's
-  always a 1-cost option to round out a turn.
-- **Magic works the same SP-wise**, but heavy spells also carry a real
-  mana cost on top of their SP cost -- a big spell costs both a full
-  turn's SP *and* a large chunk of mana, so going nova is expensive on two
-  resources at once, not just one.
-- **Defend costs 1 SP and grants one stacking "armor point."** An armor
-  point blunts the damage of the next hit the character takes, then
-  breaks. Spending all 3 SP on Defend buys three armor points, mitigating
-  up to three incoming hits that turn (at the cost of doing zero damage
-  yourself). This makes Defend a real SP-spending choice, not a separate
-  "half-turn" action bolted on the side -- it's exactly as filling-the-SP-
-  bar as attacking is.
+## Companions
 
-Enemy AI, status effects, elemental/weakness systems, and the exact
-Light/Medium/Heavy damage curve are all still to be designed -- see Open
-Questions.
+Companions need to feel competent without requiring the player to
+micromanage them, and without needing genuinely hard pathfinding/AI:
 
-## The Guild & the Capital City
+- **Combat decisions**: a sensible built-in decision tree drives each
+  companion by default (attack what you're fighting, heal/support as
+  needed, use skills about as well as a careful player would) -- no setup
+  required. On top of that, an **optional tactic editor** lets players
+  who want to fine-tune behavior do so, without it ever being mandatory.
+  This is the real-time descendant of the old turn-based tactic/gambit
+  idea from the very first (idle) version of this project.
+- **Traversal**: companions try to platform/navigate normally, but if
+  they fall too far behind, they simply **teleport to the player's
+  location** to keep up. No real pathfinding is required to handle hard
+  platforming sections.
+- **Death zones don't kill companions.** If a companion would fall into
+  one, it's teleported to the player instead of dying. Only the player
+  character can actually die to a fall.
+- **Reduced AoE damage for AI-controlled party members**, as a balancing
+  fallback against imperfect positioning -- intentionally a crutch, not a
+  design pillar: the plan is to make companion positioning AI good enough
+  that this matters less over time, but if it doesn't fully get there,
+  the padding stays rather than punishing the player for AI limitations
+  outside their control.
 
-No wings, no production stations, no idle ticking. The guild is a hub,
-not an economy sim:
+## Classes & Progression
 
-- **Mission board.** Story missions (heavily scripted, drive the plot)
-  plus a pool of **random, untimed side missions** for gold/materials --
-  pick one up when you want, no pressure, no expiry.
-- **Guild crafters.** An NPC area where you hand over the specific
-  materials a piece of gear needs, pay a (smaller) gold fee, and they
-  craft it for you on the spot -- no real-time production timers, no
-  stockpile/auto-sell economy behind it. A recipe is materials + gold in,
-  item out.
-- **Guild consignment store.** You can list items for the guild to sell
-  on your behalf, for more than a vendor would pay outright -- a limited
-  number of listing slots at a time, with more slots unlocked as you
-  progress. Exact mechanics (how long a listing takes to sell, whether it
-  can fail to sell, the guild's cut) are still open.
-- **Vendors.** Plain, instant, lower-value sell-for-gold, same as any
-  JRPG shop -- the simple option when you don't want to wait on a
-  consignment listing.
-- **Possible guildmaster endgame.** *If* the story ends up going that
-  direction (not committed -- see "Story & Progression"), some lighter
-  version of guild-management systems might return for an endgame. Not
-  designed, not assumed, and explicitly *not* a return to the old
-  idle-production loop.
+**Five base classes to start:** Warrior, Hunter, Rogue, Mage, Cleric.
+Simple on purpose; more may be added later. Any of the five cast members
+can be any base class, freely (and freely re-chosen later -- see Full
+respec below).
 
-## Story & Progression
+**A four-tier talent system per class, WoW-talent-tree-flavored**
+(simple, legible trees -- not a sprawling Path-of-Exile-style web; more
+complex trees were tried and balancing them was a real struggle, hence
+the deliberately simpler shape):
 
-Heavily scripted campaign: capital-city hub, named NPCs, a plot that
-carries you from new recruit onward through the guild. **Becoming
-guildmaster is a possible story direction, not a committed ending** -- it
-depends on how the story actually develops during production, and nothing
-should be built that assumes it's locked in. Actual story content -- the
-plot itself, specific missions, named characters beyond "you and your
-friend" -- is intentionally not designed yet; that comes later. This
-document only needs to lock down the systems the story will run on top
-of.
+1. **Base tree** (10 points) -- unlocked at character creation/class
+   pick. A small toolbox shared by everyone who plays that class
+   regardless of where they specialize later (e.g. every Warrior has
+   access to a taunt and a basic striking style here). Not a branching
+   choice -- just flexible building blocks.
+2. **Archetype tree** (level 10, 30 points) -- the first real fork (e.g.
+   Warrior splits into Berserker / Tank / other). This is the closest
+   thing to a MapleStory "job advancement" moment, except it's never
+   permanent.
+3. **Specialization tree** (30 points) -- a further fork within whatever
+   archetype you picked. Doesn't redefine the kit so much as flavor how
+   you play it (e.g. a Berserker's weapon-style split: polearm vs.
+   two-handed sword vs. two-handed axe, mostly reach/speed/themed skills
+   rather than a wholesale identity change).
+4. **Mastery tree** (30 points) -- the capstone. Probably not a branching
+   choice, just a final tree that hands out big new skills and buffs.
 
-## Presentation & UI direction
+**10 + 30 + 30 + 30 = 100 points, exactly matching the level cap (100).**
+One point per level; no second currency. (Skill points -- a separate,
+usage-based currency for upgrading individual skills' numbers -- were
+considered and explicitly dropped. All power comes from these four
+trees.)
 
-Carried over in spirit from the old design: Octopath Traveler-style
-presentation for the battle screen itself (real sprites eventually; boxes/
-bars as placeholder in the meantime) is still the visual target for
-combat. The old "Melvor-style dense menu" direction was specifically for
-an idle economy's wall of numbers and doesn't really apply anymore -- the
-capital city's guild services (mission board, crafters, consignment,
-vendor) call for ordinary JRPG town-hub menus instead. Exact look is open.
-Actual art (portraits, backgrounds, UI skinning) is being produced outside
-this codebase (ChatGPT-generated); engineering work here stays in
-placeholder boxes/labels/ColorRects with clear drop-in points for real art
-later, same approach as before.
+- **The first point spent in any tree always does something concrete**,
+  not just unlock the tier: your very first point (base tree) grants a
+  signature skill; the first point in each subsequent tree both unlocks
+  it and grants an immediate passive/skill from that pick. A milestone
+  always feels like something, never an abstract gate.
+- **Full respec, reaching all the way up to the base class itself.** A
+  level-60 Warrior can become a level-60 Mage, same gear, full rebuild
+  across all four trees for the new class. Costs gold, scaling with
+  character level and/or points being reallocated -- enough that it's a
+  real decision, never a hard wall. This is a deliberate stance: players
+  overwhelmingly prefer being able to say "let me try this differently"
+  over having their early choices matter forever.
+
+## Factions ("Hunter's Guilds")
+
+Themed guild-like factions exist in the world to join for flavor, story,
+and (presumably) perks -- but **the player never runs one**. This
+replaces the earlier idea of eventually inheriting/managing a guild,
+which is fully dropped along with the rest of the old JRPG design.
+Specifics (how many factions, what joining actually grants, whether
+they're mutually exclusive) aren't designed yet.
+
+## Presentation & Art
+
+Carried over from the prior designs: actual art is produced outside this
+codebase (ChatGPT-generated); engineering work stays in placeholder
+shapes/boxes with clear drop-in points for real art later. The one new
+wrinkle this pivot introduces: a side-scroller needs full **animation
+sets** per character (idle/run/jump/attack-per-skill/hurt/death) for five
+party members plus every enemy type, which is a much heavier lift for an
+image-gen art pipeline than the static battle portraits the turn-based
+version would have needed -- frame-to-frame consistency across an
+animation is the hard part, not any single image. Not a blocker, but
+worth planning around (simpler/stylized animation, or more iteration to
+get usable sheets).
 
 ## Resolved
 
-* **Hero and Heroine each have their own exclusive signature class**:
-  Astral Blade (Hero, lunar/astral-themed front-line blade user, physical
-  Light escalating into astral magic damage) and Dawn Weaver (Heroine,
-  solar-themed back-line mage, strong offense with a signature heal/
-  support Heavy spell). Warrior and Cleric -- their old placeholder
-  classes -- are ordinary recruitable classes again. See "Classes" above.
-* **Scope pivot: traditional turn-based JRPG, idle/auto-battle design
-  fully retired.** See the top of this document.
-* **Combat is turn-based with a must-spend-fully, resets-every-turn SP
-  economy** (Light/Medium/Heavy costs, universal Light as a remainder-
-  filler, Defend-as-stacking-armor-points, magic's extra mana cost on
-  heavy spells). See "Combat" above.
-* **Active party is 5, in a 3-front/3-back slot grid (one slot always
-  empty); full roster travels with you and gets full-share XP regardless
-  of who's actively fielded.** See "Party & Formation" above.
-* **Every party slot has a paired minion slot**; only specific classes
-  (Engineer's Deploy Turret, for now) can summon one, and a living minion
-  takes any hit meant for its owner, any attack type, until it falls. See
-  "Party & Formation" above.
-* **No character creation -- Hero and Heroine are premade.** A fixed
-  childhood-friend duo (one male, one female, placeholder names) with
-  preset starting classes, replacing the earlier "player picks their own
-  class" plan entirely.
-* **Every character has one fixed class except Hero and Heroine**, who
-  share one universal level and can reclass freely at a town NPC (never
-  mid-battle). See "Classes" above. The duplicate-class rule (previously
-  tied to "whichever class the player picked for themselves") needs a new
-  anchor now that there's no player pick -- see Open Questions.
-* **The guild is a capital-city hub, not a production sim**: mission
-  board (story + untimed random side missions), pay-materials-and-gold
-  crafters, a slot-limited consignment store, and plain vendor sale. No
-  wings, no real-time ticking, no auto-sell. See "The Guild & the Capital
-  City" above.
+* **Scope pivot: real-time MapleStory-style side-scrolling platformer.**
+  Both the idle/auto-battler and the turn-based JRPG designs are fully
+  retired. See the top of this document.
+* **Combat is real-time**, not turn-based: mashable basic attack, skills
+  on cooldown + MP, no battle-screen separation from exploration.
+* **No portals** -- zones connect at map edges, plus diegetic feature
+  transitions (caves, doors) with potentially multiple entrances/exits.
+* **The cast is a fixed five, found through exploration, with no main
+  protagonist** -- not a larger recruit pool. Guest party slots cover
+  story encounters that need a specific extra character temporarily.
+* **Any character can be any class, freely and freely re-chosen later**
+  (see full respec).
+* **You control one party member at a time, swappable outside combat
+  only, locked for the duration of a fight.**
+* **Companions**: a smart default decision tree (optionally player-
+  tunable via a tactic editor) for combat, a distance-based teleport
+  leash plus death-zone immunity for traversal, and reduced AoE damage as
+  an explicitly-temporary balancing crutch.
+* **Five base classes to start** (Warrior, Hunter, Rogue, Mage, Cleric),
+  each with a four-tier talent system (10/30/30/30 points, matching the
+  level-100 cap 1-for-1), WoW-style simple trees, no separate skill-point
+  currency, every tier's first point granting something concrete, and
+  full respec reaching all the way up to the base class choice, gated by
+  a gold cost that scales with level/points reallocated.
+* **No guild management.** Themed "Hunter's Guild"-style factions exist
+  to join for flavor/story, never to run.
 
 ## Open questions / not decided yet
 
-* Whether the duplicate-recruit exemption still exists at all now that
-  Hero and Heroine are on their own exclusive classes (Astral Blade/Dawn
-  Weaver) with no overlap into the common 10 -- dropped, so every common
-  class (Warrior/Cleric included) is a single named recruit? Or does it
-  need a new reason to exist?
-* Whether Hero/Heroine can reclass into each other's signature class, and
-  whether Astral Blade/Dawn Weaver stay available to switch back into
-  once reclassed away.
-* Whether more classes beyond Engineer get a minion, and what summoning
-  one actually costs beyond SP long-term (a one-time resource? a cooldown?
-  unlimited redeploys, like now?).
-* Exact Light/Medium/Heavy SP costs and max-SP values per class (3 is a
-  placeholder); how gear/level affect max SP.
-* Enemy AI design for turn-based combat (replaces the old player-facing
-  Tactic/gambit system, which was specifically for unattended auto-battle
-  and doesn't fit manual combat the same way -- enemies still need some
-  decision logic, just not one the player authors).
-* Status effects, elemental/weakness systems, and whether Octopath-style
-  "Break" is part of this at all (explicitly not adopting Boost Points,
-  per the SP design above, but Break wasn't ruled in or out).
-* Mission board specifics: mission types, how "random" missions are
-  generated/rotated, reward curve.
-* Crafting specifics: is every recipe available from the start, or
-  gated/unlocked by story progress? Recipe discovery?
-* Consignment store mechanics: listing duration, success/fail chance, the
-  guild's cut, how slot count scales with progress.
-* Story content itself -- plot, named NPCs and missions, and whether it
-  actually heads toward a guildmaster ending or somewhere else entirely.
-  Deliberately not started.
-* Whether any guildmaster-endgame management layer returns, and in what
-  form -- explicitly deferred, not idle production.
-* Art direction, platform/export target, and the release/auto-update
-  pipeline (`scripts/core/updater.gd`, the GitHub Actions release
-  workflow) are assumed to carry over unchanged, but haven't been
+* World/zone structure beyond "MapleStory-style maps, no portals": how
+  many zones, how they're paced, what traversal actually looks like map
+  to map.
+* Exact archetype/specialization options for each of the five classes
+  beyond the Warrior example (Berserker/Tank/other, then a weapon-style
+  fork) -- Hunter/Rogue/Mage/Cleric's equivalent branches aren't designed.
+* Mastery tree specifics (is it ever a branching choice, or always a
+  single payoff tree) for any class.
+* Exact respec gold-cost formula.
+* Default companion AI depth/quality, and how deep the optional tactic
+  editor goes (full condition/priority authoring like the old gambit
+  system, or something lighter).
+* Companion traversal specifics: how far is "too far" before the
+  teleport-leash kicks in, and how aggressively companions attempt real
+  platforming before giving up and waiting to teleport.
+* How much AoE damage reduction AI party members get, and whether/how it
+  tapers as companion AI improves.
+* Faction ("Hunter's Guild") specifics: how many, what joining grants,
+  exclusivity.
+* Story content itself -- the five characters' individual arcs, the
+  world's plot, named NPCs. Deliberately not started.
+* Platform/export target and the release/auto-update pipeline
+  (`scripts/core/updater.gd`, the GitHub Actions release workflow) are
+  assumed to carry over unchanged from before, but haven't been
   explicitly revisited for this pivot.
+* How much of the existing turn-based-era code is salvageable vs. needs
+  a clean rewrite -- not evaluated yet; see README.md once that
+  assessment happens.
