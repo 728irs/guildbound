@@ -1,31 +1,26 @@
 class_name Combatant
 extends RefCounted
-## One fighter in combat -- a recruited class member or a monster. Combat is
-## manual/turn-based (see CombatEngine): each combatant's turn hands control
-## to whoever's picking its actions (the player for the party, simple AI for
-## monsters), rather than an autonomous gambit list.
+## One fighter's stats/talents/resources -- pure data, no physics or input.
+## The actual 2D body (player or companion) is a separate node that reads
+## from one of these; monsters can use one too. Real-time: skills sit on
+## cooldowns and cost MP, not the old turn-based SP economy.
 
 var display_name: String
 var class_id: String = ""         # "" for monsters
-var protagonist_id: String = ""   # "" unless this is Hero/Heroine -- see GameDB.protagonist()
 var level: int = 1
-var line: String = "front"        # "front" or "back" -- which row it's standing in
-var base_stats: Dictionary = {}   # hp/atk/def/mag/mdf/spe, pre-level growth
-var skills: Dictionary = {}       # skill id -> skill dict (from classes.json/monsters.json)
-var minion_def: Dictionary = {}   # {} unless this class can summon one -- see classes.json "minion" and Formation
+var xp: int = 0
 
-var max_sp: int = 3               # see GameDB validate(): every kit has a 1-SP light skill
-var current_sp: int = 0           # resets to max_sp at the start of this unit's own turn; must be fully spent that turn
-
-var resource_name: String = ""    # "" or "mana"
-var resource_max: int = 0
-var resource_current: int = 0
+var archetype_id: String = ""       # "" until the first archetype point is spent
+var specialization_id: String = ""  # "" until the first specialization point is spent
+var allocated: Dictionary = {}      # tier -> {node_id -> rank}
 
 var current_hp: int = 0
-var armor_points: int = 0         # stacking Defend charges; each halves the damage of one incoming hit, then breaks
+var current_mp: int = 0
+var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 
-var xp: int = 0                   # party members only; monsters leave this at 0
-var xp_yield: int = 0             # monsters only: xp awarded to the party for defeating this one
+const TREE_TIERS_WITH_ALLOCATIONS := ["base", "archetype", "specialization", "mastery"]
+
+var xp_yield: int = 0               # monsters only
 
 
 static func from_class(class_id: String, level: int) -> Combatant:
@@ -34,42 +29,8 @@ static func from_class(class_id: String, level: int) -> Combatant:
 	c.display_name = def["name"]
 	c.class_id = class_id
 	c.level = level
-	c.line = def["line"]
-	c.base_stats = def["base_stats"].duplicate()
-	c.max_sp = int(def["max_sp"])
-	for s in def["skills"]:
-		c.skills[s["id"]] = s
-	c.resource_name = String(def.get("resource", "") if def.get("resource") != null else "")
-	c.resource_max = int(def.get("resource_max", 0))
-	c.resource_current = c.resource_max
-	c.minion_def = def.get("minion", {})
 	c.current_hp = c.max_hp()
-	return c
-
-
-## Hero or Heroine -- a fixed character with a preset starting class (see
-## data/protagonists.json). Mechanically just a Combatant built from that
-## class, with its own name and protagonist_id set.
-static func from_protagonist(protagonist_id: String, level: int) -> Combatant:
-	var def: Dictionary = GameDB.protagonist(protagonist_id)
-	var c := from_class(def["class_id"], level)
-	c.display_name = def["name"]
-	c.protagonist_id = protagonist_id
-	return c
-
-
-## A minion summoned by its owner's skill (e.g. Engineer's Deploy Turret) --
-## see classes.json's "minion" and Formation.set_minion()/living_minion_of().
-## Passive for now: no skills, no turn of its own, pure HP shield.
-static func from_minion_def(def: Dictionary) -> Combatant:
-	var c := Combatant.new()
-	c.display_name = def["name"]
-	c.base_stats = {
-		"hp": int(def["hp"]), "atk": int(def.get("atk", 0)), "def": int(def.get("def", 0)),
-		"mag": int(def.get("mag", 0)), "mdf": int(def.get("mdf", 0)), "spe": int(def.get("spe", 0)),
-	}
-	c.max_sp = 0
-	c.current_hp = c.max_hp()
+	c.current_mp = c.max_mp()
 	return c
 
 
@@ -78,87 +39,269 @@ static func from_monster(monster_id: String) -> Combatant:
 	var c := Combatant.new()
 	c.display_name = def["name"]
 	c.level = int(def["level"])
-	c.line = String(def.get("line", "front"))
-	c.base_stats = def["base_stats"].duplicate()
-	c.max_sp = int(def["max_sp"])
-	for s in def["skills"]:
-		c.skills[s["id"]] = s
 	c.xp_yield = int(def.get("xp_yield", 0))
+	c._monster_def = def
 	c.current_hp = c.max_hp()
+	c.current_mp = c.max_mp()
 	return c
 
 
-## Adds xp and levels up for as long as the curve allows (GameDB.level_for_xp
-## is clamped to the level cap, so this never overshoots it). Doesn't heal
-## on level-up -- current_hp just stays whatever it was against a new, higher max_hp().
+var _monster_def: Dictionary = {}   # only set for from_monster(); base_stats/basic_attack live here instead of a class
+
+
+func _base_stats() -> Dictionary:
+	return _monster_def["base_stats"] if class_id == "" else GameDB.class_def(class_id)["base_stats"]
+
+
+func basic_attack() -> Dictionary:
+	return _monster_def["basic_attack"] if class_id == "" else GameDB.class_def(class_id)["basic_attack"]
+
+
 func gain_xp(amount: int) -> void:
 	xp += amount
-	level = GameDB.level_for_xp(xp)
+	while level < GameDB.level_cap() and xp >= _xp_to_reach(level + 1):
+		level += 1
 
 
-## Linear growth off the class/monster's base stat, ~8%/level.
+## Simple linear curve for now: level N needs N*(N-1)/2 * 50 total xp.
+## Placeholder -- not tuned, just monotonic and good enough to test
+## leveling/talent-point math against.
+func _xp_to_reach(target_level: int) -> int:
+	return int((target_level * (target_level - 1)) / 2.0 * 50)
+
+
+## Gentle growth so a level-100 character isn't absurd: +2%/level instead
+## of the old turn-based game's +8%/level (which assumed a level cap of 10).
 func stat(key: String) -> int:
-	var base: float = base_stats[key]
-	return int(floor(base * (1.0 + (level - 1) * 0.08)))
+	var base: float = _base_stats()[key]
+	var growth := base * (1.0 + (level - 1) * 0.02)
+	return int(floor(growth)) + _stat_bonus(key)
 
 
 func max_hp() -> int:
-	return stat("hp")
+	return stat("hp") + _stat_bonus("max_hp")
+
+
+func max_mp() -> int:
+	return stat("mp") + _stat_bonus("max_mp")
 
 
 func is_alive() -> bool:
 	return current_hp > 0
 
 
-## Called once at the start of this unit's own turn: the SP budget fully
-## resets (never banked from a prior turn).
-func start_turn() -> void:
-	current_sp = max_sp
+func take_damage(amount: int) -> int:
+	var dealt := clampi(amount, 0, current_hp)
+	current_hp = clampi(current_hp - amount, 0, max_hp())
+	return dealt
 
 
-func can_afford(skill: Dictionary) -> bool:
-	if current_sp < int(skill["sp_cost"]):
+func heal(amount: int) -> void:
+	current_hp = clampi(current_hp + amount, 0, max_hp())
+
+
+func spend_mp(amount: int) -> bool:
+	if current_mp < amount:
 		return false
-	var mana_cost: int = int(skill.get("mana_cost", 0))
-	return mana_cost == 0 or resource_current >= mana_cost
+	current_mp -= amount
+	return true
 
 
-## Spends this skill's SP and mana cost. Caller (CombatEngine) checks
-## can_afford() first; this just commits the spend.
-func pay_for(skill: Dictionary) -> void:
-	current_sp -= int(skill["sp_cost"])
-	var mana_cost: int = int(skill.get("mana_cost", 0))
-	if mana_cost > 0:
-		resource_current = maxi(0, resource_current - mana_cost)
+# --------------------------------------------------------------- Cooldowns
+
+func is_ready(skill_id: String) -> bool:
+	return float(_cooldowns.get(skill_id, 0.0)) <= 0.0
 
 
-## Every skill this unit can still afford with its *remaining* SP/mana this
-## turn -- what a turn-builder UI (or simple AI) should offer next.
-func affordable_skills() -> Array:
-	var result: Array = []
-	for id in skills:
-		if can_afford(skills[id]):
-			result.append(skills[id])
+func cooldown_remaining(skill_id: String) -> float:
+	return float(_cooldowns.get(skill_id, 0.0))
+
+
+func start_cooldown(skill_id: String, seconds: float) -> void:
+	_cooldowns[skill_id] = seconds
+
+
+## Call every frame/tick with however much time passed.
+func tick_cooldowns(delta: float) -> void:
+	for skill_id in _cooldowns.keys():
+		var remaining: float = _cooldowns[skill_id] - delta
+		_cooldowns[skill_id] = maxf(0.0, remaining)
+
+
+# ----------------------------------------------------------- Talent trees
+
+## How many points this tier has earned by the current level -- derived
+## generically from progression.json's unlock levels, not hardcoded tier
+## sizes, so it stays correct if those numbers are retuned.
+func available_points(tier: String) -> int:
+	var cap: int = GameDB.level_cap()
+	var a: int = GameDB.archetype_unlock_level()
+	var s: int = GameDB.specialization_unlock_level()
+	var m: int = GameDB.mastery_unlock_level()
+	match tier:
+		"base":
+			return clampi(level, 0, a)
+		"archetype":
+			return clampi(level - a, 0, s - a)
+		"specialization":
+			return clampi(level - s, 0, m - s)
+		"mastery":
+			return clampi(level - m, 0, cap - m)
+	return 0
+
+
+func spent_points(tier: String) -> int:
+	return _sum_ranks(allocated.get(tier, {}))
+
+
+func _sum_ranks(ranks: Dictionary) -> int:
+	var total := 0
+	for id in ranks:
+		total += int(ranks[id])
+	return total
+
+
+func unspent_points(tier: String) -> int:
+	return available_points(tier) - spent_points(tier)
+
+
+## The tree definition currently in scope for `tier` -- {} if the player
+## hasn't chosen an archetype/specialization yet (archetype/specialization/
+## mastery all need one), or always for a monster (class_id == ""), which
+## has no talent trees at all.
+func _tree_for(tier: String) -> Dictionary:
+	if class_id == "":
+		return {}
+	match tier:
+		"base":
+			return GameDB.class_def(class_id)["trees"]["base"]
+		"archetype":
+			return GameDB.archetype_def(class_id, archetype_id) if archetype_id != "" else {}
+		"specialization":
+			if archetype_id == "" or specialization_id == "":
+				return {}
+			return GameDB.specialization_def(class_id, archetype_id, specialization_id)
+		"mastery":
+			return GameDB.archetype_def(class_id, archetype_id)["mastery"] if archetype_id != "" else {}
+	return {}
+
+
+func _find_node(tree: Dictionary, node_id: String) -> Dictionary:
+	for n in tree.get("nodes", []):
+		if n["id"] == node_id:
+			return n
+	assert(false, "node %s not found" % node_id)
+	return {}
+
+
+## Spends one point into `node_id` in `tier`. `branch_id` is required the
+## first time you spend into "archetype" (which archetype) or
+## "specialization" (which one, within the chosen archetype) -- that
+## single point is both the choice and the tree's unlock. Returns false if
+## the spend isn't legal right now (no points left, rank maxed, or the
+## node's threshold isn't met yet) rather than asserting, since a UI needs
+## to be able to just not offer an illegal option.
+func spend_point(tier: String, node_id: String, branch_id: String = "") -> bool:
+	if unspent_points(tier) <= 0:
+		return false
+	if tier == "archetype" and archetype_id == "":
+		if branch_id == "" or not GameDB.archetype_ids(class_id).has(branch_id):
+			return false
+		archetype_id = branch_id
+	if tier == "specialization":
+		if archetype_id == "":
+			return false
+		if specialization_id == "":
+			if branch_id == "":
+				return false
+			var valid_specs: Array = GameDB.archetype_def(class_id, archetype_id)["specializations"]
+			if not valid_specs.any(func(s): return s["id"] == branch_id):
+				return false
+			specialization_id = branch_id
+	if tier == "mastery" and archetype_id == "":
+		return false
+
+	var tree := _tree_for(tier)
+	if tree.is_empty():
+		return false
+	var node := _find_node(tree, node_id)
+	if node.is_empty():
+		return false
+	var current_rank: int = allocated.get(tier, {}).get(node_id, 0)
+	if current_rank >= int(node["max_rank"]):
+		return false
+	if int(node["threshold"]) > spent_points(tier):
+		return false
+
+	if not allocated.has(tier):
+		allocated[tier] = {}
+	allocated[tier][node_id] = current_rank + 1
+	return true
+
+
+func node_rank(tier: String, node_id: String) -> int:
+	return int(allocated.get(tier, {}).get(node_id, 0))
+
+
+func _stat_bonus(key: String) -> int:
+	var total := 0
+	for tier in TREE_TIERS_WITH_ALLOCATIONS:
+		var tree := _tree_for(tier)
+		if tree.is_empty():
+			continue
+		for node in tree.get("nodes", []):
+			if node.has("effect") and node["effect"]["stat"] == key:
+				total += node_rank(tier, node["id"]) * int(node["effect"]["per_rank"])
+	return total
+
+
+## Every skill this character currently has learned (rank >= 1 in its
+## node), across whichever trees are in scope -- plus the class's always-
+## available basic attack. Keyed by skill id.
+func learned_skills() -> Dictionary:
+	var result: Dictionary = {}
+	var attack: Dictionary = basic_attack()
+	result[attack["id"]] = attack
+	for tier in TREE_TIERS_WITH_ALLOCATIONS:
+		var tree := _tree_for(tier)
+		if tree.is_empty():
+			continue
+		for node in tree.get("nodes", []):
+			if node.has("grants_skill") and node_rank(tier, node["id"]) >= 1:
+				var skill: Dictionary = node["grants_skill"]
+				result[skill["id"]] = skill
 	return result
 
 
-## Spending 1 SP on Defend grants one armor point -- see take_damage().
-func gain_armor_point() -> void:
-	armor_points += 1
+func can_use_skill(skill: Dictionary) -> bool:
+	return is_ready(skill["id"]) and current_mp >= int(skill["mp_cost"])
 
 
-## Applies incoming damage, consuming one armor point (halving this hit) if
-## any are stacked. Returns the damage actually dealt, for battle-log text.
-func take_damage(amount: int) -> int:
-	var final_amount := amount
-	if armor_points > 0:
-		armor_points -= 1
-		final_amount = int(final_amount / 2.0)
-	current_hp = clampi(current_hp - final_amount, 0, max_hp())
-	return final_amount
+## Total talent points currently spent, across every tier -- what a respec
+## actually refunds, and what GameDB.respec_cost() is charged against.
+func total_points_spent() -> int:
+	var total := 0
+	for tier in allocated:
+		total += _sum_ranks(allocated[tier])
+	return total
 
 
-## Also revives a dead (0 HP) unit if the heal brings it above 0 -- no
-## separate "revive" effect needed.
-func heal(amount: int) -> void:
-	current_hp = clampi(current_hp + amount, 0, max_hp())
+## Gold cost to respec right now, given current level and spent points.
+## Charge this *before* calling respec() -- it reads allocation state that
+## respec() clears.
+func respec_cost() -> int:
+	return GameDB.respec_cost(level, total_points_spent())
+
+
+## Clears every spent point and the archetype/specialization choice.
+## `new_class_id`, if given, also changes the base class -- level and XP
+## are untouched, matching DESIGN.md's "full respec reaches the base
+## class" stance.
+func respec(new_class_id: String = "") -> void:
+	if new_class_id != "":
+		class_id = new_class_id
+	allocated.clear()
+	archetype_id = ""
+	specialization_id = ""
+	current_hp = mini(current_hp, max_hp())
+	current_mp = mini(current_mp, max_mp())

@@ -4,17 +4,15 @@ extends RefCounted
 ## Call GameDB.ensure_loaded() once (every accessor does it for you).
 
 const DATA_DIR := "res://data/"
-const STAT_KEYS: Array[String] = ["hp", "atk", "def", "mag", "mdf", "spe"]
-const SKILL_TIERS: Array[String] = ["light", "medium", "heavy", "support"]
-const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "support"]
-const SKILL_POOLS: Array[String] = ["enemy", "ally", "self"]
+const STAT_KEYS: Array[String] = ["hp", "mp", "atk", "def", "mag", "mdf"]
+const DUMP_STAT_KEYS: Array[String] = ["atk", "def", "mag", "mdf", "max_hp", "max_mp"]
+const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "buff"]
+const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
 
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
-static var protagonists: Dictionary = {}  # id -> {id, name, gender, class_id}
 static var progression: Dictionary = {}
-static var _xp_table: Array[int] = []      # _xp_table[level] = total xp to reach `level`
 
 
 static func ensure_loaded() -> void:
@@ -25,10 +23,7 @@ static func ensure_loaded() -> void:
 		classes[c["id"]] = c
 	for m in _load("monsters.json")["monsters"]:
 		monsters[m["id"]] = m
-	for p in _load("protagonists.json")["protagonists"]:
-		protagonists[p["id"]] = p
 	progression = _load("progression.json")
-	_build_xp_table(progression["level_cap"])
 
 
 static func _load(file: String) -> Variant:
@@ -44,17 +39,6 @@ static func _load(file: String) -> Variant:
 	return parsed
 
 
-## Generic RPG-shaped curve: early levels pass quickly, the tail takes much
-## longer. points(n) = floor(n + 300 * 2^(n/7)); xp(level) = floor(sum(points(1..level-1)) / 4).
-static func _build_xp_table(level_cap: int) -> void:
-	_xp_table.resize(level_cap + 1)
-	_xp_table[1] = 0
-	var running := 0.0
-	for n in range(1, level_cap):
-		running += floor(n + 300.0 * pow(2.0, n / 7.0))
-		_xp_table[n + 1] = int(floor(running / 4.0))
-
-
 static func class_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(classes.has(id), "Unknown class: " + id)
@@ -67,110 +51,169 @@ static func monster(id: String) -> Dictionary:
 	return monsters[id]
 
 
-static func protagonist(id: String) -> Dictionary:
-	ensure_loaded()
-	assert(protagonists.has(id), "Unknown protagonist: " + id)
-	return protagonists[id]
-
-
-## Total XP needed to reach `level` (1-indexed; level 1 = 0 xp).
-static func xp_to_reach(level: int) -> int:
-	ensure_loaded()
-	return _xp_table[clampi(level, 1, progression["level_cap"])]
-
-
-## Level reached by having `xp` total experience.
-static func level_for_xp(xp: int) -> int:
-	ensure_loaded()
-	var cap: int = progression["level_cap"]
-	for level in range(cap, 0, -1):
-		if xp >= _xp_table[level]:
-			return level
-	return 1
-
-
 static func level_cap() -> int:
 	ensure_loaded()
 	return progression["level_cap"]
 
 
-static func active_party_size() -> int:
+static func tree_points(tier: String) -> int:
 	ensure_loaded()
-	return progression["active_party_size"]
+	return progression["tree_points"][tier]
 
 
-## The formation grid is front_slots() + back_slots() wide (6 by default)
-## even though active_party_size() (5) is smaller -- one slot sits empty by
-## choice. See DESIGN.md's "Party & Formation".
-static func front_slots() -> int:
+static func archetype_unlock_level() -> int:
 	ensure_loaded()
-	return progression["front_slots"]
+	return progression["archetype_unlock_level"]
 
 
-static func back_slots() -> int:
+static func specialization_unlock_level() -> int:
 	ensure_loaded()
-	return progression["back_slots"]
+	return progression["specialization_unlock_level"]
 
 
-## Checks cross-references in the data. Returns a list of problems (empty = OK).
+static func mastery_unlock_level() -> int:
+	ensure_loaded()
+	return progression["mastery_unlock_level"]
+
+
+## Gold cost to respec `points_spent` talent points on a character of
+## `level` -- scales with both, so it's a real decision without ever being
+## a hard wall. See DESIGN.md's Progression section.
+static func respec_cost(level: int, points_spent: int) -> int:
+	ensure_loaded()
+	return level * points_spent * int(progression["respec_gold_per_point_per_level"])
+
+
+static func companion_leash_distance() -> float:
+	ensure_loaded()
+	return float(progression["companion_leash_distance"])
+
+
+static func companion_teleport_distance() -> float:
+	ensure_loaded()
+	return float(progression["companion_teleport_distance"])
+
+
+## Every archetype id a class offers, in order.
+static func archetype_ids(class_id: String) -> Array:
+	var archetypes: Array = class_def(class_id)["trees"]["archetypes"]
+	return archetypes.map(func(a): return a["id"])
+
+
+static func archetype_def(class_id: String, archetype_id: String) -> Dictionary:
+	for a in class_def(class_id)["trees"]["archetypes"]:
+		if a["id"] == archetype_id:
+			return a
+	assert(false, "Unknown archetype %s for class %s" % [archetype_id, class_id])
+	return {}
+
+
+static func specialization_def(class_id: String, archetype_id: String, specialization_id: String) -> Dictionary:
+	for s in archetype_def(class_id, archetype_id)["specializations"]:
+		if s["id"] == specialization_id:
+			return s
+	assert(false, "Unknown specialization %s under %s/%s" % [specialization_id, class_id, archetype_id])
+	return {}
+
+
+## Checks cross-references and structural invariants in the data. Returns a
+## list of problems (empty = OK).
 static func validate() -> Array[String]:
 	ensure_loaded()
 	var errors: Array[String] = []
 	for id in classes:
-		_validate_combat_kit(errors, id, classes[id], true)
-		if classes[id].has("minion"):
-			_validate_minion(errors, id, classes[id]["minion"])
+		_validate_class(errors, id, classes[id])
 	for id in monsters:
-		_validate_combat_kit(errors, id, monsters[id], false)
-	for id in protagonists:
-		var p: Dictionary = protagonists[id]
-		if not classes.has(p.get("class_id", "")):
-			errors.append("protagonist %s: unknown class_id %s" % [id, p.get("class_id", "<missing>")])
-		if not ["male", "female"].has(p.get("gender", "")):
-			errors.append("protagonist %s: gender must be 'male' or 'female'" % id)
-	if front_slots() <= 0 or back_slots() <= 0:
-		errors.append("progression: front_slots and back_slots must both be positive")
-	if active_party_size() > front_slots() + back_slots():
-		errors.append("progression: active_party_size can't exceed front_slots + back_slots")
+		_validate_combatant_kit(errors, id, monsters[id])
+	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
+		errors.append("progression: unlock levels must strictly increase up to the level cap")
 	return errors
 
 
-static func _validate_minion(errors: Array[String], class_id: String, minion: Dictionary) -> void:
-	if not minion.has("name") or String(minion["name"]).is_empty():
-		errors.append("%s minion: needs a name" % class_id)
-	if int(minion.get("hp", 0)) <= 0:
-		errors.append("%s minion: hp must be positive" % class_id)
+static func _validate_class(errors: Array[String], id: String, c: Dictionary) -> void:
+	_validate_combatant_kit(errors, id, c)
+	if not c.has("trees"):
+		errors.append("%s: missing trees" % id)
+		return
+	var trees: Dictionary = c["trees"]
+	if not trees.has("base"):
+		errors.append("%s: missing base tree" % id)
+		return
+	_validate_tree(errors, "%s/base" % id, trees["base"], tree_points("base"))
+	if trees.get("archetypes", []).is_empty():
+		errors.append("%s: needs at least one archetype" % id)
+	for a in trees.get("archetypes", []):
+		var a_label := "%s/%s" % [id, a.get("id", "?")]
+		_validate_tree(errors, a_label, a, tree_points("archetype"))
+		if a.get("specializations", []).is_empty():
+			errors.append("%s: needs at least one specialization" % a_label)
+		if not a.has("mastery"):
+			errors.append("%s: missing mastery tree" % a_label)
+			continue
+		_validate_tree(errors, "%s/mastery" % a_label, a["mastery"], tree_points("mastery"))
+		for s in a.get("specializations", []):
+			var s_label := "%s/%s" % [a_label, s.get("id", "?")]
+			_validate_tree(errors, s_label, s, tree_points("specialization"))
+			var total: int = tree_points("base") + a["points"] + s["points"] + a["mastery"]["points"]
+			if total != level_cap():
+				errors.append("%s: base+archetype+specialization+mastery points (%d) must equal the level cap (%d)" % [s_label, total, level_cap()])
 
 
-## Shared checks for anything that fights: a class or a monster. Classes
-## additionally need a line (front/back) and a duplicate-recruit flag isn't
-## data-driven (that's a GameState rule, not per-class data), so only
-## `is_class` gates the line check here.
-static func _validate_combat_kit(errors: Array[String], id: String, c: Dictionary, is_class: bool) -> void:
-	if is_class and not (c["line"] == "front" or c["line"] == "back"):
-		errors.append("%s: line must be 'front' or 'back'" % id)
+## A tree is a flat list of nodes gated by `threshold` (points already spent
+## elsewhere in this same tree before this node can receive its first
+## point). Exactly one node must be the entry point (threshold 0,
+## max_rank 1, is_entry true) -- see DESIGN.md: the first point spent in a
+## tree is what unlocks it, and always grants something concrete.
+static func _validate_tree(errors: Array[String], label: String, tree: Dictionary, expected_points: int) -> void:
+	if tree.get("points", -1) != expected_points:
+		errors.append("%s: declares %s points, expected %d" % [label, tree.get("points", "<missing>"), expected_points])
+	var nodes: Array = tree.get("nodes", [])
+	if nodes.is_empty():
+		errors.append("%s: has no nodes" % label)
+		return
+	var entry_count := 0
+	var point_sum := 0
+	for n in nodes:
+		var n_label := "%s/%s" % [label, n.get("id", "?")]
+		var is_entry: bool = n.get("is_entry", false)
+		if is_entry:
+			entry_count += 1
+			if n.get("threshold", -1) != 0 or int(n.get("max_rank", 0)) != 1:
+				errors.append("%s: the entry node must have threshold 0 and max_rank 1" % n_label)
+		if int(n.get("max_rank", 0)) <= 0:
+			errors.append("%s: max_rank must be positive" % n_label)
+		point_sum += int(n.get("max_rank", 0))
+		if n.has("grants_skill"):
+			_validate_skill(errors, n_label, n["grants_skill"])
+		elif n.has("effect"):
+			var eff: Dictionary = n["effect"]
+			if not DUMP_STAT_KEYS.has(eff.get("stat", "")):
+				errors.append("%s: effect has an unknown stat %s" % [n_label, eff.get("stat", "<missing>")])
+		else:
+			errors.append("%s: needs either grants_skill or effect" % n_label)
+	if entry_count != 1:
+		errors.append("%s: needs exactly one entry node, found %d" % [label, entry_count])
+	if point_sum != expected_points:
+		errors.append("%s: node max_ranks sum to %d, expected %d" % [label, point_sum, expected_points])
+
+
+static func _validate_skill(errors: Array[String], label: String, skill: Dictionary) -> void:
+	if not SKILL_KINDS.has(skill.get("kind", "")):
+		errors.append("%s: skill has an unknown kind %s" % [label, skill.get("kind", "<missing>")])
+	if float(skill.get("cooldown", -1)) < 0:
+		errors.append("%s: skill cooldown can't be negative" % label)
+	if int(skill.get("mp_cost", -1)) < 0:
+		errors.append("%s: skill mp_cost can't be negative" % label)
+
+
+## Shared checks for anything that fights: a class or a monster.
+static func _validate_combatant_kit(errors: Array[String], id: String, c: Dictionary) -> void:
 	for k in STAT_KEYS:
-		if not c["base_stats"].has(k):
+		if not c.get("base_stats", {}).has(k):
 			errors.append("%s: missing base stat %s" % [id, k])
-	if int(c.get("max_sp", 0)) <= 0:
-		errors.append("%s: max_sp must be positive" % id)
-	if c["skills"].is_empty():
-		errors.append("%s: has no skills" % id)
-	var has_light := false
-	var tiers_seen: Dictionary = {}
-	for s in c["skills"]:
-		if not SKILL_TIERS.has(s.get("tier", "")):
-			errors.append("%s skill %s: invalid tier %s" % [id, s.get("id", "?"), s.get("tier", "<missing>")])
-		if not SKILL_KINDS.has(s.get("kind", "")):
-			errors.append("%s skill %s: invalid kind %s" % [id, s.get("id", "?"), s.get("kind", "<missing>")])
-		if not SKILL_POOLS.has(s.get("pool", "")):
-			errors.append("%s skill %s: invalid pool %s" % [id, s.get("id", "?"), s.get("pool", "<missing>")])
-		if int(s.get("sp_cost", 0)) <= 0:
-			errors.append("%s skill %s: sp_cost must be positive" % [id, s.get("id", "?")])
-		if tiers_seen.has(s.get("tier", "")):
-			errors.append("%s: more than one skill tagged tier %s" % [id, s["tier"]])
-		tiers_seen[s.get("tier", "")] = true
-		if s.get("tier", "") == "light" and int(s.get("sp_cost", 0)) == 1 and int(s.get("mana_cost", 0)) == 0:
-			has_light = true
-	if not has_light:
-		errors.append("%s: needs a light-tier skill costing exactly 1 SP and 0 mana (guarantees any SP total is always spendable, even at 0 mana)" % id)
+	if not c.has("basic_attack"):
+		errors.append("%s: missing basic_attack" % id)
+	else:
+		_validate_skill(errors, "%s basic_attack" % id, c["basic_attack"])
+		if int(c["basic_attack"].get("mp_cost", -1)) != 0:
+			errors.append("%s: basic_attack must cost 0 MP (it's mashable)" % id)

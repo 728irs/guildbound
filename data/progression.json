@@ -1,6 +1,10 @@
 {
-  "level_cap": 50,
-  "active_party_size": 5,
-  "front_slots": 3,
-  "back_slots": 3
+  "level_cap": 100,
+  "tree_points": {"base": 10, "archetype": 30, "specialization": 30, "mastery": 30},
+  "archetype_unlock_level": 10,
+  "specialization_unlock_level": 40,
+  "mastery_unlock_level": 70,
+  "respec_gold_per_point_per_level": 2,
+  "companion_leash_distance": 400,
+  "companion_teleport_distance": 700
 }

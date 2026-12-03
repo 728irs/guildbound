@@ -1,138 +1,2128 @@
 {
   "classes": [
     {
-      "id": "warrior", "name": "Warrior", "line": "front",
-      "resource": null, "resource_max": 0,
-      "base_stats": {"hp": 46, "atk": 12, "def": 10, "mag": 2, "mdf": 6, "spe": 8},
-      "max_sp": 3,
-      "skills": [
-        {"id": "slash", "name": "Slash", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
-        {"id": "power_slash", "name": "Power Slash", "tier": "medium", "sp_cost": 2, "power": 2.1, "kind": "melee", "pool": "enemy"},
-        {"id": "reckoning", "name": "Reckoning", "tier": "heavy", "sp_cost": 3, "power": 3.4, "kind": "melee", "pool": "enemy"}
-      ]
+      "id": "warrior",
+      "name": "Warrior",
+      "base_stats": {
+        "hp": 140,
+        "mp": 20,
+        "atk": 16,
+        "def": 14,
+        "mag": 2,
+        "mdf": 8
+      },
+      "basic_attack": {
+        "id": "strike",
+        "name": "Strike",
+        "kind": "melee",
+        "power": 1.0,
+        "mp_cost": 0,
+        "cooldown": 0.4,
+        "range": 48
+      },
+      "trees": {
+        "base": {
+          "points": 10,
+          "nodes": [
+            {
+              "id": "vanguard_strike",
+              "name": "Vanguard Strike",
+              "max_rank": 1,
+              "threshold": 0,
+              "grants_skill": {
+                "id": "vanguard_strike",
+                "name": "Vanguard Strike",
+                "kind": "melee",
+                "power": 1.6,
+                "mp_cost": 0,
+                "cooldown": 2.0,
+                "range": 48
+              },
+              "is_entry": true
+            },
+            {
+              "id": "taunt",
+              "name": "Taunt",
+              "max_rank": 1,
+              "threshold": 5,
+              "grants_skill": {
+                "id": "taunt",
+                "name": "Taunt",
+                "kind": "buff",
+                "power": 0.0,
+                "mp_cost": 5,
+                "cooldown": 8.0,
+                "range": 220
+              }
+            },
+            {
+              "id": "hardened_plating",
+              "name": "Hardened Plating",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "def",
+                "per_rank": 1
+              }
+            },
+            {
+              "id": "robust_frame",
+              "name": "Robust Frame",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "max_hp",
+                "per_rank": 5
+              }
+            }
+          ]
+        },
+        "archetypes": [
+          {
+            "id": "berserker",
+            "name": "Berserker",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "berserkers_rage",
+                "name": "Berserker's Rage",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "berserkers_rage",
+                  "name": "Berserker's Rage",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 10,
+                  "cooldown": 14.0,
+                  "range": 0
+                },
+                "is_entry": true
+              },
+              {
+                "id": "reckless_swing",
+                "name": "Reckless Swing",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "reckless_swing",
+                  "name": "Reckless Swing",
+                  "kind": "melee",
+                  "power": 2.4,
+                  "mp_cost": 8,
+                  "cooldown": 5.0,
+                  "range": 56
+                }
+              },
+              {
+                "id": "bloodlust",
+                "name": "Bloodlust",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "atk",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "thick_hide",
+                "name": "Thick Hide",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_hp",
+                  "per_rank": 3
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "polearm",
+                "name": "Polearm Mastery",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "sweeping_strike",
+                    "name": "Sweeping Strike",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "sweeping_strike",
+                      "name": "Sweeping Strike",
+                      "kind": "melee",
+                      "power": 1.3,
+                      "mp_cost": 6,
+                      "cooldown": 3.0,
+                      "range": 72
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "reach",
+                    "name": "Extended Reach",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "atk",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "polearm_grip",
+                    "name": "Polearm Grip",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "def",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "greatsword",
+                "name": "Greatsword Mastery",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "cleave",
+                    "name": "Cleave",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "cleave",
+                      "name": "Cleave",
+                      "kind": "melee",
+                      "power": 1.5,
+                      "mp_cost": 7,
+                      "cooldown": 3.0,
+                      "range": 56
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "heavy_blade",
+                    "name": "Heavy Blade",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "atk",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "blade_balance",
+                    "name": "Blade Balance",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 2
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "greataxe",
+                "name": "Greataxe Mastery",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "execute",
+                    "name": "Execute",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "execute",
+                      "name": "Execute",
+                      "kind": "melee",
+                      "power": 1.8,
+                      "mp_cost": 9,
+                      "cooldown": 4.0,
+                      "range": 48
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "axe_grind",
+                    "name": "Axe Grind",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "atk",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "brutal_edge",
+                    "name": "Brutal Edge",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 2
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "unstoppable_fury",
+                  "name": "Unstoppable Fury",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "unstoppable_fury",
+                    "name": "Unstoppable Fury",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 20,
+                    "cooldown": 30.0,
+                    "range": 0
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "rampage",
+                  "name": "Rampage",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "rampage",
+                    "name": "Rampage",
+                    "kind": "melee",
+                    "power": 3.2,
+                    "mp_cost": 14,
+                    "cooldown": 10.0,
+                    "range": 56
+                  }
+                },
+                {
+                  "id": "ceaseless_assault",
+                  "name": "Ceaseless Assault",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "atk",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "warlords_vigor",
+                  "name": "Warlord's Vigor",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_hp",
+                    "per_rank": 4
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "tank",
+            "name": "Tank",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "shield_wall",
+                "name": "Shield Wall",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "shield_wall",
+                  "name": "Shield Wall",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 8,
+                  "cooldown": 12.0,
+                  "range": 0
+                },
+                "is_entry": true
+              },
+              {
+                "id": "challenging_roar",
+                "name": "Challenging Roar",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "challenging_roar",
+                  "name": "Challenging Roar",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 10,
+                  "cooldown": 14.0,
+                  "range": 260
+                }
+              },
+              {
+                "id": "fortify",
+                "name": "Fortify",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "def",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "stalwart",
+                "name": "Stalwart",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_hp",
+                  "per_rank": 3
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "sentinel",
+                "name": "Sentinel",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "retaliate",
+                    "name": "Retaliate",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "retaliate",
+                      "name": "Retaliate",
+                      "kind": "melee",
+                      "power": 1.4,
+                      "mp_cost": 6,
+                      "cooldown": 4.0,
+                      "range": 48
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "sentinel_stance",
+                    "name": "Sentinel Stance",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "def",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "counter_timing",
+                    "name": "Counter Timing",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "atk",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "bulwark",
+                "name": "Bulwark",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "shield_slam",
+                    "name": "Shield Slam",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "shield_slam",
+                      "name": "Shield Slam",
+                      "kind": "melee",
+                      "power": 1.2,
+                      "mp_cost": 5,
+                      "cooldown": 3.0,
+                      "range": 48
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "bulwark_frame",
+                    "name": "Bulwark Frame",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 2
+                    }
+                  },
+                  {
+                    "id": "iron_resolve",
+                    "name": "Iron Resolve",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "def",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "last_stand",
+                  "name": "Last Stand",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "last_stand",
+                    "name": "Last Stand",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 20,
+                    "cooldown": 30.0,
+                    "range": 0
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "guardians_wrath",
+                  "name": "Guardian's Wrath",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "guardians_wrath",
+                    "name": "Guardian's Wrath",
+                    "kind": "melee",
+                    "power": 2.6,
+                    "mp_cost": 12,
+                    "cooldown": 9.0,
+                    "range": 56
+                  }
+                },
+                {
+                  "id": "immovable_object",
+                  "name": "Immovable Object",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "def",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "titans_endurance",
+                  "name": "Titan's Endurance",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_hp",
+                    "per_rank": 4
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     },
     {
-      "id": "guardian", "name": "Guardian", "line": "front",
-      "resource": null, "resource_max": 0,
-      "base_stats": {"hp": 58, "atk": 8, "def": 16, "mag": 1, "mdf": 10, "spe": 6},
-      "max_sp": 3,
-      "skills": [
-        {"id": "shield_bash", "name": "Shield Bash", "tier": "light", "sp_cost": 1, "power": 0.8, "kind": "melee", "pool": "enemy"},
-        {"id": "shield_slam", "name": "Shield Slam", "tier": "medium", "sp_cost": 2, "power": 1.7, "kind": "melee", "pool": "enemy"},
-        {"id": "bulwark_slam", "name": "Bulwark Slam", "tier": "heavy", "sp_cost": 3, "power": 2.6, "kind": "melee", "pool": "enemy"}
-      ]
+      "id": "hunter",
+      "name": "Hunter",
+      "base_stats": {
+        "hp": 100,
+        "mp": 30,
+        "atk": 15,
+        "def": 8,
+        "mag": 3,
+        "mdf": 6
+      },
+      "basic_attack": {
+        "id": "quick_shot",
+        "name": "Quick Shot",
+        "kind": "ranged",
+        "power": 0.9,
+        "mp_cost": 0,
+        "cooldown": 0.5,
+        "range": 320
+      },
+      "trees": {
+        "base": {
+          "points": 10,
+          "nodes": [
+            {
+              "id": "aimed_shot",
+              "name": "Aimed Shot",
+              "max_rank": 1,
+              "threshold": 0,
+              "grants_skill": {
+                "id": "aimed_shot",
+                "name": "Aimed Shot",
+                "kind": "ranged",
+                "power": 1.7,
+                "mp_cost": 0,
+                "cooldown": 2.0,
+                "range": 320
+              },
+              "is_entry": true
+            },
+            {
+              "id": "mark_target",
+              "name": "Mark Target",
+              "max_rank": 1,
+              "threshold": 5,
+              "grants_skill": {
+                "id": "mark_target",
+                "name": "Mark Target",
+                "kind": "buff",
+                "power": 0.0,
+                "mp_cost": 6,
+                "cooldown": 6.0,
+                "range": 320
+              }
+            },
+            {
+              "id": "keen_eye",
+              "name": "Keen Eye",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "atk",
+                "per_rank": 1
+              }
+            },
+            {
+              "id": "steady_footing",
+              "name": "Steady Footing",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "max_hp",
+                "per_rank": 5
+              }
+            }
+          ]
+        },
+        "archetypes": [
+          {
+            "id": "beast_master",
+            "name": "Beast Master",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "summon_companion_beast",
+                "name": "Summon Companion Beast",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "summon_companion_beast",
+                  "name": "Summon Companion Beast",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 15,
+                  "cooldown": 20.0,
+                  "range": 0
+                },
+                "is_entry": true
+              },
+              {
+                "id": "feeding_frenzy",
+                "name": "Feeding Frenzy",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "feeding_frenzy",
+                  "name": "Feeding Frenzy",
+                  "kind": "ranged",
+                  "power": 1.6,
+                  "mp_cost": 8,
+                  "cooldown": 5.0,
+                  "range": 320
+                }
+              },
+              {
+                "id": "pack_instinct",
+                "name": "Pack Instinct",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_hp",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "wild_bond",
+                "name": "Wild Bond",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "def",
+                  "per_rank": 1
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "pack_leader",
+                "name": "Pack Leader",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "alpha_call",
+                    "name": "Alpha Call",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "alpha_call",
+                      "name": "Alpha Call",
+                      "kind": "buff",
+                      "power": 0.0,
+                      "mp_cost": 10,
+                      "cooldown": 10.0,
+                      "range": 0
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "alpha_bearing",
+                    "name": "Alpha Bearing",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 2
+                    }
+                  },
+                  {
+                    "id": "alpha_instinct",
+                    "name": "Alpha Instinct",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "def",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "call_of_the_wild",
+                  "name": "Call of the Wild",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "call_of_the_wild",
+                    "name": "Call of the Wild",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 20,
+                    "cooldown": 30.0,
+                    "range": 0
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "rending_fangs",
+                  "name": "Rending Fangs",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "rending_fangs",
+                    "name": "Rending Fangs",
+                    "kind": "ranged",
+                    "power": 3.0,
+                    "mp_cost": 14,
+                    "cooldown": 9.0,
+                    "range": 300
+                  }
+                },
+                {
+                  "id": "feral_might",
+                  "name": "Feral Might",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "atk",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "thickened_coat",
+                  "name": "Thickened Coat",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_hp",
+                    "per_rank": 4
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "marksman",
+            "name": "Marksman",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "piercing_shot",
+                "name": "Piercing Shot",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "piercing_shot",
+                  "name": "Piercing Shot",
+                  "kind": "ranged",
+                  "power": 2.0,
+                  "mp_cost": 9,
+                  "cooldown": 5.0,
+                  "range": 340
+                },
+                "is_entry": true
+              },
+              {
+                "id": "rapid_fire",
+                "name": "Rapid Fire",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "rapid_fire",
+                  "name": "Rapid Fire",
+                  "kind": "ranged",
+                  "power": 1.3,
+                  "mp_cost": 7,
+                  "cooldown": 4.0,
+                  "range": 320
+                }
+              },
+              {
+                "id": "sharpshooting",
+                "name": "Sharpshooting",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "atk",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "quick_draw",
+                "name": "Quick Draw",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_mp",
+                  "per_rank": 2
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "deadeye",
+                "name": "Deadeye",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "killshot",
+                    "name": "Killshot",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "killshot",
+                      "name": "Killshot",
+                      "kind": "ranged",
+                      "power": 2.2,
+                      "mp_cost": 10,
+                      "cooldown": 6.0,
+                      "range": 340
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "deadeye_focus",
+                    "name": "Deadeye Focus",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "atk",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "steady_hands",
+                    "name": "Steady Hands",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_mp",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "volley",
+                  "name": "Volley",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "volley",
+                    "name": "Volley",
+                    "kind": "ranged",
+                    "power": 1.1,
+                    "mp_cost": 16,
+                    "cooldown": 8.0,
+                    "range": 320
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "dead_center",
+                  "name": "Dead Center",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "dead_center",
+                    "name": "Dead Center",
+                    "kind": "ranged",
+                    "power": 3.3,
+                    "mp_cost": 15,
+                    "cooldown": 10.0,
+                    "range": 340
+                  }
+                },
+                {
+                  "id": "lethal_precision",
+                  "name": "Lethal Precision",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "atk",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "endless_quiver",
+                  "name": "Endless Quiver",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_mp",
+                    "per_rank": 1
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     },
     {
-      "id": "berserker", "name": "Berserker", "line": "front",
-      "resource": null, "resource_max": 0,
-      "base_stats": {"hp": 40, "atk": 15, "def": 6, "mag": 1, "mdf": 4, "spe": 10},
-      "max_sp": 3,
-      "skills": [
-        {"id": "cleave", "name": "Cleave", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
-        {"id": "reckless_cleave", "name": "Reckless Cleave", "tier": "medium", "sp_cost": 2, "power": 2.3, "kind": "melee", "pool": "enemy"},
-        {"id": "bloodfury", "name": "Bloodfury", "tier": "heavy", "sp_cost": 3, "power": 3.6, "kind": "melee", "pool": "enemy"}
-      ]
+      "id": "rogue",
+      "name": "Rogue",
+      "base_stats": {
+        "hp": 95,
+        "mp": 25,
+        "atk": 17,
+        "def": 7,
+        "mag": 2,
+        "mdf": 6
+      },
+      "basic_attack": {
+        "id": "quick_slash",
+        "name": "Quick Slash",
+        "kind": "melee",
+        "power": 1.1,
+        "mp_cost": 0,
+        "cooldown": 0.35,
+        "range": 40
+      },
+      "trees": {
+        "base": {
+          "points": 10,
+          "nodes": [
+            {
+              "id": "backstab",
+              "name": "Backstab",
+              "max_rank": 1,
+              "threshold": 0,
+              "grants_skill": {
+                "id": "backstab",
+                "name": "Backstab",
+                "kind": "melee",
+                "power": 1.8,
+                "mp_cost": 0,
+                "cooldown": 2.0,
+                "range": 40
+              },
+              "is_entry": true
+            },
+            {
+              "id": "smoke_bomb",
+              "name": "Smoke Bomb",
+              "max_rank": 1,
+              "threshold": 5,
+              "grants_skill": {
+                "id": "smoke_bomb",
+                "name": "Smoke Bomb",
+                "kind": "buff",
+                "power": 0.0,
+                "mp_cost": 6,
+                "cooldown": 9.0,
+                "range": 0
+              }
+            },
+            {
+              "id": "deft_hands",
+              "name": "Deft Hands",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "atk",
+                "per_rank": 1
+              }
+            },
+            {
+              "id": "light_footed",
+              "name": "Light Footed",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "max_hp",
+                "per_rank": 5
+              }
+            }
+          ]
+        },
+        "archetypes": [
+          {
+            "id": "assassin",
+            "name": "Assassin",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "marked_for_death",
+                "name": "Marked for Death",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "marked_for_death",
+                  "name": "Marked for Death",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 10,
+                  "cooldown": 12.0,
+                  "range": 320
+                },
+                "is_entry": true
+              },
+              {
+                "id": "fan_of_knives",
+                "name": "Fan of Knives",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "fan_of_knives",
+                  "name": "Fan of Knives",
+                  "kind": "melee",
+                  "power": 1.4,
+                  "mp_cost": 7,
+                  "cooldown": 4.0,
+                  "range": 60
+                }
+              },
+              {
+                "id": "lethality",
+                "name": "Lethality",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "atk",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "ruthlessness",
+                "name": "Ruthlessness",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "def",
+                  "per_rank": 1
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "blade_dancer",
+                "name": "Blade Dancer",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "flurry",
+                    "name": "Flurry",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "flurry",
+                      "name": "Flurry",
+                      "kind": "melee",
+                      "power": 1.2,
+                      "mp_cost": 8,
+                      "cooldown": 5.0,
+                      "range": 44
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "blade_rhythm",
+                    "name": "Blade Rhythm",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "atk",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "dancers_grace",
+                    "name": "Dancer's Grace",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "death_mark",
+                  "name": "Death Mark",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "death_mark",
+                    "name": "Death Mark",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 18,
+                    "cooldown": 25.0,
+                    "range": 320
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "thousand_cuts",
+                  "name": "Thousand Cuts",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "thousand_cuts",
+                    "name": "Thousand Cuts",
+                    "kind": "melee",
+                    "power": 3.1,
+                    "mp_cost": 15,
+                    "cooldown": 9.0,
+                    "range": 48
+                  }
+                },
+                {
+                  "id": "killer_instinct",
+                  "name": "Killer Instinct",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "atk",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "shadow_resilience",
+                  "name": "Shadow Resilience",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_hp",
+                    "per_rank": 4
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "shadow_dancer",
+            "name": "Shadow Dancer",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "shadowstep",
+                "name": "Shadowstep",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "shadowstep",
+                  "name": "Shadowstep",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 8,
+                  "cooldown": 8.0,
+                  "range": 0
+                },
+                "is_entry": true
+              },
+              {
+                "id": "blinding_powder",
+                "name": "Blinding Powder",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "blinding_powder",
+                  "name": "Blinding Powder",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 7,
+                  "cooldown": 10.0,
+                  "range": 220
+                }
+              },
+              {
+                "id": "evasion",
+                "name": "Evasion",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "def",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "nimble",
+                "name": "Nimble",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_hp",
+                  "per_rank": 1
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "phantom",
+                "name": "Phantom",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "vanish",
+                    "name": "Vanish",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "vanish",
+                      "name": "Vanish",
+                      "kind": "buff",
+                      "power": 0.0,
+                      "mp_cost": 12,
+                      "cooldown": 16.0,
+                      "range": 0
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "phantom_step",
+                    "name": "Phantom Step",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "def",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "fading_form",
+                    "name": "Fading Form",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "umbral_form",
+                  "name": "Umbral Form",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "umbral_form",
+                    "name": "Umbral Form",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 20,
+                    "cooldown": 28.0,
+                    "range": 0
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "shadow_strike",
+                  "name": "Shadow Strike",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "shadow_strike",
+                    "name": "Shadow Strike",
+                    "kind": "melee",
+                    "power": 2.9,
+                    "mp_cost": 14,
+                    "cooldown": 8.0,
+                    "range": 44
+                  }
+                },
+                {
+                  "id": "one_with_shadow",
+                  "name": "One with Shadow",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "def",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "night_vigor",
+                  "name": "Night Vigor",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_hp",
+                    "per_rank": 4
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     },
     {
-      "id": "monk", "name": "Monk", "line": "front",
-      "resource": null, "resource_max": 0,
-      "base_stats": {"hp": 42, "atk": 10, "def": 9, "mag": 4, "mdf": 8, "spe": 9},
-      "max_sp": 3,
-      "skills": [
-        {"id": "palm_strike", "name": "Palm Strike", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "melee", "pool": "enemy"},
-        {"id": "flowing_palm", "name": "Flowing Palm", "tier": "medium", "sp_cost": 2, "power": 1.8, "kind": "melee", "pool": "enemy"},
-        {"id": "crescent_fist", "name": "Crescent Fist", "tier": "heavy", "sp_cost": 3, "power": 2.9, "kind": "melee", "pool": "enemy"}
-      ]
+      "id": "mage",
+      "name": "Mage",
+      "base_stats": {
+        "hp": 80,
+        "mp": 60,
+        "atk": 4,
+        "def": 5,
+        "mag": 18,
+        "mdf": 10
+      },
+      "basic_attack": {
+        "id": "arcane_bolt",
+        "name": "Arcane Bolt",
+        "kind": "magic",
+        "power": 0.8,
+        "mp_cost": 0,
+        "cooldown": 0.5,
+        "range": 280
+      },
+      "trees": {
+        "base": {
+          "points": 10,
+          "nodes": [
+            {
+              "id": "arcane_missile",
+              "name": "Arcane Missile",
+              "max_rank": 1,
+              "threshold": 0,
+              "grants_skill": {
+                "id": "arcane_missile",
+                "name": "Arcane Missile",
+                "kind": "magic",
+                "power": 1.5,
+                "mp_cost": 0,
+                "cooldown": 2.0,
+                "range": 280
+              },
+              "is_entry": true
+            },
+            {
+              "id": "frost_nova",
+              "name": "Frost Nova",
+              "max_rank": 1,
+              "threshold": 5,
+              "grants_skill": {
+                "id": "frost_nova",
+                "name": "Frost Nova",
+                "kind": "buff",
+                "power": 0.0,
+                "mp_cost": 8,
+                "cooldown": 8.0,
+                "range": 160
+              }
+            },
+            {
+              "id": "spellcraft",
+              "name": "Spellcraft",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "mag",
+                "per_rank": 1
+              }
+            },
+            {
+              "id": "mana_font",
+              "name": "Mana Font",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "max_mp",
+                "per_rank": 3
+              }
+            }
+          ]
+        },
+        "archetypes": [
+          {
+            "id": "elementalist",
+            "name": "Elementalist",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "fireball",
+                "name": "Fireball",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "fireball",
+                  "name": "Fireball",
+                  "kind": "magic",
+                  "power": 2.0,
+                  "mp_cost": 12,
+                  "cooldown": 4.0,
+                  "range": 300
+                },
+                "is_entry": true
+              },
+              {
+                "id": "chain_lightning",
+                "name": "Chain Lightning",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "chain_lightning",
+                  "name": "Chain Lightning",
+                  "kind": "magic",
+                  "power": 1.4,
+                  "mp_cost": 9,
+                  "cooldown": 4.0,
+                  "range": 280
+                }
+              },
+              {
+                "id": "elemental_focus",
+                "name": "Elemental Focus",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "mag",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "overload",
+                "name": "Overload",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_mp",
+                  "per_rank": 2
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "pyromancer",
+                "name": "Pyromancer",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "inferno",
+                    "name": "Inferno",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "inferno",
+                      "name": "Inferno",
+                      "kind": "magic",
+                      "power": 1.3,
+                      "mp_cost": 10,
+                      "cooldown": 5.0,
+                      "range": 260
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "burning_focus",
+                    "name": "Burning Focus",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "mag",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "heat_resistance",
+                    "name": "Heat Resistance",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "mdf",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "meteor",
+                  "name": "Meteor",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "meteor",
+                    "name": "Meteor",
+                    "kind": "magic",
+                    "power": 3.4,
+                    "mp_cost": 22,
+                    "cooldown": 12.0,
+                    "range": 320
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "arcane_storm",
+                  "name": "Arcane Storm",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "arcane_storm",
+                    "name": "Arcane Storm",
+                    "kind": "magic",
+                    "power": 1.6,
+                    "mp_cost": 16,
+                    "cooldown": 9.0,
+                    "range": 280
+                  }
+                },
+                {
+                  "id": "elemental_mastery",
+                  "name": "Elemental Mastery",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "mag",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "warded_mind",
+                  "name": "Warded Mind",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "mdf",
+                    "per_rank": 1
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "arcanist",
+            "name": "Arcanist",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "time_warp",
+                "name": "Time Warp",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "time_warp",
+                  "name": "Time Warp",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 14,
+                  "cooldown": 16.0,
+                  "range": 0
+                },
+                "is_entry": true
+              },
+              {
+                "id": "arcane_shield",
+                "name": "Arcane Shield",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "arcane_shield",
+                  "name": "Arcane Shield",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 10,
+                  "cooldown": 12.0,
+                  "range": 0
+                }
+              },
+              {
+                "id": "mana_shield",
+                "name": "Mana Shield",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "mdf",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "efficient_casting",
+                "name": "Efficient Casting",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_mp",
+                  "per_rank": 2
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "chronomancer",
+                "name": "Chronomancer",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "slow",
+                    "name": "Slow",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "slow",
+                      "name": "Slow",
+                      "kind": "buff",
+                      "power": 0.0,
+                      "mp_cost": 8,
+                      "cooldown": 7.0,
+                      "range": 240
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "temporal_focus",
+                    "name": "Temporal Focus",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "mag",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "stable_weave",
+                    "name": "Stable Weave",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "mdf",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "stasis_field",
+                  "name": "Stasis Field",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "stasis_field",
+                    "name": "Stasis Field",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 20,
+                    "cooldown": 24.0,
+                    "range": 220
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "mana_burn",
+                  "name": "Mana Burn",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "mana_burn",
+                    "name": "Mana Burn",
+                    "kind": "magic",
+                    "power": 1.2,
+                    "mp_cost": 14,
+                    "cooldown": 8.0,
+                    "range": 280
+                  }
+                },
+                {
+                  "id": "arcane_supremacy",
+                  "name": "Arcane Supremacy",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "mag",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "endless_well",
+                  "name": "Endless Well",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_mp",
+                    "per_rank": 2
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     },
     {
-      "id": "paladin", "name": "Paladin", "line": "front",
-      "resource": "mana", "resource_max": 50,
-      "base_stats": {"hp": 48, "atk": 9, "def": 12, "mag": 6, "mdf": 10, "spe": 6},
-      "max_sp": 3,
-      "skills": [
-        {"id": "smite", "name": "Smite", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
-        {"id": "smite_of_virtue", "name": "Smite of Virtue", "tier": "medium", "sp_cost": 2, "power": 2.0, "kind": "melee", "pool": "enemy", "mana_cost": 10},
-        {"id": "sacred_ward", "name": "Sacred Ward", "tier": "heavy", "sp_cost": 3, "power": 3.2, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 25}
-      ]
-    },
-    {
-      "id": "mage", "name": "Mage", "line": "back",
-      "resource": "mana", "resource_max": 100,
-      "base_stats": {"hp": 30, "atk": 4, "def": 4, "mag": 16, "mdf": 8, "spe": 8},
-      "max_sp": 3,
-      "skills": [
-        {"id": "spark", "name": "Spark", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "magic", "pool": "enemy"},
-        {"id": "firebolt", "name": "Firebolt", "tier": "medium", "sp_cost": 2, "power": 1.8, "kind": "magic", "pool": "enemy", "mana_cost": 15},
-        {"id": "meteor", "name": "Meteor", "tier": "heavy", "sp_cost": 3, "power": 3.2, "kind": "magic", "pool": "enemy", "mana_cost": 35}
-      ]
-    },
-    {
-      "id": "cleric", "name": "Cleric", "line": "back",
-      "resource": "mana", "resource_max": 100,
-      "base_stats": {"hp": 32, "atk": 3, "def": 5, "mag": 12, "mdf": 10, "spe": 7},
-      "max_sp": 3,
-      "skills": [
-        {"id": "mend", "name": "Mend", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp"},
-        {"id": "greater_mend", "name": "Greater Mend", "tier": "medium", "sp_cost": 2, "power": 2.1, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 18},
-        {"id": "revival_light", "name": "Revival Light", "tier": "heavy", "sp_cost": 3, "power": 3.4, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 40}
-      ]
-    },
-    {
-      "id": "ranger", "name": "Ranger", "line": "back",
-      "resource": null, "resource_max": 0,
-      "base_stats": {"hp": 34, "atk": 13, "def": 5, "mag": 2, "mdf": 6, "spe": 11},
-      "max_sp": 3,
-      "skills": [
-        {"id": "quick_shot", "name": "Quick Shot", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "ranged", "pool": "enemy"},
-        {"id": "aimed_shot", "name": "Aimed Shot", "tier": "medium", "sp_cost": 2, "power": 2.2, "kind": "ranged", "pool": "enemy"},
-        {"id": "piercing_volley", "name": "Piercing Volley", "tier": "heavy", "sp_cost": 3, "power": 3.5, "kind": "ranged", "pool": "enemy"}
-      ]
-    },
-    {
-      "id": "engineer", "name": "Engineer", "line": "back",
-      "resource": null, "resource_max": 0,
-      "base_stats": {"hp": 32, "atk": 6, "def": 6, "mag": 6, "mdf": 7, "spe": 7},
-      "max_sp": 3,
-      "minion": {"name": "Turret", "hp": 24, "atk": 7, "def": 4},
-      "skills": [
-        {"id": "wrench_jab", "name": "Wrench Jab", "tier": "light", "sp_cost": 1, "power": 0.7, "kind": "melee", "pool": "enemy"},
-        {"id": "overcharge_jab", "name": "Overcharge Jab", "tier": "medium", "sp_cost": 2, "power": 1.6, "kind": "melee", "pool": "enemy"},
-        {"id": "demolition_charge", "name": "Demolition Charge", "tier": "heavy", "sp_cost": 3, "power": 2.8, "kind": "melee", "pool": "enemy"},
-        {"id": "deploy_turret", "name": "Deploy Turret", "tier": "support", "sp_cost": 2, "power": 0, "kind": "support", "pool": "self"}
-      ]
-    },
-    {
-      "id": "alchemist", "name": "Alchemist", "line": "back",
-      "resource": "mana", "resource_max": 80,
-      "base_stats": {"hp": 32, "atk": 5, "def": 5, "mag": 10, "mdf": 9, "spe": 8},
-      "max_sp": 3,
-      "skills": [
-        {"id": "reagent_toss", "name": "Reagent Toss", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "magic", "pool": "enemy"},
-        {"id": "firebomb", "name": "Firebomb", "tier": "medium", "sp_cost": 2, "power": 1.9, "kind": "magic", "pool": "enemy", "default_target_rule": "lowest_hp", "mana_cost": 15},
-        {"id": "volatile_brew", "name": "Volatile Brew", "tier": "heavy", "sp_cost": 3, "power": 3.1, "kind": "magic", "pool": "enemy", "default_target_rule": "lowest_hp", "mana_cost": 30}
-      ]
-    },
-    {
-      "id": "astral_blade", "name": "Astral Blade", "line": "front",
-      "resource": "mana", "resource_max": 60,
-      "base_stats": {"hp": 44, "atk": 11, "def": 9, "mag": 9, "mdf": 7, "spe": 9},
-      "max_sp": 3,
-      "skills": [
-        {"id": "moonlit_slash", "name": "Moonlit Slash", "tier": "light", "sp_cost": 1, "power": 1.0, "kind": "melee", "pool": "enemy"},
-        {"id": "astral_edge", "name": "Astral Edge", "tier": "medium", "sp_cost": 2, "power": 1.9, "kind": "magic", "pool": "enemy", "mana_cost": 12},
-        {"id": "lunar_eclipse", "name": "Lunar Eclipse", "tier": "heavy", "sp_cost": 3, "power": 3.3, "kind": "magic", "pool": "enemy", "mana_cost": 28}
-      ]
-    },
-    {
-      "id": "dawn_weaver", "name": "Dawn Weaver", "line": "back",
-      "resource": "mana", "resource_max": 100,
-      "base_stats": {"hp": 34, "atk": 3, "def": 5, "mag": 18, "mdf": 10, "spe": 8},
-      "max_sp": 3,
-      "skills": [
-        {"id": "sunray", "name": "Sunray", "tier": "light", "sp_cost": 1, "power": 0.9, "kind": "magic", "pool": "enemy"},
-        {"id": "solar_flare", "name": "Solar Flare", "tier": "medium", "sp_cost": 2, "power": 2.0, "kind": "magic", "pool": "enemy", "mana_cost": 16},
-        {"id": "dawnlight", "name": "Dawnlight", "tier": "heavy", "sp_cost": 3, "power": 3.2, "kind": "heal", "pool": "ally", "default_target_rule": "lowest_hp", "mana_cost": 38}
-      ]
+      "id": "cleric",
+      "name": "Cleric",
+      "base_stats": {
+        "hp": 90,
+        "mp": 55,
+        "atk": 5,
+        "def": 8,
+        "mag": 16,
+        "mdf": 12
+      },
+      "basic_attack": {
+        "id": "smite",
+        "name": "Smite",
+        "kind": "magic",
+        "power": 0.7,
+        "mp_cost": 0,
+        "cooldown": 0.5,
+        "range": 260
+      },
+      "trees": {
+        "base": {
+          "points": 10,
+          "nodes": [
+            {
+              "id": "heal",
+              "name": "Heal",
+              "max_rank": 1,
+              "threshold": 0,
+              "grants_skill": {
+                "id": "heal",
+                "name": "Heal",
+                "kind": "heal",
+                "power": 1.2,
+                "mp_cost": 0,
+                "cooldown": 2.0,
+                "range": 260
+              },
+              "is_entry": true
+            },
+            {
+              "id": "radiant_smite",
+              "name": "Radiant Smite",
+              "max_rank": 1,
+              "threshold": 5,
+              "grants_skill": {
+                "id": "radiant_smite",
+                "name": "Radiant Smite",
+                "kind": "magic",
+                "power": 1.3,
+                "mp_cost": 6,
+                "cooldown": 3.0,
+                "range": 260
+              }
+            },
+            {
+              "id": "devotion",
+              "name": "Devotion",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "mag",
+                "per_rank": 1
+              }
+            },
+            {
+              "id": "serenity",
+              "name": "Serenity",
+              "max_rank": 4,
+              "threshold": 0,
+              "effect": {
+                "stat": "mdf",
+                "per_rank": 1
+              }
+            }
+          ]
+        },
+        "archetypes": [
+          {
+            "id": "priest",
+            "name": "Priest",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "greater_heal",
+                "name": "Greater Heal",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "greater_heal",
+                  "name": "Greater Heal",
+                  "kind": "heal",
+                  "power": 2.2,
+                  "mp_cost": 14,
+                  "cooldown": 4.0,
+                  "range": 260
+                },
+                "is_entry": true
+              },
+              {
+                "id": "sanctuary_ward",
+                "name": "Sanctuary Ward",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "sanctuary_ward",
+                  "name": "Sanctuary Ward",
+                  "kind": "buff",
+                  "power": 0.0,
+                  "mp_cost": 10,
+                  "cooldown": 12.0,
+                  "range": 0
+                }
+              },
+              {
+                "id": "healing_focus",
+                "name": "Healing Focus",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "mag",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "blessed_reserves",
+                "name": "Blessed Reserves",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_mp",
+                  "per_rank": 2
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "sanctuary",
+                "name": "Sanctuary",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "circle_of_healing",
+                    "name": "Circle of Healing",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "circle_of_healing",
+                      "name": "Circle of Healing",
+                      "kind": "heal",
+                      "power": 1.4,
+                      "mp_cost": 12,
+                      "cooldown": 6.0,
+                      "range": 220
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "sanctified_ground",
+                    "name": "Sanctified Ground",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "mag",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "peaceful_mind",
+                    "name": "Peaceful Mind",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "mdf",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "divine_intervention",
+                  "name": "Divine Intervention",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "divine_intervention",
+                    "name": "Divine Intervention",
+                    "kind": "heal",
+                    "power": 3.5,
+                    "mp_cost": 24,
+                    "cooldown": 16.0,
+                    "range": 260
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "mass_restoration",
+                  "name": "Mass Restoration",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "mass_restoration",
+                    "name": "Mass Restoration",
+                    "kind": "heal",
+                    "power": 1.6,
+                    "mp_cost": 18,
+                    "cooldown": 10.0,
+                    "range": 240
+                  }
+                },
+                {
+                  "id": "divine_grace",
+                  "name": "Divine Grace",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "mag",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "radiant_ward",
+                  "name": "Radiant Ward",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "mdf",
+                    "per_rank": 1
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "id": "paladin",
+            "name": "Paladin",
+            "points": 30,
+            "nodes": [
+              {
+                "id": "holy_strike",
+                "name": "Holy Strike",
+                "max_rank": 1,
+                "threshold": 0,
+                "grants_skill": {
+                  "id": "holy_strike",
+                  "name": "Holy Strike",
+                  "kind": "melee",
+                  "power": 1.5,
+                  "mp_cost": 8,
+                  "cooldown": 3.0,
+                  "range": 50
+                },
+                "is_entry": true
+              },
+              {
+                "id": "lay_on_hands",
+                "name": "Lay on Hands",
+                "max_rank": 1,
+                "threshold": 15,
+                "grants_skill": {
+                  "id": "lay_on_hands",
+                  "name": "Lay on Hands",
+                  "kind": "heal",
+                  "power": 1.8,
+                  "mp_cost": 12,
+                  "cooldown": 8.0,
+                  "range": 50
+                }
+              },
+              {
+                "id": "righteousness",
+                "name": "Righteousness",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "def",
+                  "per_rank": 1
+                }
+              },
+              {
+                "id": "holy_vigor",
+                "name": "Holy Vigor",
+                "max_rank": 14,
+                "threshold": 0,
+                "effect": {
+                  "stat": "max_hp",
+                  "per_rank": 2
+                }
+              }
+            ],
+            "specializations": [
+              {
+                "id": "crusader",
+                "name": "Crusader",
+                "points": 30,
+                "nodes": [
+                  {
+                    "id": "consecration",
+                    "name": "Consecration",
+                    "max_rank": 1,
+                    "threshold": 0,
+                    "grants_skill": {
+                      "id": "consecration",
+                      "name": "Consecration",
+                      "kind": "magic",
+                      "power": 1.1,
+                      "mp_cost": 10,
+                      "cooldown": 6.0,
+                      "range": 80
+                    },
+                    "is_entry": true
+                  },
+                  {
+                    "id": "crusaders_resolve",
+                    "name": "Crusader's Resolve",
+                    "max_rank": 15,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "def",
+                      "per_rank": 1
+                    }
+                  },
+                  {
+                    "id": "aegis",
+                    "name": "Aegis",
+                    "max_rank": 14,
+                    "threshold": 0,
+                    "effect": {
+                      "stat": "max_hp",
+                      "per_rank": 1
+                    }
+                  }
+                ]
+              }
+            ],
+            "mastery": {
+              "points": 30,
+              "nodes": [
+                {
+                  "id": "avenging_wrath",
+                  "name": "Avenging Wrath",
+                  "max_rank": 1,
+                  "threshold": 0,
+                  "grants_skill": {
+                    "id": "avenging_wrath",
+                    "name": "Avenging Wrath",
+                    "kind": "buff",
+                    "power": 0.0,
+                    "mp_cost": 20,
+                    "cooldown": 24.0,
+                    "range": 0
+                  },
+                  "is_entry": true
+                },
+                {
+                  "id": "holy_nova",
+                  "name": "Holy Nova",
+                  "max_rank": 1,
+                  "threshold": 15,
+                  "grants_skill": {
+                    "id": "holy_nova",
+                    "name": "Holy Nova",
+                    "kind": "magic",
+                    "power": 1.5,
+                    "mp_cost": 16,
+                    "cooldown": 10.0,
+                    "range": 90
+                  }
+                },
+                {
+                  "id": "divine_shield",
+                  "name": "Divine Shield",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "def",
+                    "per_rank": 1
+                  }
+                },
+                {
+                  "id": "unwavering_faith",
+                  "name": "Unwavering Faith",
+                  "max_rank": 14,
+                  "threshold": 0,
+                  "effect": {
+                    "stat": "max_hp",
+                    "per_rank": 3
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
     }
   ]
 }

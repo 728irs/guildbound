@@ -1,36 +1,43 @@
 # Guildbound (working title)
 
-A traditional turn-based JRPG about joining a mercenary guild out of a
-capital city and going on missions. Built in **Godot 4.5** (GDScript). See
-`DESIGN.md` for the full design (party, classes, combat, the guild) and its
-"Open questions" section for what's still undecided.
+A real-time, MapleStory-style 2D side-scrolling platformer with a 5-member
+party -- you directly control one character and the other four fight and
+follow autonomously. Built in **Godot 4.5** (GDScript). See `DESIGN.md` for
+the full design (world/traversal, combat, companions, the four-tier talent
+trees, factions) and its "Open Questions" section for what's still
+undecided.
 
-This is a full redesign of what used to be an idle/auto-battler -- see
-`DEPRECATED-IDLE-DESIGN.md` if you want the old design for reference. None
-of that is the plan any more; this README only describes what's here now.
+This is a full redesign of what used to be a turn-based, menu-driven JRPG
+-- see `DEPRECATED-JRPG-DESIGN.md` for that design, and
+`DEPRECATED-IDLE-DESIGN.md` for the idle/auto-battler design before that.
+Neither is the plan any more; this README only describes what's here now.
 
 This is a separate project from Argos (`728irs/Creature-Collector`) — no
 shared code or data.
 
 ## Layout
 ```
-data/classes.json         The 12 playable classes (10 common + Hero's/Heroine's own Astral Blade/Dawn Weaver): stats, max_sp, resource (mana or none), their Light/Medium/Heavy skill tiers, and an optional "minion" (only Engineer has one so far).
-data/protagonists.json    Hero and Heroine -- the two fixed, premade characters (no character creation), each with a preset starting class.
-data/monsters.json        Enemies for test battles: same stat/skill shape as classes, plus level and xp_yield. Small and placeholder -- no mission/encounter system yet.
-data/progression.json     Level cap, active_party_size (5), and the front_slots/back_slots (3/3) grid it fits into.
-scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/monster()/protagonist() lookups.
-scripts/core/combatant.gd      One fighter (recruit, monster, or minion): stats, current/max SP, mana, armor points, skills. from_protagonist() builds Hero/Heroine; from_minion_def() builds a passive minion.
-scripts/core/formation.gd      One side's front line / back line (capped at front_slots()/back_slots()) plus a minions side-table; reachable_targets() enforces the front-line-first melee/ranged rule (magic ignores it), living_minion_of() tracks which owners currently have a shield up.
-scripts/core/combat_engine.gd  Turn-based combat: Speed-ordered initiative, perform_action() resolves one action immediately and auto-advances once SP hits 0, take_ai_turn() drives simple built-in AI. valid_targets() redirects an attack on a member with a living minion to the minion instead.
-scripts/core/game_state.gd     GameState: the full roster (always "with you") + which members are active, full-share XP across the whole roster.
+data/classes.json         The 5 base classes (Warrior, Hunter, Rogue, Mage, Cleric): base_stats, basic_attack, and each class's 4-tier talent trees (base -> archetype -> specialization -> mastery).
+data/monsters.json        Enemies for the test level: base_stats, basic_attack, xp_yield, move_speed. Small and placeholder -- no real zone/encounter system yet.
+data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the levels each tier unlocks at, respec gold cost, and companion leash/teleport distances.
+scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/archetype_def()/specialization_def()/monster() lookups; validate() checks tree point-sum invariants and exactly-one-entry-node per tree.
+scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them.
+scripts/core/combat_math.gd    Pure damage/heal resolution (CombatMath.resolve_damage()/resolve_heal()), shared by every CombatBody2D.
+scripts/world/combat_body_2d.gd Shared CharacterBody2D base for the player, companions, and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect + HP bar + name).
+scripts/world/player_2d.gd     The directly-controlled party member: movement/jump input, mashable basic attack.
+scripts/world/enemy_2d.gd      Simple chase-and-attack monster AI; awards XP to the player on death.
+scripts/world/companion_2d.gd  Autonomous party-member AI: teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle; takes reduced AoE damage (temporary balancing crutch) and revives in place instead of dying.
+scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
+scripts/world/death_zone.gd    Falling in respawns the player; a companion that falls in teleports to the player instead.
+scripts/world/game_world.gd    res://scenes/game.tscn's script: builds the first playable test level in code (two platforms with a jumpable gap/death zone, one player, one companion, two enemies).
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows. Unchanged by the redesign.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a dev-tool data browser (Classes/Progression/Updater tabs). Not auto-launched.
-scripts/ui/game_screen.gd      res://scenes/game.tscn, the actual game (project.godot's run/main_scene): recruit a party -> a real turn-based battle, driven entirely through UI -> result -> recruit again.
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
 installer/guildbound.iss  Inno Setup script for Guildbound-Setup.exe, compiled on a windows-latest CI runner -- see "Building & releasing".
 tests/run_tests.gd        Headless tests covering all of the above.
-DESIGN.md                 Design doc: pitch, party/classes, combat's SP system, the guild hub, open questions.
-DEPRECATED-IDLE-DESIGN.md The old idle/auto-battler design. Superseded; kept for reference only.
+DESIGN.md                 Design doc: pitch, world/traversal, combat, companions, classes & progression (4-tier talent trees), factions, open questions.
+DEPRECATED-JRPG-DESIGN.md The turn-based JRPG design that came before this. Superseded; kept for reference only.
+DEPRECATED-IDLE-DESIGN.md The original idle/auto-battler design, superseded before that. Kept for reference only.
 ```
 
 ## Running the tests
@@ -42,45 +49,46 @@ godot --headless --path . --script res://tests/run_tests.gd
 ## Running it
 Press Play in the editor (or `godot --path .` from the command line) opens
 the real game, `scenes/game.tscn` (that's `project.godot`'s
-`run/main_scene`). The debug browser isn't auto-launched: open
+`run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
+to attack. The debug browser isn't auto-launched: open
 `godot --headless --path . scenes/main.tscn` (or load it directly in the
 editor) to get the Classes/Progression/Updater data tables instead.
 
 ## Current playable slice
 
-Hero and Heroine are always in the roster (no character-creation step);
-fill out the rest of the 5-person active party from the other 8 classes,
-respecting the 3-front/3-back slot caps -> a real turn-based battle
-against a small fixed monster pack, driven entirely through actual UI:
-pick a skill, pick a target if it needs one, repeat until your SP hits 0
-(every kit guarantees a free 1-SP Light skill so there's never SP left
-over), then the engine fast-forwards through enemy/ally-AI turns until
-it's a party member's turn again -> a result screen (win pays full-share
-XP to the whole roster) -> recruit again. End to end, for real, not just
-headless tests. Engineer's Deploy Turret summons a minion that visibly
-takes hits aimed at the Engineer until it falls -- the only class with one
-so far.
+A small hardcoded test level (two platforms with a jumpable gap and a
+death zone beneath it): you directly control a level-1 Warrior, a Cleric
+companion follows and fights on its own, and there's a Goblin and a Goblin
+Brute to fight. Real-time movement/jumping, a mashable melee basic attack
+with a short hitbox window, gravity and `move_and_slide()` physics, camera
+follow, and the companion's full AI priority chain (teleport back if it
+falls too far behind, fight the nearest enemy in range, catch up on foot
+inside the leash distance, otherwise idle) are all wired up and running,
+not just covered by headless tests. Falling into the death zone respawns
+the player at the start; a companion that falls in teleports to the player
+instead of dying.
 
 What this is deliberately **not** yet:
-* **No capital city / mission board / crafting / consignment store** --
-  the enemy pack is a hardcoded pair of monsters, not a mission system.
-  See DESIGN.md's "The Guild & the Capital City" and its Open Questions --
-  none of that is designed in detail yet.
-* **No persistent roster across runs** -- "Recruit again" starts a fresh
-  roster each time rather than letting you reselect from who you already
-  have. Full-share XP and a real roster/active-party-selection UI are a
-  real feature, just not built yet (see DESIGN.md's "Party & Formation").
-* **No story, no named NPCs, no capital city** -- Hero and Heroine are
-  placeholder names, and the duplicate-class recruiting rule and
-  reclassing are designed in DESIGN.md but not implemented yet.
-* **No gear/equipment** -- dropped along with the old idle system's
-  crafting; itemization needs the new crafting system designed first.
-* **Only one minion-capable class** -- Engineer's Deploy Turret is the
-  only one that exists; whether/which other classes get one is open.
-* **Placeholder art** -- plain labels and buttons throughout. Real art is
-  being produced outside this codebase (ChatGPT-generated); see DESIGN.md's
-  "Presentation & UI direction".
-* **No save/load** -- `GameState` is runtime-only.
+* **No world beyond one test level** -- no edge-of-map zone transitions,
+  no cave-entrance-style featured transitions, no actual MapleStory-style
+  map content. See DESIGN.md's "The World & Traversal".
+* **No fixed 5-character cast, no story, no factions** -- the test level
+  just spawns a Warrior and a Cleric by class id; the designed cast of
+  exactly 5 explorable characters, their stories, and the joinable
+  Hunter's Guild factions are all still just DESIGN.md.
+* **No in-game talent-tree UI** -- `Combatant.spend_point()`/`respec()`
+  and the full 4-tier tree data exist and are headlessly tested, but
+  there's no screen yet to spend points or respec from play; only the
+  basic attack is wired to input, not any tree-granted skills.
+* **No free character-swapping outside combat** -- you're locked to the
+  one `Player2D` the level spawns; DESIGN.md's "swap freely outside
+  combat, locked once a fight starts" isn't implemented.
+* **No guest party slots, no gear/equipment, no real zones/dungeons** --
+  all dropped or not yet rebuilt for the platformer pivot.
+* **Placeholder everything visually** -- flat colored rects for every
+  body, no sprites or animation. Real art is being produced outside this
+  codebase (ChatGPT-generated); see DESIGN.md's "Presentation & Art".
+* **No save/load** -- nothing persists between runs yet.
 
 ## Building & releasing
 `export_presets.cfg` defines a **Windows Desktop** export (the only
@@ -133,12 +141,12 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Everything under DESIGN.md's "Open questions" (which class the duplicate-
-recruit exemption now anchors to, whether more classes get a minion,
-enemy AI depth, status effects, mission board/crafting/consignment
-specifics, the story itself), plus: a persistent roster/active-party
-selection UI, reclassing, gear/equipment, save/load, and offline-progress
-or idle systems of any kind (deliberately -- see
+Everything under DESIGN.md's "Open Questions" (how skills from the talent
+trees actually get assigned to input, companion tactic customization UI,
+the real cast/story, world content beyond one test level), plus: a
+talent-tree spending/respec UI, free character-swapping outside combat,
+guest party slots, gear/equipment, real zones/dungeons, save/load, and
+offline-progress or idle systems of any kind (deliberately -- see
 `DEPRECATED-IDLE-DESIGN.md`), a verified-on-real-Windows auto-update
 install step, and a verified-to-actually-run `installer` CI job (see
 "Building & releasing" for both).

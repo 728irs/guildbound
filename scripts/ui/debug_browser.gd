@@ -1,8 +1,9 @@
 extends Control
 ## Placeholder front door: a dense debug browser over the real data
 ## (classes, progression) plus the updater -- a dev tool, not the actual
-## game (see scripts/ui/game_screen.gd for that). Built entirely in code,
-## no .tscn content, same pattern as Argos's scripts/ui/data_browser.gd.
+## game (see scenes/game.tscn / scripts/world/game_world.gd for that).
+## Built entirely in code, no .tscn content, same pattern as Argos's
+## scripts/ui/data_browser.gd.
 
 var _version_label: RichTextLabel
 var _update_status: RichTextLabel
@@ -58,18 +59,34 @@ func _build_classes_tab() -> Control:
 
 func _class_text(id: String) -> String:
 	var c := GameDB.class_def(id)
-	var s := "[font_size=24][b]%s[/b][/font_size]   %s line\n\n" % [c["name"], c["line"].capitalize()]
+	var s := "[font_size=24][b]%s[/b][/font_size]\n\n" % c["name"]
 	s += "[b]Base stats[/b]\n"
 	for k in GameDB.STAT_KEYS:
 		s += "[code]%-4s %3d[/code]\n" % [k.to_upper(), int(c["base_stats"][k])]
-	s += "\n[b]Max SP:[/b] %d\n" % int(c["max_sp"])
-	s += "[b]Resource:[/b] %s\n\n" % (c["resource"] if c.get("resource") != null else "—")
-	s += "[b]Skills[/b]\n"
-	for sk in c["skills"]:
-		s += "[code]%-16s[/code] %s tier, %s, power %.1f, %d SP" % [sk["name"], sk["tier"], sk["kind"], float(sk.get("power", 0.0)), int(sk["sp_cost"])]
-		if sk.get("mana_cost", 0) > 0:
-			s += ", %d mana" % int(sk["mana_cost"])
-		s += "\n"
+	var atk: Dictionary = c["basic_attack"]
+	s += "\n[b]Basic attack:[/b] %s (%s, power %.1f, %.1fs cooldown, range %d)\n" % [atk["name"], atk["kind"], float(atk["power"]), float(atk["cooldown"]), int(atk["range"])]
+
+	s += "\n[b]Base tree[/b] (%d points)\n" % int(c["trees"]["base"]["points"])
+	s += _tree_node_summary(c["trees"]["base"])
+
+	for a in c["trees"]["archetypes"]:
+		s += "\n[b]Archetype: %s[/b] (%d points)\n" % [a["name"], int(a["points"])]
+		s += _tree_node_summary(a)
+		for spec in a["specializations"]:
+			s += "  [b]Specialization: %s[/b] (%d points)\n" % [spec["name"], int(spec["points"])]
+		s += "  [b]Mastery[/b] (%d points)\n" % int(a["mastery"]["points"])
+	return s
+
+
+func _tree_node_summary(tree: Dictionary) -> String:
+	var s := ""
+	for n in tree["nodes"]:
+		var tag := " [entry]" if n.get("is_entry", false) else ""
+		if n.has("grants_skill"):
+			s += "[code]  %-20s[/code] skill, max rank %d, unlock @ %d spent%s\n" % [n["name"], int(n["max_rank"]), int(n["threshold"]), tag]
+		else:
+			var eff: Dictionary = n["effect"]
+			s += "[code]  %-20s[/code] +%s %s/rank, max rank %d, unlock @ %d spent%s\n" % [n["name"], str(eff["per_rank"]), eff["stat"], int(n["max_rank"]), int(n["threshold"]), tag]
 	return s
 
 
@@ -77,10 +94,15 @@ func _build_progression_tab() -> Control:
 	var panel := RichTextLabel.new()
 	panel.name = "Progression"
 	panel.bbcode_enabled = true
-	var cap := GameDB.level_cap()
-	var s := "[b]Level cap:[/b] %d\n\n[b]XP curve[/b]\n" % cap
-	for lvl in range(1, cap + 1):
-		s += "[code]Lv%3d  %12d xp[/code]\n" % [lvl, GameDB.xp_to_reach(lvl)]
+	var s := "[b]Level cap:[/b] %d\n\n" % GameDB.level_cap()
+	s += "[b]Talent tiers[/b]\n"
+	s += "[code]Base            lv 1-%d    (%d points)[/code]\n" % [GameDB.archetype_unlock_level(), GameDB.tree_points("base")]
+	s += "[code]Archetype       lv %d-%d   (%d points)[/code]\n" % [GameDB.archetype_unlock_level(), GameDB.specialization_unlock_level(), GameDB.tree_points("archetype")]
+	s += "[code]Specialization  lv %d-%d   (%d points)[/code]\n" % [GameDB.specialization_unlock_level(), GameDB.mastery_unlock_level(), GameDB.tree_points("specialization")]
+	s += "[code]Mastery         lv %d-%d  (%d points)[/code]\n" % [GameDB.mastery_unlock_level(), GameDB.level_cap(), GameDB.tree_points("mastery")]
+	s += "\n[b]Respec:[/b] %d gold per point per level (e.g. a level 50 character with 20 points spent: %d gold)\n" % [GameDB.progression["respec_gold_per_point_per_level"], GameDB.respec_cost(50, 20)]
+	s += "\n[b]Companion leash distance:[/b] %d px -- catches up on foot past this\n" % int(GameDB.companion_leash_distance())
+	s += "[b]Companion teleport distance:[/b] %d px -- teleports to the player past this\n" % int(GameDB.companion_teleport_distance())
 	panel.text = s
 	return panel
 
