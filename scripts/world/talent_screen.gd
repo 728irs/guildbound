@@ -1,0 +1,313 @@
+class_name TalentScreen
+extends CanvasLayer
+## In-game screen for spending the controlled character's talent points.
+## Toggled with the "talents" action (T); pauses the rest of the game while
+## open so a menu decision never costs you a hit. Built entirely in code,
+## same pattern as scripts/ui/debug_browser.gd. Set `combatant` before this
+## enters the tree (game_world.gd does this right after building the
+## player).
+
+var combatant: Combatant
+
+var _tier_tabs: TabContainer
+var _tier_containers: Dictionary = {}   # tier -> VBoxContainer to rebuild on refresh
+var _header: Label
+var _respec_option: OptionButton
+var _respec_cost_label: Label
+var _respec_class_ids: Array = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	visible = false
+
+	var backdrop := ColorRect.new()
+	backdrop.color = Color(0, 0, 0, 0.6)
+	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(backdrop)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(900, 600)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	panel.offset_left = -450
+	panel.offset_top = -300
+	panel.offset_right = 450
+	panel.offset_bottom = 300
+	add_child(panel)
+
+	var root := VBoxContainer.new()
+	panel.add_child(root)
+
+	_header = Label.new()
+	_header.add_theme_font_size_override("font_size", 22)
+	root.add_child(_header)
+
+	_tier_tabs = TabContainer.new()
+	_tier_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tier_tabs.custom_minimum_size = Vector2(0, 460)
+	root.add_child(_tier_tabs)
+	for tier in GameDB.TREE_TIERS:
+		var scroll := ScrollContainer.new()
+		scroll.name = tier.capitalize()
+		var content := VBoxContainer.new()
+		content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		scroll.add_child(content)
+		_tier_tabs.add_child(scroll)
+		_tier_containers[tier] = content
+
+	var footer := HBoxContainer.new()
+	root.add_child(footer)
+
+	var respec_label := Label.new()
+	respec_label.text = "Respec into:"
+	footer.add_child(respec_label)
+
+	_respec_option = OptionButton.new()
+	footer.add_child(_respec_option)
+
+	var respec_btn := Button.new()
+	respec_btn.text = "Respec"
+	respec_btn.pressed.connect(_on_respec_pressed)
+	footer.add_child(respec_btn)
+
+	_respec_cost_label = Label.new()
+	footer.add_child(_respec_cost_label)
+
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+
+	var close_btn := Button.new()
+	close_btn.text = "Close (T)"
+	close_btn.pressed.connect(close)
+	footer.add_child(close_btn)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("talents"):
+		if visible:
+			close()
+		else:
+			open()
+		get_viewport().set_input_as_handled()
+
+
+func open() -> void:
+	visible = true
+	get_tree().paused = true
+	refresh()
+
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+
+
+## Rebuilds every dynamic part of the screen from the current combatant
+## state. Safe to call repeatedly (e.g. after every spend).
+func refresh() -> void:
+	if combatant == null:
+		return
+	_header.text = "%s -- Level %d %s%s%s" % [
+		combatant.display_name,
+		combatant.level,
+		GameDB.class_def(combatant.class_id)["name"],
+		(" / " + GameDB.archetype_def(combatant.class_id, combatant.archetype_id)["name"]) if combatant.archetype_id != "" else "",
+		(" / " + GameDB.specialization_def(combatant.class_id, combatant.archetype_id, combatant.specialization_id)["name"]) if combatant.specialization_id != "" else "",
+	]
+	for tier in GameDB.TREE_TIERS:
+		_populate_tier(tier)
+	_populate_respec()
+
+
+func _populate_tier(tier: String) -> void:
+	var content: VBoxContainer = _tier_containers[tier]
+	for child in content.get_children():
+		child.queue_free()
+
+	var unlock_level := _tier_unlock_level(tier)
+	if combatant.level < unlock_level:
+		var locked := Label.new()
+		locked.text = "Unlocks at level %d." % unlock_level
+		content.add_child(locked)
+		return
+
+	var points := Label.new()
+	points.text = "%d / %d points spent (%d unspent)" % [
+		combatant.spent_points(tier), combatant.available_points(tier), combatant.unspent_points(tier),
+	]
+	content.add_child(points)
+
+	if tier == "archetype" and combatant.archetype_id == "":
+		for branch_id in GameDB.archetype_ids(combatant.class_id):
+			var branch: Dictionary = GameDB.archetype_def(combatant.class_id, branch_id)
+			_build_branch_row(content, tier, branch)
+		return
+	if tier == "specialization":
+		if combatant.archetype_id == "":
+			content.add_child(_info_label("Choose an archetype first."))
+			return
+		if combatant.specialization_id == "":
+			for branch in GameDB.archetype_def(combatant.class_id, combatant.archetype_id)["specializations"]:
+				_build_branch_row(content, tier, branch)
+			return
+	if tier == "mastery" and combatant.archetype_id == "":
+		content.add_child(_info_label("Choose an archetype first."))
+		return
+
+	var tree := _tree_def(tier)
+	for node in tree.get("nodes", []):
+		_build_node_row(content, tier, node)
+
+
+func _tier_unlock_level(tier: String) -> int:
+	match tier:
+		"archetype":
+			return GameDB.archetype_unlock_level()
+		"specialization":
+			return GameDB.specialization_unlock_level()
+		"mastery":
+			return GameDB.mastery_unlock_level()
+	return 1
+
+
+## The tree definition currently in scope for `tier` -- mirrors
+## Combatant._tree_for(), which is private; this only runs once a branch
+## choice (if any) has already been made, so it's always non-empty here.
+func _tree_def(tier: String) -> Dictionary:
+	match tier:
+		"base":
+			return GameDB.class_def(combatant.class_id)["trees"]["base"]
+		"archetype":
+			return GameDB.archetype_def(combatant.class_id, combatant.archetype_id)
+		"specialization":
+			return GameDB.specialization_def(combatant.class_id, combatant.archetype_id, combatant.specialization_id)
+		"mastery":
+			return GameDB.archetype_def(combatant.class_id, combatant.archetype_id)["mastery"]
+	return {}
+
+
+func _build_node_row(parent: VBoxContainer, tier: String, node: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+
+	var name_label := Label.new()
+	name_label.text = node["name"] + (" (entry)" if node.get("is_entry", false) else "")
+	name_label.custom_minimum_size = Vector2(220, 0)
+	row.add_child(name_label)
+
+	var rank: int = combatant.node_rank(tier, node["id"])
+	var max_rank: int = int(node["max_rank"])
+	var rank_label := Label.new()
+	rank_label.text = "%d/%d" % [rank, max_rank]
+	rank_label.custom_minimum_size = Vector2(50, 0)
+	row.add_child(rank_label)
+
+	var desc_label := Label.new()
+	desc_label.text = _node_description(node)
+	desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(desc_label)
+
+	var threshold: int = int(node["threshold"])
+	if threshold > 0 and combatant.spent_points(tier) < threshold:
+		var req_label := Label.new()
+		req_label.text = "needs %d spent" % threshold
+		req_label.add_theme_color_override("font_color", Color(0.85, 0.5, 0.3))
+		row.add_child(req_label)
+
+	var btn := Button.new()
+	if rank >= max_rank:
+		btn.text = "MAX"
+		btn.disabled = true
+	else:
+		btn.text = "+"
+		btn.disabled = not _can_spend(tier, node)
+		var node_id: String = node["id"]
+		btn.pressed.connect(func(): _on_spend(tier, node_id))
+	row.add_child(btn)
+
+
+func _build_branch_row(parent: VBoxContainer, tier: String, branch: Dictionary) -> void:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+
+	var name_label := Label.new()
+	name_label.text = branch["name"]
+	name_label.custom_minimum_size = Vector2(220, 0)
+	row.add_child(name_label)
+
+	var entry_node := _entry_node(branch)
+	var desc_label := Label.new()
+	desc_label.text = "Grants: " + _node_description(entry_node) if not entry_node.is_empty() else ""
+	desc_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(desc_label)
+
+	var btn := Button.new()
+	btn.text = "Choose"
+	btn.disabled = combatant.unspent_points(tier) <= 0 or entry_node.is_empty()
+	var branch_id: String = branch["id"]
+	var entry_id: String = entry_node.get("id", "")
+	btn.pressed.connect(func(): _on_choose(tier, branch_id, entry_id))
+	row.add_child(btn)
+
+
+func _entry_node(tree: Dictionary) -> Dictionary:
+	for n in tree.get("nodes", []):
+		if n.get("is_entry", false):
+			return n
+	return {}
+
+
+func _node_description(node: Dictionary) -> String:
+	if node.has("grants_skill"):
+		var s: Dictionary = node["grants_skill"]
+		return "Skill -- %s (%.1fs cooldown, %d MP)" % [s["name"], float(s["cooldown"]), int(s["mp_cost"])]
+	var e: Dictionary = node["effect"]
+	return "+%s %s per rank" % [str(e["per_rank"]), e["stat"]]
+
+
+func _can_spend(tier: String, node: Dictionary) -> bool:
+	if combatant.unspent_points(tier) <= 0:
+		return false
+	if combatant.node_rank(tier, node["id"]) >= int(node["max_rank"]):
+		return false
+	if int(node["threshold"]) > combatant.spent_points(tier):
+		return false
+	return true
+
+
+func _info_label(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	return l
+
+
+func _on_spend(tier: String, node_id: String) -> void:
+	combatant.spend_point(tier, node_id)
+	refresh()
+
+
+func _on_choose(tier: String, branch_id: String, entry_node_id: String) -> void:
+	combatant.spend_point(tier, entry_node_id, branch_id)
+	refresh()
+
+
+func _populate_respec() -> void:
+	if _respec_option.item_count == 0:
+		var ids: Array = GameDB.classes.keys()
+		ids.sort()
+		_respec_class_ids = ids
+		for id in ids:
+			_respec_option.add_item(GameDB.classes[id]["name"])
+	_respec_option.selected = _respec_class_ids.find(combatant.class_id)
+	var cost := GameDB.respec_cost(combatant.level, combatant.total_points_spent())
+	_respec_cost_label.text = "Cost: %d gold (not charged yet -- no currency system wired in)" % cost
+
+
+func _on_respec_pressed() -> void:
+	var new_class_id: String = _respec_class_ids[_respec_option.selected]
+	combatant.respec(new_class_id)
+	refresh()

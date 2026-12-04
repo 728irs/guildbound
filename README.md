@@ -30,6 +30,7 @@ scripts/world/companion_2d.gd  Autonomous party-member AI: teleport-if-too-far-b
 scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
 scripts/world/death_zone.gd    Falling in respawns the player; a companion that falls in teleports to the player instead.
 scripts/world/game_world.gd    res://scenes/game.tscn's script: builds the first playable test level in code (two platforms with a jumpable gap/death zone, one player, one companion, two enemies).
+scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the player's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control. Pauses the game while open.
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows. Unchanged by the redesign.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a dev-tool data browser (Classes/Progression/Updater tabs). Not auto-launched.
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
@@ -50,7 +51,8 @@ godot --headless --path . --script res://tests/run_tests.gd
 Press Play in the editor (or `godot --path .` from the command line) opens
 the real game, `scenes/game.tscn` (that's `project.godot`'s
 `run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
-to attack. The debug browser isn't auto-launched: open
+to attack, T to open/close the talent-spending screen (pauses the game
+while open). The debug browser isn't auto-launched: open
 `godot --headless --path . scenes/main.tscn` (or load it directly in the
 editor) to get the Classes/Progression/Updater data tables instead.
 
@@ -76,10 +78,10 @@ What this is deliberately **not** yet:
   just spawns a Warrior and a Cleric by class id; the designed cast of
   exactly 5 explorable characters, their stories, and the joinable
   Hunter's Guild factions are all still just DESIGN.md.
-* **No in-game talent-tree UI** -- `Combatant.spend_point()`/`respec()`
-  and the full 4-tier tree data exist and are headlessly tested, but
-  there's no screen yet to spend points or respec from play; only the
-  basic attack is wired to input, not any tree-granted skills.
+* **Talent-granted skills aren't playable yet** -- the talent screen (T)
+  lets you spend points, pick an archetype/specialization, and respec, but
+  only the class's basic attack is wired to input; skills the trees grant
+  have no way to actually be cast in the world yet.
 * **No free character-swapping outside combat** -- you're locked to the
   one `Player2D` the level spawns; DESIGN.md's "swap freely outside
   combat, locked once a fight starts" isn't implemented.
@@ -143,9 +145,10 @@ no Windows to verify it on. Try it for real before trusting it in a release.
 ## Not built yet
 Everything under DESIGN.md's "Open Questions" (how skills from the talent
 trees actually get assigned to input, companion tactic customization UI,
-the real cast/story, world content beyond one test level), plus: a
-talent-tree spending/respec UI, free character-swapping outside combat,
-guest party slots, gear/equipment, real zones/dungeons, save/load, and
+the real cast/story, world content beyond one test level), plus: casting
+talent-granted skills in the world (only spending/respec exists so far),
+free character-swapping outside combat, guest party slots,
+gear/equipment, real zones/dungeons, save/load, and
 offline-progress or idle systems of any kind (deliberately -- see
 `DEPRECATED-IDLE-DESIGN.md`), a verified-on-real-Windows auto-update
 install step, and a verified-to-actually-run `installer` CI job (see

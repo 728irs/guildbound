@@ -13,7 +13,7 @@ const GROUND_Y := 400.0
 func _ready() -> void:
 	GameDB.ensure_loaded()
 	_build_level()
-	var player: Node2D = _build_combat_body(Player2D, Vector2(-300, GROUND_Y - 100))
+	var player: Player2D = _build_combat_body(Player2D, Vector2(-300, GROUND_Y - 100))
 	var camera := Camera2D.new()
 	camera.zoom = Vector2(1.3, 1.3)
 	player.add_child(camera)
@@ -24,6 +24,10 @@ func _ready() -> void:
 	goblin.monster_id = "goblin"
 	var brute: Node2D = _build_combat_body(Enemy2D, Vector2(600, GROUND_Y - 200))
 	brute.monster_id = "goblin_brute"
+
+	var talent_screen := TalentScreen.new()
+	talent_screen.combatant = player.combatant
+	add_child(talent_screen)
 
 
 ## Two platforms with an actual gap between them (a 200px-wide, 400px-deep
