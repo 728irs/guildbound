@@ -23,7 +23,10 @@ var current_hp: int = 0
 var current_mp: int = 0
 var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 
-var equipped: Dictionary = {}       # slot -> item_id ("weapon"/"armor"/"accessory")
+## Physical slot -> item_id, e.g. "main_hand" -> "iron_sword" -- see
+## GameDB.EQUIP_SLOTS for the full 14-slot list (DESIGN.md's Equipment &
+## Appearance table).
+var equipped: Dictionary = {}
 
 ## Purely cosmetic appearance picks -- "" for monsters and anything built
 ## before character creation existed. Of these, only body_type_id has a
@@ -312,9 +315,18 @@ func _stat_bonus(key: String) -> int:
 
 ## Equips `item_id` into its own slot, replacing whatever was there --
 ## there's no inventory to return the old item to yet, so swapping gear
-## just discards it (see README's gear-system caveat).
+## just discards it (see README's gear-system caveat). A "ring"-type item
+## fills whichever of the two ring slots is empty (ring_1 first), or
+## replaces ring_1 if both are already full -- there's no UI yet to pick
+## which ring slot, matching the no-browse/no-compare gear limitation.
 func equip(item_id: String) -> void:
-	var slot: String = GameDB.item_def(item_id)["slot"]
+	var slot_type: String = GameDB.item_def(item_id)["slot"]
+	var slot := slot_type
+	if slot_type == "ring":
+		if equipped.get("ring_1", "") != "" and equipped.get("ring_2", "") == "":
+			slot = "ring_2"
+		else:
+			slot = "ring_1"
 	equipped[slot] = item_id
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())

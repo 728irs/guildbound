@@ -20,7 +20,7 @@ shared code or data.
 ```
 data/classes.json         The 5 base classes (Warrior, Hunter, Rogue, Mage, Cleric): base_stats, basic_attack, and each class's 4-tier talent trees (base -> archetype -> specialization -> mastery).
 data/monsters.json        Enemies for the test level: base_stats, basic_attack, xp_yield, move_speed, an optional loot table. Small and placeholder -- no real zone/encounter system yet.
-data/items.json           A handful of weapon/armor/accessory items with flat stat bonuses -- minimal gear system, see GameDB.item_def()/roll_loot().
+data/items.json           A handful of items with flat stat bonuses, each tagged with one of GameDB.ITEM_SLOT_TYPES' 13 slot types (DESIGN.md's 14-slot Equipment & Appearance table) -- minimal gear system, see GameDB.item_def()/roll_loot().
 data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the levels each tier unlocks at, respec gold cost, and companion leash/teleport distances.
 data/appearance.json      Preset hair/eye/face/body-type options for character creation -- body types also carry a `size` that resizes CombatBody2D's placeholder rect; hair/eyes/face are stored-only, no visual effect yet (no real art).
 scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/path_ids()/path_def()/monster() lookups; hair_styles()/eye_styles()/face_styles()/body_types()/body_type_def(); validate() checks tree point-sum invariants, exactly-one-entry-node per tree, and appearance-preset consistency.
@@ -165,13 +165,19 @@ What this is deliberately **not** yet:
   than real projectiles/AoE/animations; `heal`-kind skills heal the same
   team and `buff`-kind skills spend cost/cooldown with no mechanical
   effect yet (undesigned -- see DESIGN.md's Open Questions).
-* **Gear/equipment is minimal** -- `data/items.json` has a handful of
-  weapon/armor/accessory items with flat stat bonuses; goblins and slimes
-  can drop one on death (`GameDB.roll_loot()`), and any party member who
-  walks into the dropped `ItemPickup2D` equips it immediately into its
-  slot. No inventory, no unequip-to-ground, no UI to browse/compare gear,
-  no class/level restrictions on what you can equip (a Mage can wear plate
-  gear meant for a Warrior) -- see DESIGN.md's Open Questions.
+* **Gear/equipment is minimal but uses the real 14-slot system** --
+  `GameDB.EQUIP_SLOTS` is DESIGN.md's head/shoulders/chest/gloves/legs/
+  boots/back/belt/main_hand/off_hand/neck/ring_1/ring_2/specialty, and
+  `data/items.json` only has a handful of items so far (tagged with one
+  of the 13 `ITEM_SLOT_TYPES`, "ring" resolving to whichever ring slot is
+  free). Goblins and slimes can drop one on death (`GameDB.roll_loot()`),
+  and any party member who walks into the dropped `ItemPickup2D` equips
+  it immediately into its slot. No inventory, no unequip-to-ground, no UI
+  to browse/compare gear. Any class can equip any weapon/armor type by
+  design (DESIGN.md's Equipment & Appearance) -- a Mage wearing plate gear
+  meant for a Warrior is intentional, not a bug. Dual wield, attack-speed/
+  interval-based basic attacks, and two-handed weapons blocking the
+  off-hand don't exist yet -- see DESIGN.md's Open Questions.
 * **Placeholder everything visually** -- flat colored rects for every
   body, no sprites or animation. Real art is being produced outside this
   codebase (ChatGPT-generated); see DESIGN.md's "Presentation & Art".

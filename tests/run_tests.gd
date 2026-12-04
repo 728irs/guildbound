@@ -337,7 +337,7 @@ func test_equipping_an_item_adds_its_stat_bonuses() -> void:
 	var before := w.stat("atk")
 	w.equip("iron_sword")
 	check(w.stat("atk") == before + 4, "Iron Sword's +4 atk is reflected in stat()")
-	check(w.equipped_item("weapon") == "iron_sword", "equipped_item reports what's in the weapon slot")
+	check(w.equipped_item("main_hand") == "iron_sword", "equipped_item reports what's in the main_hand slot")
 
 
 func test_equipping_a_second_weapon_replaces_the_first() -> void:
@@ -345,7 +345,7 @@ func test_equipping_a_second_weapon_replaces_the_first() -> void:
 	var base_atk := w.stat("atk")
 	w.equip("iron_sword")      # +4 atk
 	w.equip("oak_staff")       # +4 mag, no atk bonus -- should replace, not stack
-	check(w.equipped_item("weapon") == "oak_staff", "the second weapon replaces the first in the same slot")
+	check(w.equipped_item("main_hand") == "oak_staff", "the second weapon replaces the first in the same slot")
 	check(w.stat("atk") == base_atk, "the first weapon's bonus is gone once replaced")
 
 
@@ -353,8 +353,8 @@ func test_different_slots_stack_independently() -> void:
 	var w := Combatant.from_class("warrior", 1)
 	var base_atk := w.stat("atk")
 	var base_def := w.stat("def")
-	w.equip("iron_sword")      # weapon: +4 atk
-	w.equip("goblin_hide_armor")  # armor: +5 def, +2 mdf
+	w.equip("iron_sword")      # main_hand: +4 atk
+	w.equip("goblin_hide_armor")  # chest: +5 def, +2 mdf
 	check(w.stat("atk") == base_atk + 4, "weapon bonus still applies alongside armor")
 	check(w.stat("def") == base_def + 5, "armor bonus applies in its own slot")
 
@@ -363,9 +363,9 @@ func test_unequip_removes_the_bonus() -> void:
 	var w := Combatant.from_class("warrior", 1)
 	var base_atk := w.stat("atk")
 	w.equip("iron_sword")
-	w.unequip("weapon")
+	w.unequip("main_hand")
 	check(w.stat("atk") == base_atk, "unequipping removes the stat bonus")
-	check(w.equipped_item("weapon") == "", "the slot is empty again")
+	check(w.equipped_item("main_hand") == "", "the slot is empty again")
 
 
 func test_equipped_gear_round_trips_through_save_load() -> void:
@@ -374,8 +374,18 @@ func test_equipped_gear_round_trips_through_save_load() -> void:
 	w.equip("traveler_charm")
 	var parsed: Dictionary = JSON.parse_string(JSON.stringify(w.to_save_dict()))
 	var loaded := Combatant.from_save_dict(parsed)
-	check(loaded.equipped_item("weapon") == "iron_sword", "weapon slot survives a save/load round trip")
-	check(loaded.equipped_item("accessory") == "traveler_charm", "accessory slot survives a save/load round trip")
+	check(loaded.equipped_item("main_hand") == "iron_sword", "main_hand slot survives a save/load round trip")
+	check(loaded.equipped_item("neck") == "traveler_charm", "neck slot survives a save/load round trip")
+
+
+func test_ring_items_fill_both_ring_slots_before_replacing() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("brute_fang_pendant")
+	check(w.equipped_item("ring_1") == "brute_fang_pendant", "first ring goes into ring_1")
+	w.equip("brute_fang_pendant")
+	check(w.equipped_item("ring_2") == "brute_fang_pendant", "second ring goes into ring_2, not replacing ring_1")
+	w.equip("brute_fang_pendant")
+	check(w.equipped_item("ring_1") == "brute_fang_pendant" and w.equipped_item("ring_2") == "brute_fang_pendant", "a third ring replaces ring_1 once both are full")
 
 
 func test_roll_loot_respects_chance_edges() -> void:

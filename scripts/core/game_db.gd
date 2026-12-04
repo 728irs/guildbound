@@ -8,7 +8,22 @@ const STAT_KEYS: Array[String] = ["hp", "mp", "atk", "def", "mag", "mdf"]
 const DUMP_STAT_KEYS: Array[String] = ["atk", "def", "mag", "mdf", "max_hp", "max_mp"]
 const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "buff"]
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
-const ITEM_SLOTS: Array[String] = ["weapon", "armor", "accessory"]
+## The slot *type* an item's own "slot" field may declare -- DESIGN.md's
+## Equipment & Appearance slot table (13 standard types; "ring" covers
+## both ring slots, resolved to a physical slot by Combatant.equip()) plus
+## "specialty" (class-specific: relic/ammunition/focus, exact coverage
+## still TBD per DESIGN.md).
+const ITEM_SLOT_TYPES: Array[String] = [
+	"head", "shoulders", "chest", "gloves", "legs", "boots", "back", "belt",
+	"main_hand", "off_hand", "neck", "ring", "specialty",
+]
+## Every physical equip slot a Combatant can have filled -- 13 standard
+## slots (rings split into two physical slots) plus 1 specialty = 14,
+## matching DESIGN.md's Equipment & Appearance slot table.
+const EQUIP_SLOTS: Array[String] = [
+	"head", "shoulders", "chest", "gloves", "legs", "boots", "back", "belt",
+	"main_hand", "off_hand", "neck", "ring_1", "ring_2", "specialty",
+]
 
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
@@ -214,7 +229,7 @@ static func _validate_appearance(errors: Array[String]) -> void:
 
 
 static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:
-	if not ITEM_SLOTS.has(item.get("slot", "")):
+	if not ITEM_SLOT_TYPES.has(item.get("slot", "")):
 		errors.append("%s: item has an unknown slot %s" % [id, item.get("slot", "<missing>")])
 	for stat in item.get("bonuses", {}):
 		if not DUMP_STAT_KEYS.has(stat):

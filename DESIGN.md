@@ -920,8 +920,13 @@ than assuming the doc and code already agree:
   `GameDB.path_ids()`/`path_def()` and `Combatant`'s `archetype_id` +
   `_tree_for()` match it, and `TalentScreen` only offers the one
   archetype-tier choice.
-* **Gear is a 3-slot placeholder** (`weapon`/`armor`/`accessory`) versus
-  the new 13+1-slot system with visible-layer and dual-wield rules.
+* ~~Gear is a 3-slot placeholder.~~ **Slot system done, itemization
+  still minimal.** `GameDB.EQUIP_SLOTS`/`ITEM_SLOT_TYPES` and
+  `Combatant.equip()` now model the full 13+1 slot table (rings resolve
+  to whichever of the two physical ring slots is free). Still open:
+  `data/items.json` only has a handful of items so far, and there's no
+  visible-layer rendering, no dual-wield eligibility check, and no
+  two-handed-weapon-blocks-off-hand rule yet (see the next bullet).
 * **No dual wield, no attack-speed stat, no weapon-category interval
   table** exist in `Combatant`/`CombatBody2D` yet -- basic attacks
   currently come from the class's single `basic_attack` definition, not
