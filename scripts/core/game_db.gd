@@ -72,6 +72,11 @@ const MONSTER_TIERS: Array[String] = ["standard", "large", "elite", "mini_boss",
 ## shield. The only kind defined so far; more (ammo pouch, focus, ...)
 ## can join later without any existing data needing to change.
 const ITEM_KINDS: Array[String] = ["shield"]
+## DESIGN.md's Combat engagement and AI: which archetype paths count as
+## "tank" for the 300%-threat multiplier -- "a specialization property,
+## not an armor property", explicitly left undecided by DESIGN.md itself.
+## Empty until that's a real content decision; see Combatant.threat_multiplier().
+const TANK_PATHS: Array[String] = []
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
 ## The slot *type* an item's own "slot" field may declare -- DESIGN.md's
 ## Equipment & Appearance slot table (13 standard types; "ring" covers

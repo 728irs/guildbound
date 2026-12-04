@@ -1027,10 +1027,56 @@ than assuming the doc and code already agree:
   in, but assigning one is a content decision this pass didn't make); and
   any diminishing-returns formula for repeated CC on the same target
   (still explicitly TBD per DESIGN.md itself).
-* **No threat system, no "5 seconds without a hit" combat-state tracker**
-  exist -- the existing character-swap lock just checks raw distance to
-  any living enemy (see `game_world.gd`'s `_is_in_combat()`), which the
-  new engagement rule should eventually replace or refine.
+* ~~No threat system, no "5 seconds without a hit" combat-state
+  tracker~~ **Done, with real scope limits.** `PartyState` now holds the
+  shared DESIGN.md combat-engagement state (`on_engagement_trigger()`/
+  `on_hit_taken()`/`is_in_combat()`/`tick_combat_state()`): an attack
+  attempt or a landed-on-you hit attempt (both flow through
+  `CombatBody2D._perform_attack()`/`receive_hit()`, covering all three
+  of "you attack, you take a hit, an enemy actively targets you") starts
+  combat and arms a 5-second window; only actually *taking* a hit
+  re-arms it, exactly matching DESIGN.md's explicit warning not to let
+  continued attacking alone keep it open. `GameWorld` ticks this every
+  frame and the character-swap lock now reads `is_in_combat()` instead
+  of the old raw-distance check it used before this pass.
+  `PartyState.set_boss_locked()` exists for the "boss fights lock
+  combat regardless of the timer" rule, but nothing calls it yet (no
+  boss encounters exist). Threat lives on `Enemy2D` (not `Combatant` --
+  threat is keyed by attacker *body* identity, which the core layer
+  deliberately has no concept of): damage credits 100% threat via
+  `receive_hit()`'s own hook, effective healing credits 50%
+  (`add_heal_threat()`, called wherever `_perform_attack()` resolves a
+  heal), overheal generates none (healing is already clamped by
+  `current_hp` before the credited amount is read), and
+  `Combatant.threat_multiplier()` is the tank-path 300% hook --
+  `GameDB.TANK_PATHS` is deliberately left empty, since which paths
+  count as "tank" is a content/specialization decision DESIGN.md itself
+  leaves open, not a coding one. `Enemy2D._select_target()` implements
+  the proposed 15%-margin switch threshold, falling back to nearest-in-
+  range before any threat exists; also new this pass (not specifically
+  asked for by the engagement/threat text, but needed for threat to mean
+  anything): a leash range that abandons the chase, clears threat, and
+  heals to full when wandered too far from spawn ("return to their
+  territory and restore health/reset threat on disengaging"). Companion
+  commands (`PartyMember2D.set_command()`, bound to keys 6-0 in
+  `GameWorld`) are the five named ones (Engage/Assist/Defend/Recall/Hold
+  Position), each applied to every party member so whichever one is
+  AI-controlled after a later swap uses the latest command rather than
+  a stale per-body one; absent any target-selection UI, "Engage"
+  degrades to this member's own nearest-enemy default, "Assist" copies
+  the controlled player's own target, and "Defend" prioritizes healing
+  the player (if this member knows a heal skill) before fighting and
+  keeps a tighter leash -- all pragmatic stand-ins DESIGN.md itself
+  flags as still TBD, not real decisions. Deliberately **not** built
+  this pass: Taunt forcing enemy targeting and Fear forcing movement
+  (no skill grants either status yet, and building the body-identity
+  plumbing they'd need with no real caller would be speculative); the
+  passive/aggressive/protective/territorial enemy-behavior-type
+  distinction (every monster is unconditionally aggressive still --
+  assigning behavior types per monster is a content decision, and no
+  monster would use the other three yet); and a boss's own "locked
+  regardless of the timer" encounter start/end trigger (the hook exists,
+  nothing calls it).
 * **No resurrection system, no sanctuary/checkpoint save points, no
   zone-transition autosave** exist yet -- `SaveSystem` only supports a
   manual quicksave/quickload (F5/F9) of party stats/talents/gear.

@@ -16,14 +16,6 @@ extends Node2D
 
 const GROUND_Y := 400.0
 
-## How close a living enemy has to be to the controlled member before a
-## swap request is refused -- DESIGN.md's "swappable outside combat only,
-## locked once a fight starts". Deliberately the same shape as
-## PartyMember2D/Enemy2D's own detection ranges: being swappable exactly
-## until something would actually notice/engage you reads as "out of
-## combat" without needing a separate real combat-state flag.
-const COMBAT_LOCK_RANGE := 260.0
-
 ## Where Zone Two's ground sits along the x axis, in the same world space
 ## as Zone One -- there's no scene change/loading screen, just a big gap
 ## between them that's only reachable via the edge transitions
@@ -60,6 +52,7 @@ func _on_character_created(player_combatant: Combatant) -> void:
 ## confirms.
 func _start_game(party: PartyState) -> void:
 	_party = party
+	CombatBody2D.active_party_state = _party
 	_build_zone_one()
 	_build_zone_two()
 
@@ -93,6 +86,10 @@ func _default_companion() -> Combatant:
 	return Combatant.from_class("cleric", 1)
 
 
+func _process(delta: float) -> void:
+	_party.tick_combat_state(delta)
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("swap_character"):
 		_try_swap_character()
@@ -100,11 +97,29 @@ func _unhandled_input(event: InputEvent) -> void:
 		SaveSystem.save_party(_party)
 	elif event.is_action_pressed("quickload") and SaveSystem.has_save():
 		get_tree().reload_current_scene()
+	elif event.is_action_pressed("companion_engage"):
+		_set_companion_command("engage")
+	elif event.is_action_pressed("companion_assist"):
+		_set_companion_command("assist")
+	elif event.is_action_pressed("companion_defend"):
+		_set_companion_command("defend")
+	elif event.is_action_pressed("companion_recall"):
+		_set_companion_command("recall")
+	elif event.is_action_pressed("companion_hold"):
+		_set_companion_command("hold_position")
 
 
-## Cycles which party member is directly controlled, unless a living enemy
-## is near enough to the currently controlled one to count as "in combat"
-## -- DESIGN.md's "swappable outside combat only, locked once a fight
+## DESIGN.md's companion commands -- how you issue them is still TBD, so
+## this pass just binds each to its own input action (keys 6-0). See
+## PartyMember2D.set_command().
+func _set_companion_command(cmd: String) -> void:
+	for member in _party_bodies:
+		member.set_command(cmd)
+
+
+## Cycles which party member is directly controlled, unless the shared
+## DESIGN.md combat-engagement state (PartyState.is_in_combat()) is
+## currently active -- "swappable outside combat only, locked once a fight
 ## starts". Moves the camera and the talent screen's subject along with
 ## control; TalentScreen.refresh() already rebuilds everything from
 ## whatever `combatant` it's pointed at, so just reassigning it is enough.
@@ -112,7 +127,7 @@ func _try_swap_character() -> void:
 	if _party_bodies.size() < 2:
 		return
 	var current := _controlled_member()
-	if current == null or _is_in_combat(current):
+	if current == null or _party.is_in_combat():
 		return
 	var idx := _party_bodies.find(current)
 	var next: PartyMember2D = _party_bodies[(idx + 1) % _party_bodies.size()]
@@ -131,16 +146,6 @@ func _controlled_member() -> PartyMember2D:
 		if member.controlled:
 			return member
 	return null
-
-
-func _is_in_combat(member: PartyMember2D) -> bool:
-	for node in get_tree().get_nodes_in_group("enemy"):
-		var enemy := node as CombatBody2D
-		if enemy == null or not enemy.combatant.is_alive():
-			continue
-		if member.global_position.distance_to(enemy.global_position) <= COMBAT_LOCK_RANGE:
-			return true
-	return false
 
 
 ## Two platforms with an actual gap between them (a 200px-wide, 400px-deep

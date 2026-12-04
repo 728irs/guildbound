@@ -343,6 +343,16 @@ func knockback_resistance() -> float:
 	return clampf(base + float(_stat_bonus("knockback_resistance")) / 100.0, 0.0, 1.0)
 
 
+## DESIGN.md's Combat engagement and AI: "a tank-path's damage generates
+## 300% threat relative to normal... which paths count as 'tank' is a
+## specialization property, not an armor property" -- that assignment is
+## explicitly undecided per DESIGN.md itself (a content/balance call, not
+## a coding one), so GameDB.TANK_PATHS is empty until it's populated and
+## this returns 1.0 for every path until then.
+func threat_multiplier() -> float:
+	return 3.0 if archetype_id in GameDB.TANK_PATHS else 1.0
+
+
 func gain_xp(amount: int) -> void:
 	xp += amount
 	while level < GameDB.level_cap() and xp >= _xp_to_reach(level + 1):

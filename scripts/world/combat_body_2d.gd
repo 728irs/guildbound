@@ -14,6 +14,15 @@ const DEFAULT_BODY_SIZE := Vector2(28, 44)
 ## are themselves explicitly illustrative, not tuned, so this is too.
 const KNOCKBACK_FRICTION := 900.0
 
+## The one shared DESIGN.md "combat engagement" state (both party members
+## share it) -- set once by GameWorld at game start. There's only ever one
+## PartyState alive at a time (no multiplayer, no nested worlds), so this
+## ambient class-level pointer (same spirit as GameDB's own static-everything
+## singleton) avoids threading a reference through every body's constructor.
+## Null in any context that never starts a real game (tests), which every
+## call site below already guards for.
+static var active_party_state: PartyState = null
+
 var combatant: Combatant
 var team: String = "party"      # "party" or "enemy" -- hits only land across teams
 var body_color: Color = Color.WHITE
@@ -83,6 +92,12 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 		return
 	combatant.spend_mp(int(skill["mp_cost"]))
 	combatant.start_cooldown(skill["id"], float(skill["cooldown"]))
+	## DESIGN.md's Combat engagement and AI: an actual attack attempt is
+	## one of the three ways "combat begins" -- covers both "you attack"
+	## (a party member swinging) and "an enemy actively targets you" (an
+	## Enemy2D swinging at the party), since both flow through here.
+	if kind != "buff" and active_party_state != null:
+		active_party_state.on_engagement_trigger()
 	if kind == "buff":
 		return
 
@@ -99,11 +114,28 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 			continue
 		if kind == "heal":
 			if target.team == team:
+				var before_hp := target.combatant.current_hp
 				CombatMath.resolve_heal(combatant, skill, target.combatant)
 				target.queue_redraw()
+				var effective_heal := target.combatant.current_hp - before_hp
+				_credit_heal_threat(effective_heal)
 		elif target.team != team:
 			target.receive_hit(combatant, skill, self)
 	hitbox.monitoring = false
+
+
+## DESIGN.md's "effective healing generates 50% threat, overheal zero" --
+## `effective_heal` is already overheal-free (current_hp's own clamp).
+## Threat only exists on Enemy2D (world layer, not Combatant), so this
+## credits every living enemy the party is currently fighting; there's no
+## broader aggro-group concept yet than "every enemy in the 'enemy' group".
+func _credit_heal_threat(effective_heal: int) -> void:
+	if effective_heal <= 0:
+		return
+	for node in get_tree().get_nodes_in_group("enemy"):
+		var enemy := node as Enemy2D
+		if enemy != null and enemy.combatant.is_alive():
+			enemy.add_heal_threat(self, effective_heal)
 
 
 ## Resizes `hitbox`'s (sole) collision shape to the skill's declared
@@ -122,8 +154,18 @@ func _fit_hitbox_to_skill(hitbox: Area2D, skill: Dictionary) -> void:
 ## default) from anywhere that doesn't have the attacking body handy;
 ## that hit just can't physically displace this one.
 func receive_hit(attacker: Combatant, skill: Dictionary, attacker_body: CombatBody2D = null) -> void:
+	var before_hp := combatant.current_hp
 	CombatMath.resolve_damage(attacker, skill, combatant)
 	_apply_pending_knockback(attacker_body)
+	if team == "party" and active_party_state != null:
+		## DESIGN.md's "exits automatically 5 seconds after taking a hit" --
+		## fires on the attempt landing here at all (dodge/block/parry/
+		## invincible or not), since "an enemy actively targets you" is
+		## itself one of the three ways combat begins, separate from
+		## whether the hit actually connected -- see PartyState.on_hit_taken().
+		active_party_state.on_hit_taken()
+	elif team == "enemy" and attacker_body != null and self is Enemy2D:
+		(self as Enemy2D).add_threat(attacker_body, float(before_hp - combatant.current_hp) * attacker.threat_multiplier())
 	queue_redraw()
 	if not combatant.is_alive():
 		_on_death()

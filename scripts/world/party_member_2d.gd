@@ -16,8 +16,17 @@ const CATCH_UP_SPEED := 240.0
 const SPEED := 220.0
 const JUMP_VELOCITY := -420.0
 const SKILL_ACTIONS := ["skill_1", "skill_2", "skill_3", "skill_4"]
+## DESIGN.md's Companions: the five always-available commands. The detailed
+## AI decision tree beyond these, and how deep an eventual tactic editor
+## goes, are explicitly still TBD -- see DESIGN.md's Needs reconciliation
+## for how each is interpreted here absent any target-selection UI.
+const COMMANDS := ["engage", "assist", "defend", "recall", "hold_position"]
+## DESIGN.md's "Defend (prioritize protecting the party)" keeps this member
+## closer to the player than the normal leash while it's in that mode.
+const DEFEND_LEASH_DISTANCE := 90.0
 
 var controlled: bool = false
+var command: String = "engage"
 
 @onready var attack_hitbox: Area2D = $AttackHitbox
 
@@ -48,6 +57,17 @@ func _apply_controlled_state() -> void:
 
 func award_xp(amount: int) -> void:
 	combatant.gain_xp(amount)
+
+
+## DESIGN.md's companion commands -- how you issue them is still TBD (see
+## DESIGN.md's Needs reconciliation); GameWorld currently binds each to an
+## input action. Applied to every party member (not just whichever is
+## currently AI-controlled) so whichever one becomes AI-controlled later,
+## via a swap, uses the most recently issued command rather than whatever
+## was last set on it specifically.
+func set_command(cmd: String) -> void:
+	if COMMANDS.has(cmd):
+		command = cmd
 
 
 func _update_behavior(delta: float) -> void:
@@ -104,17 +124,78 @@ func _update_ai_behavior(_delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 
-	var enemy := _nearest_enemy()
+	match command:
+		"recall":
+			_stick_close_to_player(player, dist_to_player, GameDB.companion_leash_distance())
+			return
+		"hold_position":
+			_hold_position()
+			return
+		"defend":
+			if _try_heal_player(player):
+				return
+			var enemy := _nearest_enemy()
+			if enemy != null and dist_to_player <= DEFEND_LEASH_DISTANCE:
+				_fight(enemy)
+				return
+			_stick_close_to_player(player, dist_to_player, DEFEND_LEASH_DISTANCE)
+			return
+
+	var enemy := _choose_enemy_for_command(player)
 	if enemy != null:
 		_fight(enemy)
 		return
+	_stick_close_to_player(player, dist_to_player, GameDB.companion_leash_distance())
 
-	if dist_to_player > GameDB.companion_leash_distance():
+
+func _stick_close_to_player(player: CombatBody2D, dist_to_player: float, leash: float) -> void:
+	if dist_to_player > leash:
 		var dir: float = signf(player.global_position.x - global_position.x)
 		facing = signi(dir) if dir != 0 else facing
 		velocity.x = dir * CATCH_UP_SPEED
 	else:
 		velocity.x = 0
+
+
+## "Hold Position": doesn't chase anything, just auto-attacks whatever's
+## already in range -- unlike the default "engage" (via _fight(), which
+## also walks toward an out-of-range target).
+func _hold_position() -> void:
+	var enemy := _nearest_enemy()
+	if enemy == null:
+		velocity.x = 0
+		return
+	var atk_range: float = float(combatant.basic_attack()["range"])
+	if global_position.distance_to(enemy.global_position) <= atk_range:
+		_fight(enemy)
+	else:
+		velocity.x = 0
+
+
+## "Engage" (attack a *selected* enemy) degrades to this member's own
+## nearest-enemy default -- there's no target-selection UI yet to pick a
+## specific one. "Assist" attacks whatever the controlled player would
+## itself fight (their own nearest-enemy-in-range).
+func _choose_enemy_for_command(player: CombatBody2D) -> CombatBody2D:
+	if command == "assist" and player is PartyMember2D:
+		return (player as PartyMember2D)._nearest_enemy()
+	return _nearest_enemy()
+
+
+## "Defend (prioritize protecting the party)": heals the player instead of
+## fighting once they're hurt enough to be worth it, if this member has
+## learned a heal-kind skill in range. Returns true (whether or not the
+## cast actually goes through -- MP/cooldown) so the caller doesn't also
+## try to fight this tick.
+func _try_heal_player(player: CombatBody2D) -> bool:
+	if float(player.combatant.current_hp) / float(maxi(1, player.combatant.max_hp())) >= 0.5:
+		return false
+	for skill in combatant.learned_skills().values():
+		if skill.get("kind", "") == "heal" and combatant.can_use_skill(skill) and global_position.distance_to(player.global_position) <= float(skill.get("range", 48)):
+			velocity.x = 0
+			_perform_attack(skill, attack_hitbox)
+			return true
+	return false
 
 
 func _fight(enemy: CombatBody2D) -> void:
@@ -159,6 +240,8 @@ func receive_hit(attacker: Combatant, skill: Dictionary, attacker_body: CombatBo
 	else:
 		CombatMath.resolve_damage(attacker, skill, combatant)
 	_apply_pending_knockback(attacker_body)
+	if active_party_state != null:
+		active_party_state.on_hit_taken()
 	queue_redraw()
 	if not combatant.is_alive():
 		_on_death()

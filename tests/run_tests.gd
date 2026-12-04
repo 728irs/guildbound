@@ -899,3 +899,54 @@ func test_elite_gets_halved_cc_duration_instead_of_immunity() -> void:
 	elite.tick_statuses(5.5)
 	check(not elite.is_controlled("root"), "a 10s Root is halved to 5s on an elite, so it's expired by 5.5s")
 	GameDB.monsters.erase("_test_elite_cc")
+
+
+# --------------------------------------------------- Combat engagement (Phase 7)
+
+func test_engagement_trigger_starts_combat_and_arms_the_grace_window() -> void:
+	var p := PartyState.new()
+	check(not p.is_in_combat(), "a fresh PartyState starts out of combat")
+	p.on_engagement_trigger()
+	check(p.is_in_combat(), "an engagement trigger (attack/hit/targeted) starts combat")
+
+
+func test_only_taking_a_hit_keeps_combat_going_not_attacking_again() -> void:
+	var p := PartyState.new()
+	p.on_engagement_trigger()
+	p.tick_combat_state(4.9)
+	check(p.is_in_combat(), "still inside the 5-second grace window")
+	# Attacking again (or being targeted again) must NOT re-arm the window --
+	# DESIGN.md explicitly warns against a "seconds since your last attack"
+	# timer. Simulate 4.9s elapsing twice in a row with only engagement
+	# triggers (never a taken hit) in between.
+	p.on_engagement_trigger()
+	p.tick_combat_state(4.9)
+	check(not p.is_in_combat(), "repeated attacks alone can't keep extending the window past 5s total")
+
+
+func test_taking_a_hit_resets_the_five_second_window() -> void:
+	var p := PartyState.new()
+	p.on_engagement_trigger()
+	p.tick_combat_state(4.9)
+	p.on_hit_taken()
+	p.tick_combat_state(4.9)
+	check(p.is_in_combat(), "taking a hit resets the countdown, unlike attacking again")
+	p.tick_combat_state(0.2)
+	check(not p.is_in_combat(), "combat finally exits 5s after that last taken hit")
+
+
+func test_boss_lock_keeps_combat_active_regardless_of_the_timer() -> void:
+	var p := PartyState.new()
+	p.on_hit_taken()
+	p.set_boss_locked(true)
+	p.tick_combat_state(100.0)
+	check(p.is_in_combat(), "a boss lock overrides the 5-second no-hit-taken exit")
+	p.set_boss_locked(false)
+	p.tick_combat_state(100.0)
+	check(not p.is_in_combat(), "unlocking lets the timer resume and expire normally")
+
+
+func test_threat_multiplier_is_neutral_until_a_tank_path_is_designated() -> void:
+	var c := Combatant.from_class("warrior", 10)
+	c.archetype_id = "fighter"
+	check(c.threat_multiplier() == 1.0, "GameDB.TANK_PATHS is empty, so no path gets the 300%% multiplier yet")
