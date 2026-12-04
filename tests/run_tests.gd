@@ -657,6 +657,11 @@ func test_vulnerability_increases_damage_taken() -> void:
 	for i in 40:
 		plain.current_hp = plain.max_hp()
 		vulnerable.current_hp = vulnerable.max_hp()
+		# Post-hit invincibility (Phase 6) would otherwise make every swing
+		# after the first whiff regardless of Vulnerability, since neither
+		# target ever gets a chance to tick it back down between iterations.
+		plain._invincible_remaining = 0.0
+		vulnerable._invincible_remaining = 0.0
 		plain_total += CombatMath.resolve_damage(attacker, skill, plain)
 		vulnerable_total += CombatMath.resolve_damage(attacker, skill, vulnerable)
 	check(vulnerable_total > plain_total, "Vulnerability's damage_taken bonus increases total damage dealt")
@@ -695,6 +700,7 @@ func test_blind_sometimes_causes_the_attacker_to_miss_entirely() -> void:
 	var saw_a_hit := false
 	for i in 200:
 		defender.current_hp = defender.max_hp()
+		defender._invincible_remaining = 0.0   # see the Vulnerability test above
 		if CombatMath.resolve_damage(attacker, skill, defender) == 0:
 			saw_a_miss = true
 		else:
@@ -709,3 +715,187 @@ func test_stun_and_disarm_block_attacks_but_root_does_not() -> void:
 	check(not c.is_controlled("stun") and not c.is_controlled("disarm"), "Root alone doesn't block attacks (only movement, enforced at the CombatBody2D level)")
 	c.apply_status("stun", 5.0, 0.0, "a")
 	check(c.is_controlled("stun"), "Stun blocks actions")
+
+
+# ---------------------------------------------------- Active defense (Phase 6)
+
+func test_shield_grants_passive_block_chance() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	check(not c.has_shield(), "no off_hand item at all -- no shield")
+	check(c.passive_block_chance() == 0.0, "no block chance without a shield")
+	c.equip("wooden_buckler")
+	check(c.has_shield(), "wooden_buckler is tagged kind=shield")
+	check(is_equal_approx(c.passive_block_chance(), 0.10), "base passive block is 10% with a shield equipped, per DESIGN.md's suggestion")
+
+
+func test_parry_is_exclusive_to_the_duelist_path() -> void:
+	var rogue := Combatant.from_class("rogue", 10)
+	check(not rogue.can_parry(), "no archetype picked yet")
+	rogue.archetype_id = "duelist"
+	check(rogue.can_parry(), "duelist can parry")
+	rogue.archetype_id = "mercenary"
+	check(not rogue.can_parry(), "mercenary (also dual-wield eligible) still cannot parry -- parry is duelist-only")
+	check(rogue.passive_parry_chance() == 0.0, "no parry chance once ineligible")
+
+
+func test_dodge_block_parry_cap_at_30_percent() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("evasion", 5.0, 10000.0, "a")
+	check(is_equal_approx(c.passive_dodge_chance(), 0.30), "passive dodge caps at 30% even with a huge Evasion bonus")
+
+
+func test_passive_dodge_sometimes_avoids_the_hit_entirely() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	var skill: Dictionary = attacker.basic_attack()
+	var saw_a_miss := false
+	var saw_a_hit := false
+	# A fresh defender each iteration sidesteps post-hit invincibility
+	# entirely, isolating the dodge roll itself.
+	for i in 200:
+		var defender := Combatant.from_class("warrior", 10)
+		defender.apply_status("evasion", 5.0, 10000.0, "a")
+		if CombatMath.resolve_damage(attacker, skill, defender) == 0:
+			saw_a_miss = true
+		else:
+			saw_a_hit = true
+	check(saw_a_miss and saw_a_hit, "passive dodge (capped at 30%) sometimes avoids the hit, sometimes doesn't")
+
+
+func test_passive_block_fully_negates_an_eligible_physical_hit() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	var saw_a_miss := false
+	var saw_a_hit := false
+	for i in 200:
+		var defender := Combatant.from_class("warrior", 10)
+		defender.equip("wooden_buckler")
+		var skill: Dictionary = attacker.basic_attack()
+		if CombatMath.resolve_damage(attacker, skill, defender) == 0:
+			saw_a_miss = true
+		else:
+			saw_a_hit = true
+	check(saw_a_miss and saw_a_hit, "a shield's passive block (10%) sometimes fully negates the hit")
+
+
+func test_immunity_and_invincibility_fully_negate_damage() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	var defender := Combatant.from_class("warrior", 10)
+	defender.apply_status("immunity", 5.0, 0.0, "a")
+	var skill: Dictionary = attacker.basic_attack()
+	check(CombatMath.resolve_damage(attacker, skill, defender) == 0, "Immunity fully negates damage")
+	defender.remove_status("immunity")
+	check(CombatMath.resolve_damage(attacker, skill, defender) > 0, "immunity gone, the next hit lands and starts invincibility")
+	check(defender.is_invincible(), "post-hit invincibility is now active")
+	check(CombatMath.resolve_damage(attacker, skill, defender) == 0, "a second hit within the invincibility window is fully negated")
+	defender.tick_statuses(1.1)
+	check(not defender.is_invincible(), "invincibility window (~1s) has elapsed")
+	check(CombatMath.resolve_damage(attacker, skill, defender) > 0, "hits land normally again once invincibility expires")
+
+
+# --------------------------------------------- Knockback & stagger (Phase 6)
+
+func test_landing_a_physical_hit_applies_hitstun_and_rolls_knockback() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	attacker.equip("iron_sword")   # one_handed_sword -> "medium" impact
+	var defender := Combatant.from_class("mage", 10)   # archetype_id "" -> 0% knockback_resistance
+	check(not defender.is_hitstunned(), "no hitstun before being hit")
+	var skill: Dictionary = attacker.basic_attack()
+	CombatMath.resolve_damage(attacker, skill, defender)
+	check(defender.is_hitstunned(), "a landed medium-impact hit applies hitstun")
+	check(defender.consume_pending_knockback() == "medium", "0%% knockback_resistance means the hit always also queues an actual knockback")
+	check(defender.consume_pending_knockback() == "", "consuming the pending knockback clears it")
+
+
+func test_magic_skills_never_cause_knockback() -> void:
+	var attacker := Combatant.from_class("mage", 10)
+	attacker.equip("oak_staff")   # mage_staff has no impact tier at all
+	var defender := Combatant.from_class("mage", 10)
+	var skill: Dictionary = {"id": "bolt", "kind": "magic", "power": 1.0}
+	CombatMath.resolve_damage(attacker, skill, defender)
+	check(not defender.is_hitstunned(), "a magic skill never applies hitstun/knockback")
+	check(defender.consume_pending_knockback() == "", "no pending knockback from a magic hit")
+
+
+func test_monster_tier_drives_knockback_resistance_and_elite_stagger_gain() -> void:
+	var boss_def := {
+		"id": "_test_boss", "name": "Test Boss", "level": 10, "tier": "boss",
+		"base_stats": {"hp": 500, "mp": 0, "atk": 20, "def": 20, "mag": 1, "mdf": 1},
+		"xp_yield": 0,
+		"basic_attack": {"id": "smash", "name": "Smash", "kind": "melee", "power": 1.0, "mp_cost": 0, "cooldown": 1.0, "range": 40},
+	}
+	GameDB.monsters["_test_boss"] = boss_def
+	var boss := Combatant.from_monster("_test_boss")
+	check(boss.knockback_resistance() == 1.0, "a boss-tier monster is immune to knockback displacement")
+	boss.receive_knockback("heavy")
+	check(boss.is_hitstunned(), "hitstun still applies even when the knockback roll itself is resisted")
+	check(boss.consume_pending_knockback() == "", "a boss never actually queues a physical displacement")
+	GameDB.monsters.erase("_test_boss")
+
+
+func _make_elite(id: String) -> Combatant:
+	var def := {
+		"id": id, "name": "Test Elite", "level": 10, "tier": "elite",
+		"base_stats": {"hp": 500, "mp": 0, "atk": 20, "def": 5, "mag": 1, "mdf": 1},
+		"xp_yield": 0,
+		"basic_attack": {"id": "smash", "name": "Smash", "kind": "melee", "power": 1.0, "mp_cost": 0, "cooldown": 1.0, "range": 40},
+	}
+	GameDB.monsters[id] = def
+	return Combatant.from_monster(id)
+
+
+func test_stagger_meter_builds_and_triggers_bonus_damage_then_immunity() -> void:
+	var boss_def := {
+		"id": "_test_boss_stagger", "name": "Test Boss", "level": 10, "tier": "boss",
+		"base_stats": {"hp": 500, "mp": 0, "atk": 20, "def": 20, "mag": 1, "mdf": 1},
+		"xp_yield": 0,
+		"basic_attack": {"id": "smash", "name": "Smash", "kind": "melee", "power": 1.0, "mp_cost": 0, "cooldown": 1.0, "range": 40},
+	}
+	GameDB.monsters["_test_boss_stagger"] = boss_def
+	var boss := Combatant.from_monster("_test_boss_stagger")
+	check(not boss.is_staggered(), "not staggered to start")
+	boss.add_stagger(50.0)
+	check(not boss.is_staggered(), "50 stagger alone doesn't trigger the 100%% threshold")
+	boss.add_stagger(50.0)
+	check(boss.is_staggered(), "reaching 100%% triggers the staggered window")
+	check(boss.stagger_damage_multiplier() == 1.20, "staggered targets take +20%% damage")
+	boss.tick_statuses(5.1)
+	check(not boss.is_staggered(), "the 5-second staggered window has elapsed")
+	boss.add_stagger(100.0)
+	check(not boss.is_staggered(), "stagger gains are ignored during the post-stagger immunity window")
+	GameDB.monsters.erase("_test_boss_stagger")
+
+
+func test_elite_stagger_gain_is_halved() -> void:
+	var elite := _make_elite("_test_elite_half")
+	elite.add_stagger(100.0)
+	check(not elite.is_staggered(), "elites only gain half of a normal stagger contribution, so 100 isn't enough by itself")
+	elite.add_stagger(100.0)
+	check(elite.is_staggered(), "two 100-magnitude contributions (50 effective each) do reach the 100%% threshold")
+	GameDB.monsters.erase("_test_elite_half")
+
+
+func test_bosses_are_immune_to_hard_cc_but_it_feeds_the_stagger_meter() -> void:
+	var boss_def := {
+		"id": "_test_boss_cc", "name": "Test Boss", "level": 10, "tier": "boss",
+		"base_stats": {"hp": 500, "mp": 0, "atk": 20, "def": 20, "mag": 1, "mdf": 1},
+		"xp_yield": 0,
+		"basic_attack": {"id": "smash", "name": "Smash", "kind": "melee", "power": 1.0, "mp_cost": 0, "cooldown": 1.0, "range": 40},
+	}
+	GameDB.monsters["_test_boss_cc"] = boss_def
+	var boss := Combatant.from_monster("_test_boss_cc")
+	boss.apply_status("stun", 5.0, 0.0, "a")
+	check(not boss.is_controlled("stun"), "a boss is immune to Stun (a hard-CC control verb)")
+	boss.apply_status("root", 5.0, 0.0, "a")
+	check(not boss.is_controlled("root"), "a boss is immune to Root too")
+	for i in 8:
+		boss.apply_status("fear", 5.0, 0.0, "a")
+	check(boss.is_staggered(), "enough blocked hard-CC applications (10 stagger each) feed the meter to 100%%")
+	GameDB.monsters.erase("_test_boss_cc")
+
+
+func test_elite_gets_halved_cc_duration_instead_of_immunity() -> void:
+	var elite := _make_elite("_test_elite_cc")
+	elite.apply_status("root", 10.0, 0.0, "a")
+	check(elite.is_controlled("root"), "elites aren't immune to hard CC, just reduced duration")
+	elite.tick_statuses(5.5)
+	check(not elite.is_controlled("root"), "a 10s Root is halved to 5s on an elite, so it's expired by 5.5s")
+	GameDB.monsters.erase("_test_elite_cc")

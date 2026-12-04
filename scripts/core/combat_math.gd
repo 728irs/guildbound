@@ -21,11 +21,17 @@ static func _mitigation_k(attacker_level: int) -> float:
 ## `damage_after_defense = raw_damage * (1 - passive_DR)`. A random roll
 ## against the attacker's crit_chance() (plus the defender's Exposed
 ## status, if any) can multiply by crit_multiplier(); the defender's
-## Vulnerability status then scales the total up. Minimum 1 damage on any
-## hit this is even called for (avoidance -- block/dodge/parry -- isn't
-## implemented yet, so every call here is already a "successful hit" per
-## DESIGN.md's wording) unless the attacker is Blinded, which can miss
-## entirely first.
+## Vulnerability status and its own stagger-window bonus then scale the
+## total up. Minimum 1 damage on any hit that gets this far.
+##
+## DESIGN.md's "suggested incoming-hit resolution order": immunity, then
+## dodge, then parry or shield block, then defense mitigation, then final
+## HP damage -- post-hit invincibility is folded in right after immunity,
+## since it's the same "fully negate, no further rolls" shape. The
+## attacker can also simply miss first if Blinded. A hit that gets past
+## all of that starts the defender's own post-hit invincibility window
+## and, for a physical hit, rolls knockback/hitstun -- DESIGN.md's
+## Knockback, stagger, and interrupts.
 ##
 ## `skill["kind"] == "magic"` uses MAG against MDEF; every other kind
 ## (melee/ranged) uses ATK against PDEF. DESIGN.md's Arcane/Fire/Frost/
@@ -33,11 +39,25 @@ static func _mitigation_k(attacker_level: int) -> float:
 ## per-element defense stat, so lumping every magic skill under MDEF here
 ## is already correct -- what's still missing is enemy-side per-element
 ## resistances/weaknesses and a "true damage ignores defense" type, both
-## still open (see DESIGN.md's Open Questions).
+## still open (see DESIGN.md's Open Questions). Avoidance (dodge/block/
+## parry) and knockback are likewise physical-only here, matching
+## DESIGN.md's "magical blocking only applies where a specific ability
+## says so" and "magical-attack impact is determined per individual
+## skill" -- neither of which any skill opts into yet.
 static func resolve_damage(attacker: Combatant, skill: Dictionary, defender: Combatant) -> int:
 	if attacker.has_status("blind") and randf() < _blind_miss_chance():
 		return 0
+	if defender.is_controlled("immunity") or defender.is_invincible():
+		return 0
 	var is_magic: bool = skill.get("kind", "") == "magic"
+	if randf() < defender.passive_dodge_chance():
+		return 0
+	if not is_magic:
+		if defender.has_shield():
+			if randf() < defender.passive_block_chance():
+				return 0
+		elif randf() < defender.passive_parry_chance():
+			return 0
 	var atk: int = attacker.stat("mag" if is_magic else "atk")
 	var defense: int = defender.stat("mdf" if is_magic else "def")
 	var raw: float = atk * float(skill.get("power", 1.0))
@@ -47,8 +67,29 @@ static func resolve_damage(attacker: Combatant, skill: Dictionary, defender: Com
 	if randf() < crit_chance:
 		mitigated *= attacker.crit_multiplier()
 	mitigated *= 1.0 + defender.status_magnitude("vulnerability") / 100.0
+	mitigated *= defender.stagger_damage_multiplier()
 	var final_damage: int = maxi(1, int(round(mitigated)))
-	return defender.take_damage(final_damage)
+	var dealt := defender.take_damage(final_damage)
+	defender.start_invincibility()
+	if not is_magic:
+		var impact := _impact_tier(attacker, skill)
+		if impact != "":
+			defender.receive_knockback(impact)
+	return dealt
+
+
+## The attacking weapon's impact tier for knockback/hitstun purposes
+## (DESIGN.md's Impact table): a skill can declare its own "impact"
+## directly (no skill does yet -- this is the hook a monster's basic
+## attack or a future ability would use), otherwise it falls back to
+## whatever's in the attacker's main hand (GameDB.weapon_category_def()'s
+## own "impact" field -- magic implements like Wand/Staff have none, nor
+## does an unarmed/unequipped attacker, so those simply cause no
+## knockback/hitstun at all).
+static func _impact_tier(attacker: Combatant, skill: Dictionary) -> String:
+	if skill.has("impact"):
+		return String(skill["impact"])
+	return String(attacker.weapon_category("main_hand").get("impact", ""))
 
 
 ## DESIGN.md's Status effects table lists Blind as a control effect but
@@ -76,6 +117,7 @@ static func resolve_dot_tick(source_atk: int, source_mag: int, source_level: int
 	if randf() < crit_chance:
 		mitigated *= source_crit_mult
 	mitigated *= 1.0 + defender.status_magnitude("vulnerability") / 100.0
+	mitigated *= defender.stagger_damage_multiplier()
 	var final_damage: int = maxi(1, int(round(mitigated)))
 	return defender.take_damage(final_damage)
 

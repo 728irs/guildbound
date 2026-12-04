@@ -24,6 +24,16 @@ const STATUS_STACKING: Array[String] = ["refresh", "intensity"]
 const STATUS_CONTROLS: Array[String] = [
 	"stun", "root", "slow", "silence", "disarm", "fear", "blind", "taunt", "sleep", "immunity",
 ]
+## DESIGN.md's Knockback/stagger notes: "bosses are generally immune to
+## root/freeze/stun/fear/sleep and usually immune to slow/silence too...
+## taunt immunity decided per-encounter". Taunt is deliberately left out
+## (its immunity is a per-encounter authoring decision, not a blanket
+## rule) and "usually" for slow/silence is simplified to "always", since
+## modeling per-ability exceptions needs content this pass doesn't have.
+## Mini-bosses get the same list as bosses -- DESIGN.md's Enemy tier
+## table lists mini-boss stagger as merely "Conditional" (same as Boss),
+## not spelling out separate CC immunity, so this pass treats them alike.
+const BOSS_IMMUNE_CONTROLS: Array[String] = ["stun", "root", "fear", "sleep", "slow", "silence"]
 ## Stats a Debuff/Buff-category status effect's "stat" field may name.
 ## Deliberately a *separate* vocabulary from DUMP_STAT_KEYS: items and
 ## talent-tree nodes only ever grant the six core/derived combat stats, so
@@ -37,6 +47,31 @@ const STATUS_STAT_KEYS: Array[String] = [
 	"mp_regen", "hp_regen_flat", "mp_regen_flat", "barrier", "dodge_chance",
 	"knockback_resistance",
 ]
+## DESIGN.md's Knockback, stagger, and interrupts: a weapon category's
+## impact tier (its "impact" field, when it has one at all -- magic
+## implements like Wand/Scepter/Mage Staff don't, since "magical-attack
+## impact is determined per individual skill, not weapon table", and no
+## skill specifies one yet) and the initial-hitstun seconds that tier
+## inflicts on a landed hit.
+const IMPACT_TIERS: Array[String] = ["light", "medium", "heavy"]
+const IMPACT_HITSTUN: Dictionary = {"light": 0.10, "medium": 0.20, "heavy": 0.35}
+## DESIGN.md explicitly calls its own 14/32/65 reference numbers
+## "illustrative relative distances", not fixed world-unit requirements --
+## these px/sec knockback-impulse speeds (that scale, x10) are a
+## placeholder standing in for real tuning, same spirit as CombatMath's
+## mitigation K.
+const IMPACT_KNOCKBACK_SPEED: Dictionary = {"light": 140.0, "medium": 320.0, "heavy": 650.0}
+## A monster's size/rank bracket (DESIGN.md's Knockback/stagger Enemy
+## tier table) -- drives how much knockback/stagger it takes and whether
+## it uses the boss/elite stagger-meter mechanic at all. Monsters default
+## to "standard" (GameDB.monster_tier()) when their data omits this.
+const MONSTER_TIERS: Array[String] = ["standard", "large", "elite", "mini_boss", "boss"]
+## DESIGN.md's Active defense: avoidance rolls that need a shield (block)
+## are gated on the off_hand item actually being one, not just occupying
+## the slot -- a Mage's arcane focus or a Rogue's off-hand dagger isn't a
+## shield. The only kind defined so far; more (ammo pouch, focus, ...)
+## can join later without any existing data needing to change.
+const ITEM_KINDS: Array[String] = ["shield"]
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
 ## The slot *type* an item's own "slot" field may declare -- DESIGN.md's
 ## Equipment & Appearance slot table (13 standard types; "ring" covers
@@ -61,6 +96,7 @@ static var monsters: Dictionary = {}      # id -> monster dict
 static var items: Dictionary = {}         # id -> item dict
 static var weapon_categories: Dictionary = {}   # id -> weapon category dict
 static var status_effects: Dictionary = {}      # id -> status effect dict
+static var knockback_resistance: Dictionary = {}    # path (archetype) id -> fraction, Lv10 value
 static var progression: Dictionary = {}
 static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
 
@@ -79,6 +115,7 @@ static func ensure_loaded() -> void:
 		weapon_categories[w["id"]] = w
 	for s in _load("status_effects.json")["status_effects"]:
 		status_effects[s["id"]] = s
+	knockback_resistance = _load("knockback_resistance.json")["knockback_resistance"]
 	progression = _load("progression.json")
 	appearance = _load("appearance.json")
 
@@ -136,6 +173,24 @@ static func status_effect_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(status_effects.has(id), "Unknown status effect: " + id)
 	return status_effects[id]
+
+
+## DESIGN.md's Active defense knockback-resistance table -- the flat
+## Lv10/archetype-tier value for `path_id` (e.g. "knight" -> 0.80), or
+## 0.0 if `path_id` is "" (no archetype picked yet) or unrecognized.
+## Base-job (pre-level-10) values are explicitly undecided per DESIGN.md,
+## so 0.0 doubles as that placeholder too -- see Combatant.knockback_
+## resistance() and DESIGN.md's Needs reconciliation notes.
+static func knockback_resistance_for(path_id: String) -> float:
+	ensure_loaded()
+	return float(knockback_resistance.get(path_id, 0.0))
+
+
+## A monster's DESIGN.md Enemy tier bracket -- "standard" if its data
+## doesn't say otherwise (every monster in data/monsters.json today is a
+## small/standard trash mob, so none of them need to say so explicitly).
+static func monster_tier(monster_id: String) -> String:
+	return String(monster(monster_id).get("tier", "standard"))
 
 
 ## Which item (if any) `monster_id` actually drops this time -- each loot
@@ -262,10 +317,18 @@ static func validate() -> Array[String]:
 		_validate_item(errors, id, items[id])
 	for id in status_effects:
 		_validate_status_effect(errors, id, status_effects[id])
+	_validate_knockback_resistance(errors)
 	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
 		errors.append("progression: unlock levels must strictly increase up to the level cap")
 	_validate_appearance(errors)
 	return errors
+
+
+static func _validate_knockback_resistance(errors: Array[String]) -> void:
+	for path_id in knockback_resistance:
+		var value: float = float(knockback_resistance[path_id])
+		if value < 0.0 or value > 1.0:
+			errors.append("knockback_resistance: %s must be between 0 and 1, got %f" % [path_id, value])
 
 
 ## Each appearance category needs at least one entry, no duplicate ids
@@ -298,11 +361,15 @@ static func _validate_weapon_categories(errors: Array[String]) -> void:
 			errors.append("weapon category %s: hands must be 1 or 2" % id)
 		if float(w.get("base_interval", -1.0)) <= 0.0:
 			errors.append("weapon category %s: base_interval must be positive" % id)
+		if w.has("impact") and not IMPACT_TIERS.has(w["impact"]):
+			errors.append("weapon category %s: unknown impact tier %s" % [id, w["impact"]])
 
 
 static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:
 	if not ITEM_SLOT_TYPES.has(item.get("slot", "")):
 		errors.append("%s: item has an unknown slot %s" % [id, item.get("slot", "<missing>")])
+	if item.has("kind") and not ITEM_KINDS.has(item["kind"]):
+		errors.append("%s: unknown item kind %s" % [id, item["kind"]])
 	for stat in item.get("bonuses", {}):
 		if not DUMP_STAT_KEYS.has(stat):
 			errors.append("%s: item bonus has an unknown stat %s" % [id, stat])
@@ -428,3 +495,5 @@ static func _validate_combatant_kit(errors: Array[String], id: String, c: Dictio
 		_validate_skill(errors, "%s basic_attack" % id, c["basic_attack"])
 		if int(c["basic_attack"].get("mp_cost", -1)) != 0:
 			errors.append("%s: basic_attack must cost 0 MP (it's mashable)" % id)
+	if c.has("tier") and not MONSTER_TIERS.has(c["tier"]):
+		errors.append("%s: unknown tier %s" % [id, c["tier"]])

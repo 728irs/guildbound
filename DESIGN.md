@@ -985,9 +985,48 @@ than assuming the doc and code already agree:
   mitigation K; no status icon/duration/stack UI exists; elite/boss
   resistance and immunity lists plus any diminishing-returns formula are
   still TBD per the table's own notes.
-* **No knockback/stagger, no block/dodge/parry** exist yet -- avoidance
-  (dodge/block/parry) isn't implemented, so every `resolve_damage()`
-  call is treated as an already-successful, non-immune hit.
+* ~~No knockback/stagger, no block/dodge/parry~~ **Done, with real
+  scope limits.** `CombatMath.resolve_damage()` now follows DESIGN.md's
+  "suggested incoming-hit resolution order": Immunity and post-hit
+  invincibility fully negate first, then a passive dodge roll
+  (`Combatant.passive_dodge_chance()`, capped 30%), then shield block or
+  Duelist-only parry for a non-magic hit (`has_shield()`/`can_parry()`/
+  `passive_block_chance()`/`passive_parry_chance()`, each capped 30%,
+  block taking priority when both a shield and parry eligibility are
+  present -- DESIGN.md doesn't say which wins, so that's this pass's own
+  placeholder choice), then the existing mitigation/crit/Vulnerability
+  math plus a +20% stagger-window multiplier, then
+  `take_damage()`/`start_invincibility()` (~1s placeholder, exact length
+  TBD per DESIGN.md). A landed physical hit also rolls knockback/hitstun
+  from its weapon's `data/weapons.json` "impact" tier (light/medium/
+  heavy, tagged straight from the Impact table) against
+  `Combatant.knockback_resistance()` (the Lv10/archetype table in
+  `data/knockback_resistance.json`, plus a monster's Enemy-tier bracket
+  via `GameDB.monster_tier()`/`data/monsters.json`'s optional "tier"
+  field); `CombatBody2D` turns a landed knockback into an actual velocity
+  impulse (`GameDB.IMPACT_KNOCKBACK_SPEED`, explicitly illustrative like
+  DESIGN.md's own 14/32/65 reference) and gates movement/actions on
+  hitstun/stagger the same way as Stun. Boss/mini-boss tiers are immune
+  to hard CC (`GameDB.BOSS_IMMUNE_CONTROLS`) with the blocked application
+  instead feeding a stagger meter (`Combatant.add_stagger()`/
+  `is_staggered()`) that staggers at 100% for 5s (+20% damage) then
+  grants 15s of further-stagger immunity, per DESIGN.md's own "initial
+  targets (not locked)"; elites get halved CC duration and halved meter
+  gain instead of immunity, both this pass's own placeholder factors.
+  Deliberately **not** built this pass, and left open: active (player-
+  input) dodge -- only the passive roll exists, since dodge's own
+  duration/cooldown/input binding are explicitly undecided; distinct
+  Knockdown/Launch states (only knockback+hitstun exist, since those two
+  need dedicated animation/physics states this prototype doesn't have);
+  cast-interrupt (no skill in this engine has a cast time/windup at all
+  -- every skill is instant+cooldown -- so there is nothing yet for a
+  successful knockback/stun to interrupt); enemy basic attacks carrying
+  their own impact tier (monster data has no weapon items, so only
+  player/companion hits currently cause knockback -- a monster's
+  `basic_attack` skill dict *can* declare its own `"impact"` field to opt
+  in, but assigning one is a content decision this pass didn't make); and
+  any diminishing-returns formula for repeated CC on the same target
+  (still explicitly TBD per DESIGN.md itself).
 * **No threat system, no "5 seconds without a hit" combat-state tracker**
   exist -- the existing character-swap lock just checks raw distance to
   any living enemy (see `game_world.gd`'s `_is_in_combat()`), which the

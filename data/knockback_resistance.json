@@ -1,0 +1,19 @@
+{
+  "knockback_resistance": {
+    "fighter": 0.60,
+    "knight": 0.80,
+    "paladin": 0.70,
+    "archer": 0.20,
+    "beast_tamer": 0.30,
+    "trapper": 0.20,
+    "ninja": 0.20,
+    "duelist": 0.40,
+    "mercenary": 0.40,
+    "pyromancer": 0.10,
+    "arcanist": 0.10,
+    "cryomancer": 0.10,
+    "priest": 0.20,
+    "oracle": 0.20,
+    "exorcist": 0.30
+  }
+}

@@ -44,6 +44,36 @@ var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 ## the effect's stack_cap) and extends its duration.
 var _statuses: Dictionary = {}
 
+## DESIGN.md's Active defense: "~1 second of post-hit invincibility"
+## after landing a *normal* hit (never a DoT tick -- see resolve_dot_tick(),
+## which calls take_damage() directly and never touches this). Still lets
+## the character move/attack; it just makes the next incoming
+## CombatMath.resolve_damage() call whiff entirely, same as a dodge.
+var _invincible_remaining: float = 0.0
+
+## DESIGN.md's Knockback, stagger, and interrupts: a landed physical hit's
+## initial hitstun (CombatBody2D gates movement/actions on this the same
+## way as Stun, but it's a separate timer -- hitstun is a property of the
+## hit's weapon-impact tier, not a status effect in the Status effects
+## table). `_pending_knockback_impact` is read-and-cleared once by
+## CombatBody2D.receive_hit() right after a hit lands, since actually
+## displacing the body needs position/direction this RefCounted has no
+## concept of.
+var _hitstun_remaining: float = 0.0
+var _pending_knockback_impact: String = ""
+
+## DESIGN.md's boss/eligible-elite stagger meter (0-100): only
+## accumulated for monsters of tier "elite"/"mini_boss"/"boss" (see
+## add_stagger()); irrelevant, and left at 0, for the player/companions
+## and ordinary "standard"/"large" monsters, whose single-hit hitstun
+## above already covers DESIGN.md's "stagger briefly prevents movement
+## and attacks" for them. `_stagger_remaining` is the 5-second staggered
+## window at 100%; `_stagger_immunity_remaining` is the 15-second window
+## that follows it.
+var _stagger_meter: float = 0.0
+var _stagger_remaining: float = 0.0
+var _stagger_immunity_remaining: float = 0.0
+
 ## Physical slot -> item_id, e.g. "main_hand" -> "iron_sword" -- see
 ## GameDB.EQUIP_SLOTS for the full 14-slot list (DESIGN.md's Equipment &
 ## Appearance table).
@@ -236,6 +266,83 @@ func attack_interval(slot: String = "main_hand") -> float:
 	return base / speed_multiplier
 
 
+# ------------------------------------------------------------ Active defense
+
+## True if off_hand holds an actual shield -- DESIGN.md's "active/passive
+## blocking requires an equipped shield", not just anything occupying the
+## slot (a Mage's arcane focus or a Rogue's off-hand dagger isn't one).
+func has_shield() -> bool:
+	var item_id := equipped_item("off_hand")
+	return item_id != "" and GameDB.item_def(item_id).get("kind", "") == "shield"
+
+
+## True for the only parry-eligible path approved so far (DESIGN.md's
+## "parrying is exclusive to Duelist/Fencer/Blade Dancer" -- one path's
+## own three tier-names, same pattern as can_dual_wield()).
+func can_parry() -> bool:
+	return class_id == "rogue" and archetype_id == "duelist"
+
+
+## Fraction chance to passively dodge an incoming hit -- DESIGN.md's
+## "passive dodge comes from talents/eligible stats", capped at 30%. No
+## base suggestion was given for this one (unlike block's 10%), so it's
+## 0% until gear/talents/the Evasion buff grant some.
+func passive_dodge_chance() -> float:
+	return clampf(float(_stat_bonus("dodge_chance")) / 100.0, 0.0, 0.30)
+
+
+## Fraction chance to passively block an incoming physical hit -- requires
+## a shield; DESIGN.md's "initial base passive block suggestion is 10%",
+## capped at 30%. "Magical blocking only applies where a specific ability
+## says so" -- no ability does yet, so CombatMath only rolls this for
+## non-magic skills.
+func passive_block_chance() -> float:
+	if not has_shield():
+		return 0.0
+	return clampf((10.0 + float(_stat_bonus("block_chance"))) / 100.0, 0.0, 0.30)
+
+
+## Fraction chance to passively parry an incoming physical hit --
+## can_parry() paths only, capped at 30%. DESIGN.md gives no base
+## suggestion for parry (unlike block's 10%), so it's 0% until gear/
+## talents grant some. "Shield block and parry never both roll on the
+## same incoming attack" -- CombatMath rolls block first when a shield is
+## equipped, parry only otherwise; which one wins when a parry-eligible
+## character also happens to carry a shield isn't specified by DESIGN.md,
+## so this ordering is this pass's own placeholder choice.
+func passive_parry_chance() -> float:
+	if not can_parry():
+		return 0.0
+	return clampf(float(_stat_bonus("parry_chance")) / 100.0, 0.0, 0.30)
+
+
+## Fraction chance to resist a knockback/hitstun-eligible hit's
+## displacement entirely -- DESIGN.md's "knockback resistance is class-
+## dependent, not armor-dependent" Lv10/archetype table, plus the
+## Stability buff. A monster instead uses its Enemy tier bracket (see
+## DESIGN.md's Knockback, stagger, and interrupts table): "standard" 0%,
+## "large"/"elite"/"mini_boss"/"boss" rising placeholders, since the
+## table only says "Reduced"/"Heavily reduced"/"Usually immune"/"Immune"
+## without exact numbers. Base-job (pre-archetype) player resistance is
+## explicitly undecided per DESIGN.md too, so archetype_id == "" also
+## falls back to 0%.
+func knockback_resistance() -> float:
+	if class_id == "":
+		match GameDB.monster_tier(_monster_def.get("id", "")):
+			"large":
+				return 0.50
+			"elite":
+				return 0.85
+			"mini_boss":
+				return 0.95
+			"boss":
+				return 1.0
+			_:
+				return 0.0
+	var base := GameDB.knockback_resistance_for(archetype_id) if archetype_id != "" else 0.0
+	return clampf(base + float(_stat_bonus("knockback_resistance")) / 100.0, 0.0, 1.0)
+
+
 func gain_xp(amount: int) -> void:
 	xp += amount
 	while level < GameDB.level_cap() and xp >= _xp_to_reach(level + 1):
@@ -343,6 +450,17 @@ func tick_cooldowns(delta: float) -> void:
 ## effect that can't meaningfully come from two different sources at once.
 func apply_status(effect_id: String, duration: float, magnitude: float = 0.0, source_key: String = "", source: Combatant = null) -> void:
 	var def := GameDB.status_effect_def(effect_id)
+	if def.get("category", "") == "control" and GameDB.BOSS_IMMUNE_CONTROLS.has(def.get("control", "")):
+		if tier() in ["mini_boss", "boss"]:
+			## DESIGN.md's "hard CC that doesn't land may still feed the
+			## stagger meter" -- the immune hit is wasted as CC but not
+			## entirely wasted.
+			add_stagger(10.0)
+			return
+		if tier() == "elite":
+			## "Elites get reduced CC duration" -- halved here; DESIGN.md
+			## gives no exact factor, so this is this pass's own placeholder.
+			duration *= 0.5
 	var instance := {
 		"source_key": source_key,
 		"duration": duration,
@@ -422,10 +540,98 @@ func is_controlled(control_id: String) -> bool:
 	return false
 
 
-## Call every frame/tick with however much time passed: decrements every
-## active instance's remaining duration (dropping expired ones), and fires
-## DoT/Regeneration/Replenishment ticks on their own `tick_interval`.
+## This character's DESIGN.md Enemy tier bracket (Knockback, stagger, and
+## interrupts table) -- "standard" for the player/companions (only
+## monsters are tiered at all) and for any monster whose data doesn't say
+## otherwise.
+func tier() -> String:
+	if class_id != "":
+		return "standard"
+	return GameDB.monster_tier(_monster_def.get("id", ""))
+
+
+func is_invincible() -> bool:
+	return _invincible_remaining > 0.0
+
+
+## DESIGN.md gives no exact length beyond "roughly 1 second" -- a flat
+## 1.0s placeholder, same spirit as the mitigation K.
+func start_invincibility() -> void:
+	_invincible_remaining = maxf(_invincible_remaining, 1.0)
+
+
+func is_hitstunned() -> bool:
+	return _hitstun_remaining > 0.0
+
+
+## Consumes (clears) whatever impact tier the most recent hit queued for
+## an actual physical displacement, or "" if none -- see receive_knockback().
+## CombatBody2D reads this once right after a hit lands, since applying
+## the velocity impulse needs attacker/defender position this RefCounted
+## has no concept of.
+func consume_pending_knockback() -> String:
+	var impact := _pending_knockback_impact
+	_pending_knockback_impact = ""
+	return impact
+
+
+## Called by CombatMath.resolve_damage() right after a physical hit lands
+## (never for a DoT tick, a magic skill, or an avoided/immune/invincible
+## hit) with the attacking weapon's impact tier. Hitstun always applies
+## (DESIGN.md's Impact table); whether the hit also displaces the body is
+## a separate roll against knockback_resistance() -- "a flat chance to
+## resist displacement entirely" is distinct from hitstun itself.
+func receive_knockback(impact: String) -> void:
+	_hitstun_remaining = maxf(_hitstun_remaining, float(GameDB.IMPACT_HITSTUN.get(impact, 0.0)))
+	if randf() >= knockback_resistance():
+		_pending_knockback_impact = impact
+	if tier() in ["elite", "mini_boss", "boss"]:
+		add_stagger({"light": 10.0, "medium": 20.0, "heavy": 35.0}.get(impact, 0.0))
+
+
+func is_staggered() -> bool:
+	return _stagger_remaining > 0.0
+
+
+## +20% damage taken while staggered (DESIGN.md's "takes +20% damage
+## during that window") -- folded into CombatMath alongside Vulnerability.
+func stagger_damage_multiplier() -> float:
+	return 1.20 if is_staggered() else 1.0
+
+
+## Feeds the boss/elite stagger meter -- DESIGN.md's "heavier impacts and
+## appropriate abilities contribute more buildup" -- only for monsters of
+## tier "elite"/"mini_boss"/"boss"; ordinary enemies and the player don't
+## use the meter at all (their hitstun above already covers "stagger
+## briefly prevents movement and attacks" for them). Elites get "Limited"
+## buildup per DESIGN.md's table -- halved here, exact factor TBD like
+## everything else in this meter. No gain at all during the post-stagger
+## immunity window, including from a blocked hard-CC application (see
+## apply_status()).
+func add_stagger(amount: float) -> void:
+	if not tier() in ["elite", "mini_boss", "boss"] or _stagger_immunity_remaining > 0.0:
+		return
+	var gain := amount * (0.5 if tier() == "elite" else 1.0)
+	_stagger_meter = minf(100.0, _stagger_meter + gain)
+	if _stagger_meter >= 100.0:
+		_stagger_meter = 0.0
+		_stagger_remaining = 5.0
+
+
+## Call every frame/tick with however much time passed: ticks post-hit
+## invincibility, hitstun, and the stagger meter's staggered/immunity
+## windows, then decrements every active status instance's remaining
+## duration (dropping expired ones) and fires DoT/Regeneration/
+## Replenishment ticks on their own `tick_interval`.
 func tick_statuses(delta: float) -> void:
+	_invincible_remaining = maxf(0.0, _invincible_remaining - delta)
+	_hitstun_remaining = maxf(0.0, _hitstun_remaining - delta)
+	if _stagger_remaining > 0.0:
+		_stagger_remaining = maxf(0.0, _stagger_remaining - delta)
+		if _stagger_remaining == 0.0:
+			_stagger_immunity_remaining = 15.0
+	elif _stagger_immunity_remaining > 0.0:
+		_stagger_immunity_remaining = maxf(0.0, _stagger_immunity_remaining - delta)
 	for effect_id in _statuses.keys().duplicate():
 		var def := GameDB.status_effect_def(effect_id)
 		var instances: Array = _statuses[effect_id]

@@ -9,6 +9,10 @@ extends CharacterBody2D
 
 const GRAVITY := 1200.0
 const DEFAULT_BODY_SIZE := Vector2(28, 44)
+## Placeholder deceleration (px/sec^2) a knockback impulse coasts to a
+## stop at while hitstunned/staggered -- DESIGN.md's knockback distances
+## are themselves explicitly illustrative, not tuned, so this is too.
+const KNOCKBACK_FRICTION := 900.0
 
 var combatant: Combatant
 var team: String = "party"      # "party" or "enemy" -- hits only land across teams
@@ -27,13 +31,25 @@ func _physics_process(delta: float) -> void:
 		velocity.y += GRAVITY * delta
 	combatant.tick_cooldowns(delta)
 	combatant.tick_statuses(delta)
-	_update_behavior(delta)
-	## Stun/Sleep lock out everything; Root just denies movement (DESIGN.md's
-	## Status effects). Checked after _update_behavior() rather than gating
-	## every input/AI branch individually, so it applies uniformly to both
-	## the player and every AI-driven body.
-	if combatant.is_controlled("stun") or combatant.is_controlled("sleep") or combatant.is_controlled("root"):
+	## Stun/Sleep lock out everything, so _update_behavior() (input/AI) is
+	## skipped entirely rather than just having its result overridden.
+	## Hitstun/stagger from a landed knockback-eligible hit do the same
+	## (DESIGN.md's "stagger briefly prevents movement and attacks") but
+	## *don't* hard-zero velocity.x -- that would cancel the very knockback
+	## impulse (set by a separate attacking body's receive_hit(), possibly
+	## this same frame) that caused the hitstun in the first place, so it's
+	## instead left to coast to a stop on its own. Root still runs
+	## _update_behavior() (so attacks/input work -- "prevents movement
+	## only") but then zeroes whatever horizontal movement it produced.
+	if combatant.is_controlled("stun") or combatant.is_controlled("sleep"):
 		velocity.x = 0
+	elif combatant.is_hitstunned() or combatant.is_staggered():
+		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_FRICTION * delta)
+	elif combatant.is_controlled("root"):
+		_update_behavior(delta)
+		velocity.x = 0
+	else:
+		_update_behavior(delta)
 	move_and_slide()
 	queue_redraw()
 
@@ -58,7 +74,7 @@ func _update_behavior(_delta: float) -> void:
 ## blocks this skill's magic/heal/buff kind, or Disarm blocks its melee/
 ## ranged kind -- DESIGN.md's Status effects control table.
 func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
-	if combatant.is_controlled("stun") or combatant.is_controlled("sleep"):
+	if combatant.is_controlled("stun") or combatant.is_controlled("sleep") or combatant.is_hitstunned() or combatant.is_staggered():
 		return
 	var kind: String = skill.get("kind", "melee")
 	if combatant.is_controlled("silence") and kind in ["magic", "heal", "buff"]:
@@ -86,7 +102,7 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 				CombatMath.resolve_heal(combatant, skill, target.combatant)
 				target.queue_redraw()
 		elif target.team != team:
-			target.receive_hit(combatant, skill)
+			target.receive_hit(combatant, skill, self)
 	hitbox.monitoring = false
 
 
@@ -101,11 +117,29 @@ func _fit_hitbox_to_skill(hitbox: Area2D, skill: Dictionary) -> void:
 	hitbox.position.x = (body_size.x / 2.0 + reach / 2.0) * facing
 
 
-func receive_hit(attacker: Combatant, skill: Dictionary) -> void:
+## `attacker_body` is only used to work out a knockback impulse's
+## direction (Combatant has no position of its own) -- pass null (the
+## default) from anywhere that doesn't have the attacking body handy;
+## that hit just can't physically displace this one.
+func receive_hit(attacker: Combatant, skill: Dictionary, attacker_body: CombatBody2D = null) -> void:
 	CombatMath.resolve_damage(attacker, skill, combatant)
+	_apply_pending_knockback(attacker_body)
 	queue_redraw()
 	if not combatant.is_alive():
 		_on_death()
+
+
+## Reads (and clears) whatever knockback CombatMath.resolve_damage() just
+## queued on `combatant` and turns it into an actual velocity impulse away
+## from `attacker_body` -- DESIGN.md's Knockback, stagger, and interrupts.
+## Distances/speeds are explicitly illustrative placeholders (see
+## GameDB.IMPACT_KNOCKBACK_SPEED), not tuned values.
+func _apply_pending_knockback(attacker_body: CombatBody2D) -> void:
+	var impact := combatant.consume_pending_knockback()
+	if impact == "" or attacker_body == null:
+		return
+	var dir := signf(global_position.x - attacker_body.global_position.x)
+	velocity.x = (dir if dir != 0.0 else float(facing)) * float(GameDB.IMPACT_KNOCKBACK_SPEED.get(impact, 0.0))
 
 
 ## Overridden by subclasses -- default just removes the body.

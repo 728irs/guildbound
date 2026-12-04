@@ -151,13 +151,14 @@ func _nearest_enemy() -> CombatBody2D:
 ## this member isn't the one being piloted: the player's own directly-
 ## controlled hits should never need it, and only one member is ever
 ## controlled at a time anyway.
-func receive_hit(attacker: Combatant, skill: Dictionary) -> void:
+func receive_hit(attacker: Combatant, skill: Dictionary, attacker_body: CombatBody2D = null) -> void:
 	if not controlled and skill.get("is_aoe", false):
 		var softened: Dictionary = skill.duplicate()
 		softened["power"] = float(skill.get("power", 1.0)) * 0.5
 		CombatMath.resolve_damage(attacker, softened, combatant)
 	else:
 		CombatMath.resolve_damage(attacker, skill, combatant)
+	_apply_pending_knockback(attacker_body)
 	queue_redraw()
 	if not combatant.is_alive():
 		_on_death()
