@@ -28,6 +28,14 @@ var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 ## Appearance table).
 var equipped: Dictionary = {}
 
+## Which equipped weapon swings next while dual wielding -- alternates
+## between "main_hand" and "off_hand" each time a basic attack actually
+## lands (see start_cooldown()). Meaningless otherwise; not persisted
+## through save/load, since it just resets to "main_hand" on load, which
+## is harmless (worst case: one extra main-hand swing before alternation
+## settles back in).
+var _dual_wield_next_hand: String = "main_hand"
+
 ## Purely cosmetic appearance picks -- "" for monsters and anything built
 ## before character creation existed. Of these, only body_type_id has a
 ## visible effect right now (it resizes CombatBody2D's placeholder rect);
@@ -121,8 +129,76 @@ func _base_stats() -> Dictionary:
 	return _monster_def["base_stats"] if class_id == "" else GameDB.class_def(class_id)["base_stats"]
 
 
-func basic_attack() -> Dictionary:
+func _raw_basic_attack() -> Dictionary:
 	return _monster_def["basic_attack"] if class_id == "" else GameDB.class_def(class_id)["basic_attack"]
+
+
+## The basic attack as it should behave right now: same skill (id/kind/
+## range/mp_cost 0 -- unaffected), but `cooldown` driven by the equipped
+## weapon's interval (DESIGN.md's Basic Attacks) instead of the class's
+## flat placeholder value. While dual wielding, alternates main-hand/
+## off-hand each landed swing -- each its own interval, off-hand struck at
+## 75% power (see start_cooldown() for where _dual_wield_next_hand
+## actually advances; this just reports whichever hand is up next).
+func basic_attack() -> Dictionary:
+	var raw := _raw_basic_attack()
+	if not is_dual_wielding():
+		var attack := raw.duplicate()
+		attack["cooldown"] = attack_interval("main_hand")
+		return attack
+	var attack := raw.duplicate()
+	attack["cooldown"] = attack_interval(_dual_wield_next_hand)
+	if _dual_wield_next_hand == "off_hand":
+		attack["power"] = float(raw.get("power", 1.0)) * 0.75
+	return attack
+
+
+## True for the only dual-wield-eligible specializations approved so far
+## (DESIGN.md's Equipment & Appearance "Restrictions": Rogue
+## Duelist/Fencer/Blade Dancer and Mercenary/Outlaw/Havoc -- every other
+## path's eligibility is still TBD). Those are the same path's own
+## level-40/level-70 tiers, so checking the path id alone is enough.
+func can_dual_wield() -> bool:
+	return class_id == "rogue" and archetype_id in ["duelist", "mercenary"]
+
+
+## The GameDB.weapon_category_def() for whatever's equipped in `slot`
+## ("main_hand" or "off_hand"), or {} if the slot is empty or holds a
+## non-weapon item (shield, focus, ...).
+func weapon_category(slot: String) -> Dictionary:
+	var item_id := equipped_item(slot)
+	if item_id == "" or not GameDB.item_def(item_id).has("weapon_category"):
+		return {}
+	return GameDB.weapon_category_def(GameDB.item_def(item_id)["weapon_category"])
+
+
+## True once both hands hold their own weapon_category item and the path
+## is dual-wield eligible -- the +25% innate speed bonus and alternating
+## main/off swings only apply then. equip() already keeps off_hand clear
+## whenever main_hand holds a two-handed weapon, so this can't be true
+## with only one real weapon on the body.
+func is_dual_wielding() -> bool:
+	return can_dual_wield() and not weapon_category("main_hand").is_empty() and not weapon_category("off_hand").is_empty()
+
+
+## Fractional attack-speed bonus from gear/talents (0.25 == +25%) --
+## DESIGN.md's `attack_interval = base_interval / (1 + attack_speed_bonus)`.
+## atk_speed itself has no "base" value (nobody starts with innate bonus
+## speed), so this reads straight from _stat_bonus() rather than stat().
+func attack_speed_bonus() -> float:
+	return float(_stat_bonus("atk_speed")) / 100.0
+
+
+## Seconds between basic attacks for whatever's equipped in `slot`,
+## folding in the attack-speed bonus and, while dual wielding, DESIGN.md's
+## +25% innate dual-wield speed bonus. Falls back to the class's flat
+## basic_attack cooldown if `slot` holds nothing with a weapon_category
+## (no weapon equipped yet, or a non-weapon item like a shield).
+func attack_interval(slot: String = "main_hand") -> float:
+	var cat := weapon_category(slot)
+	var base: float = float(cat["base_interval"]) if not cat.is_empty() else float(_raw_basic_attack()["cooldown"])
+	var speed_multiplier := 1.0 + attack_speed_bonus() + (0.25 if is_dual_wielding() else 0.0)
+	return base / speed_multiplier
 
 
 func gain_xp(amount: int) -> void:
@@ -185,8 +261,15 @@ func cooldown_remaining(skill_id: String) -> float:
 	return float(_cooldowns.get(skill_id, 0.0))
 
 
+## Starting the basic attack's own cooldown is what actually commits to a
+## landed swing, so that's where dual wielding alternates which hand goes
+## next (see basic_attack(), which only *reports* _dual_wield_next_hand
+## without changing it -- it can be read many times per swing attempt,
+## e.g. every frame the attack button is held).
 func start_cooldown(skill_id: String, seconds: float) -> void:
 	_cooldowns[skill_id] = seconds
+	if is_dual_wielding() and skill_id == _raw_basic_attack()["id"]:
+		_dual_wield_next_hand = "off_hand" if _dual_wield_next_hand == "main_hand" else "main_hand"
 
 
 ## Call every frame/tick with however much time passed.
@@ -313,23 +396,55 @@ func _stat_bonus(key: String) -> int:
 
 # --------------------------------------------------------------- Equipment
 
-## Equips `item_id` into its own slot, replacing whatever was there --
-## there's no inventory to return the old item to yet, so swapping gear
-## just discards it (see README's gear-system caveat). A "ring"-type item
-## fills whichever of the two ring slots is empty (ring_1 first), or
-## replaces ring_1 if both are already full -- there's no UI yet to pick
-## which ring slot, matching the no-browse/no-compare gear limitation.
-func equip(item_id: String) -> void:
-	var slot_type: String = GameDB.item_def(item_id)["slot"]
-	var slot := slot_type
-	if slot_type == "ring":
-		if equipped.get("ring_1", "") != "" and equipped.get("ring_2", "") == "":
-			slot = "ring_2"
-		else:
-			slot = "ring_1"
+## Equips `item_id` into its own slot (or `slot`, if given -- see below),
+## replacing whatever was there -- there's no inventory to return the old
+## item to yet, so swapping gear just discards it (see README's
+## gear-system caveat). A "ring"-type item fills whichever of the two
+## ring slots is empty (ring_1 first), or replaces ring_1 if both are
+## already full -- there's no UI yet to pick which ring slot, matching the
+## no-browse/no-compare gear limitation.
+##
+## `slot` lets a one-handed weapon that defaults to main_hand (there's no
+## separate "off-hand dagger" item -- DESIGN.md's Equipment & Appearance:
+## "compatible secondary weapons") go into off_hand instead, for dual
+## wielding; leave it "" for every other item, which always uses its own
+## declared slot. Three restrictions silently no-op the equip instead of
+## asserting (nothing to fall back to without an inventory): a two-handed
+## weapon can never go in off_hand at all; equipping a weapon into
+## off_hand while main_hand holds a two-handed weapon ("two-handed weapons
+## occupy both hands"); and equipping a second *weapon* into off_hand
+## without dual-wield eligibility (shields/foci are unrestricted -- only
+## "compatible secondary weapons" are gated). Equipping a two-handed
+## weapon into main_hand instead clears off_hand automatically, since
+## that's always legal to resolve on its own.
+func equip(item_id: String, slot: String = "") -> void:
+	var item: Dictionary = GameDB.item_def(item_id)
+	var slot_type: String = item["slot"]
+	if slot == "":
+		slot = slot_type
+		if slot_type == "ring":
+			if equipped.get("ring_1", "") != "" and equipped.get("ring_2", "") == "":
+				slot = "ring_2"
+			else:
+				slot = "ring_1"
+	if slot == "off_hand":
+		if slot_type != "off_hand" and (not item.has("weapon_category") or _is_two_handed(item_id)):
+			return
+		if _is_two_handed(equipped_item("main_hand")):
+			return
+		if item.has("weapon_category") and not can_dual_wield():
+			return
 	equipped[slot] = item_id
+	if slot == "main_hand" and _is_two_handed(item_id):
+		equipped.erase("off_hand")
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())
+
+
+func _is_two_handed(item_id: String) -> bool:
+	if item_id == "" or not GameDB.item_def(item_id).has("weapon_category"):
+		return false
+	return int(GameDB.weapon_category_def(GameDB.item_def(item_id)["weapon_category"])["hands"]) == 2
 
 
 func unequip(slot: String) -> void:

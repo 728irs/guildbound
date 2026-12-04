@@ -1,8 +1,11 @@
 {
   "items": [
-    {"id": "iron_sword", "name": "Iron Sword", "slot": "main_hand", "bonuses": {"atk": 4}},
-    {"id": "hunting_bow", "name": "Hunting Bow", "slot": "main_hand", "bonuses": {"atk": 3, "mag": 1}},
-    {"id": "oak_staff", "name": "Oak Staff", "slot": "main_hand", "bonuses": {"mag": 4}},
+    {"id": "iron_sword", "name": "Iron Sword", "slot": "main_hand", "weapon_category": "one_handed_sword", "bonuses": {"atk": 4}},
+    {"id": "hunting_bow", "name": "Hunting Bow", "slot": "main_hand", "weapon_category": "bow", "bonuses": {"atk": 3, "mag": 1}},
+    {"id": "oak_staff", "name": "Oak Staff", "slot": "main_hand", "weapon_category": "mage_staff", "bonuses": {"mag": 4}},
+    {"id": "rusty_dagger", "name": "Rusty Dagger", "slot": "main_hand", "weapon_category": "dagger", "bonuses": {"atk": 2}},
+    {"id": "wooden_buckler", "name": "Wooden Buckler", "slot": "off_hand", "bonuses": {"def": 2}},
+    {"id": "swift_boots", "name": "Swift Boots", "slot": "boots", "bonuses": {"atk_speed": 20}},
     {"id": "leather_vest", "name": "Leather Vest", "slot": "chest", "bonuses": {"def": 3, "max_hp": 10}},
     {"id": "goblin_hide_armor", "name": "Goblin-Hide Armor", "slot": "chest", "bonuses": {"def": 5, "mdf": 2}},
     {"id": "traveler_charm", "name": "Traveler's Charm", "slot": "neck", "bonuses": {"max_hp": 8, "max_mp": 8}},

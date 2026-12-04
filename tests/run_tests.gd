@@ -388,6 +388,82 @@ func test_ring_items_fill_both_ring_slots_before_replacing() -> void:
 	check(w.equipped_item("ring_1") == "brute_fang_pendant" and w.equipped_item("ring_2") == "brute_fang_pendant", "a third ring replaces ring_1 once both are full")
 
 
+func test_attack_interval_comes_from_the_equipped_weapon_category() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	var unarmed := w.attack_interval("main_hand")
+	check(is_equal_approx(unarmed, float(w.basic_attack()["cooldown"])), "unarmed falls back to the class's flat basic_attack cooldown")
+	w.equip("iron_sword")      # one_handed_sword: 0.75s base
+	check(is_equal_approx(w.attack_interval("main_hand"), 0.75), "the weapon's own base_interval replaces the flat cooldown")
+	check(is_equal_approx(w.basic_attack()["cooldown"], 0.75), "basic_attack() reports the same interval")
+
+
+func test_attack_speed_bonus_shortens_the_interval() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("iron_sword")
+	check(w.attack_speed_bonus() == 0.0, "no atk_speed stat granted yet, no bonus")
+	w.equip("swift_boots")     # +20 atk_speed -- a 0.20 fractional bonus
+	check(is_equal_approx(w.attack_speed_bonus(), 0.20), "attack_speed_bonus reads the equipped atk_speed stat as a fraction")
+	check(is_equal_approx(w.attack_interval("main_hand"), 0.75 / 1.20), "attack_interval = base_interval / (1 + attack_speed_bonus)")
+
+
+func test_two_handed_weapon_clears_the_off_hand() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("wooden_buckler")
+	check(w.equipped_item("off_hand") == "wooden_buckler", "buckler equips fine with nothing in main_hand")
+	w.equip("oak_staff")       # mage_staff: 2-handed
+	check(w.equipped_item("main_hand") == "oak_staff", "the two-hander equips into main_hand")
+	check(w.equipped_item("off_hand") == "", "equipping a two-hander clears whatever was in off_hand")
+	w.equip("wooden_buckler")
+	check(w.equipped_item("off_hand") == "", "equipping into off_hand while main_hand is two-handed is a no-op")
+
+
+func test_dual_wield_requires_an_eligible_rogue_path() -> void:
+	var r := Combatant.from_class("rogue", GameDB.archetype_unlock_level() + 1)
+	r.equip("iron_sword")
+	r.equip("rusty_dagger", "off_hand")
+	check(r.equipped_item("off_hand") == "", "no path chosen yet, a second weapon can't go in off_hand")
+	check(not r.is_dual_wielding(), "not dual wielding without an eligible path")
+
+	r.spend_point("archetype", "riposte", "duelist")
+	r.equip("rusty_dagger", "off_hand")
+	check(r.equipped_item("off_hand") == "rusty_dagger", "Duelist is dual-wield eligible, so the second weapon equips")
+	check(r.is_dual_wielding(), "both hands hold a weapon and the path is eligible")
+
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("iron_sword")
+	w.equip("rusty_dagger", "off_hand")
+	check(w.equipped_item("off_hand") == "", "Warrior is never dual-wield eligible")
+
+
+func test_two_handed_weapon_can_never_go_in_off_hand_even_explicitly() -> void:
+	var r := Combatant.from_class("rogue", GameDB.archetype_unlock_level() + 1)
+	r.spend_point("archetype", "riposte", "duelist")
+	r.equip("oak_staff", "off_hand")   # mage_staff is 2-handed
+	check(r.equipped_item("off_hand") == "", "an explicit off_hand target still can't hold a two-handed weapon")
+
+
+func test_dual_wield_alternates_hands_with_their_own_interval_and_power() -> void:
+	var r := Combatant.from_class("rogue", GameDB.archetype_unlock_level() + 1)
+	r.spend_point("archetype", "riposte", "duelist")
+	r.equip("iron_sword")      # main_hand, one_handed_sword 0.75s
+	r.equip("rusty_dagger", "off_hand")    # dagger 0.50s
+	check(r.is_dual_wielding(), "both hands hold a weapon on an eligible path")
+
+	var raw_power: float = float(r.basic_attack()["power"])
+	var first := r.basic_attack()
+	check(is_equal_approx(float(first["cooldown"]), 0.75 / 1.25), "first swing uses main_hand's interval with the +25% dual-wield bonus")
+	check(is_equal_approx(float(first["power"]), raw_power), "the main-hand swing deals full power")
+	r.start_cooldown(first["id"], float(first["cooldown"]))
+
+	var second := r.basic_attack()
+	check(is_equal_approx(float(second["cooldown"]), 0.50 / 1.25), "second swing alternates to off_hand's own interval")
+	check(is_equal_approx(float(second["power"]), raw_power * 0.75), "the off-hand swing deals 75% power")
+	r.start_cooldown(second["id"], float(second["cooldown"]))
+
+	var third := r.basic_attack()
+	check(is_equal_approx(float(third["cooldown"]), 0.75 / 1.25), "third swing alternates back to main_hand")
+
+
 func test_roll_loot_respects_chance_edges() -> void:
 	var certain: Array[String] = GameDB.roll_loot("slime")
 	# slime's only loot entry is 0.2 chance; can't assert on a random roll

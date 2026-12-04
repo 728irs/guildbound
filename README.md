@@ -20,7 +20,8 @@ shared code or data.
 ```
 data/classes.json         The 5 base classes (Warrior, Hunter, Rogue, Mage, Cleric): base_stats, basic_attack, and each class's 4-tier talent trees (base -> archetype -> specialization -> mastery).
 data/monsters.json        Enemies for the test level: base_stats, basic_attack, xp_yield, move_speed, an optional loot table. Small and placeholder -- no real zone/encounter system yet.
-data/items.json           A handful of items with flat stat bonuses, each tagged with one of GameDB.ITEM_SLOT_TYPES' 13 slot types (DESIGN.md's 14-slot Equipment & Appearance table) -- minimal gear system, see GameDB.item_def()/roll_loot().
+data/items.json           A handful of items with flat stat bonuses, each tagged with one of GameDB.ITEM_SLOT_TYPES' 13 slot types (DESIGN.md's 14-slot Equipment & Appearance table); weapon items also carry a weapon_category -- minimal gear system, see GameDB.item_def()/roll_loot().
+data/weapons.json          DESIGN.md's 24 approved weapon categories (hands, base_interval) -- see GameDB.weapon_category_def()/Combatant.attack_interval().
 data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the levels each tier unlocks at, respec gold cost, and companion leash/teleport distances.
 data/appearance.json      Preset hair/eye/face/body-type options for character creation -- body types also carry a `size` that resizes CombatBody2D's placeholder rect; hair/eyes/face are stored-only, no visual effect yet (no real art).
 scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/path_ids()/path_def()/monster() lookups; hair_styles()/eye_styles()/face_styles()/body_types()/body_type_def(); validate() checks tree point-sum invariants, exactly-one-entry-node per tree, and appearance-preset consistency.
@@ -175,9 +176,16 @@ What this is deliberately **not** yet:
   it immediately into its slot. No inventory, no unequip-to-ground, no UI
   to browse/compare gear. Any class can equip any weapon/armor type by
   design (DESIGN.md's Equipment & Appearance) -- a Mage wearing plate gear
-  meant for a Warrior is intentional, not a bug. Dual wield, attack-speed/
-  interval-based basic attacks, and two-handed weapons blocking the
-  off-hand don't exist yet -- see DESIGN.md's Open Questions.
+  meant for a Warrior is intentional, not a bug. Basic-attack cadence now
+  comes from the equipped weapon's `data/weapons.json` category (falling
+  back to the class's flat cooldown when nothing's equipped), attack
+  speed is a real stat, two-handed weapons occupy both hands, and Rogue's
+  Duelist/Mercenary paths can dual wield (alternating main/off-hand
+  swings, off-hand at 75% power) -- see `Combatant.attack_interval()`/
+  `is_dual_wielding()`. `equip(item_id, slot)`'s optional second argument
+  is how a one-handed weapon goes into `off_hand` instead of its default
+  `main_hand`; `ItemPickup2D` doesn't use it yet (no gear UI to offer the
+  choice), so field pickups never auto-equip a second weapon.
 * **Placeholder everything visually** -- flat colored rects for every
   body, no sprites or animation. Real art is being produced outside this
   codebase (ChatGPT-generated); see DESIGN.md's "Presentation & Art".

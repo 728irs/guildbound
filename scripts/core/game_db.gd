@@ -5,7 +5,9 @@ extends RefCounted
 
 const DATA_DIR := "res://data/"
 const STAT_KEYS: Array[String] = ["hp", "mp", "atk", "def", "mag", "mdf"]
-const DUMP_STAT_KEYS: Array[String] = ["atk", "def", "mag", "mdf", "max_hp", "max_mp"]
+## "atk_speed" is percentage points (Combatant.attack_speed_bonus() divides
+## by 100 to get DESIGN.md's decimal-fraction bonus, e.g. 25 -> 0.25).
+const DUMP_STAT_KEYS: Array[String] = ["atk", "def", "mag", "mdf", "max_hp", "max_mp", "atk_speed"]
 const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "buff"]
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
 ## The slot *type* an item's own "slot" field may declare -- DESIGN.md's
@@ -29,6 +31,7 @@ static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
 static var items: Dictionary = {}         # id -> item dict
+static var weapon_categories: Dictionary = {}   # id -> weapon category dict
 static var progression: Dictionary = {}
 static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
 
@@ -43,6 +46,8 @@ static func ensure_loaded() -> void:
 		monsters[m["id"]] = m
 	for i in _load("items.json")["items"]:
 		items[i["id"]] = i
+	for w in _load("weapons.json")["weapon_categories"]:
+		weapon_categories[w["id"]] = w
 	progression = _load("progression.json")
 	appearance = _load("appearance.json")
 
@@ -76,6 +81,16 @@ static func item_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(items.has(id), "Unknown item: " + id)
 	return items[id]
+
+
+## One of DESIGN.md's 24 weapon categories (Equipment & Appearance's
+## "Weapons and approved initial attack intervals" table) -- `hands` (1 or
+## 2) and `base_interval` (seconds per basic attack before any
+## attack-speed bonus). See Combatant.weapon_category()/attack_interval().
+static func weapon_category_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(weapon_categories.has(id), "Unknown weapon category: " + id)
+	return weapon_categories[id]
 
 
 ## Which item (if any) `monster_id` actually drops this time -- each loot
@@ -197,6 +212,7 @@ static func validate() -> Array[String]:
 	for id in monsters:
 		_validate_combatant_kit(errors, id, monsters[id])
 		_validate_loot(errors, id, monsters[id])
+	_validate_weapon_categories(errors)
 	for id in items:
 		_validate_item(errors, id, items[id])
 	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
@@ -228,12 +244,29 @@ static func _validate_appearance(errors: Array[String]) -> void:
 			errors.append("appearance: body type %s needs a 2-element positive size" % b.get("id", "?"))
 
 
+static func _validate_weapon_categories(errors: Array[String]) -> void:
+	for id in weapon_categories:
+		var w: Dictionary = weapon_categories[id]
+		if not [1, 2].has(int(w.get("hands", -1))):
+			errors.append("weapon category %s: hands must be 1 or 2" % id)
+		if float(w.get("base_interval", -1.0)) <= 0.0:
+			errors.append("weapon category %s: base_interval must be positive" % id)
+
+
 static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:
 	if not ITEM_SLOT_TYPES.has(item.get("slot", "")):
 		errors.append("%s: item has an unknown slot %s" % [id, item.get("slot", "<missing>")])
 	for stat in item.get("bonuses", {}):
 		if not DUMP_STAT_KEYS.has(stat):
 			errors.append("%s: item bonus has an unknown stat %s" % [id, stat])
+	if item.has("weapon_category"):
+		var cat_id: String = item["weapon_category"]
+		if not item.get("slot", "") in ["main_hand", "off_hand"]:
+			errors.append("%s: weapon_category only makes sense on main_hand/off_hand items" % id)
+		if not weapon_categories.has(cat_id):
+			errors.append("%s: references unknown weapon_category %s" % [id, cat_id])
+		elif int(weapon_categories[cat_id]["hands"]) == 2 and item.get("slot", "") != "main_hand":
+			errors.append("%s: a two-handed weapon_category (%s) must be a main_hand item -- DESIGN.md's Restrictions" % [id, cat_id])
 
 
 static func _validate_loot(errors: Array[String], id: String, monster: Dictionary) -> void:

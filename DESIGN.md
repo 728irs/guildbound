@@ -925,12 +925,20 @@ than assuming the doc and code already agree:
   `Combatant.equip()` now model the full 13+1 slot table (rings resolve
   to whichever of the two physical ring slots is free). Still open:
   `data/items.json` only has a handful of items so far, and there's no
-  visible-layer rendering, no dual-wield eligibility check, and no
-  two-handed-weapon-blocks-off-hand rule yet (see the next bullet).
-* **No dual wield, no attack-speed stat, no weapon-category interval
-  table** exist in `Combatant`/`CombatBody2D` yet -- basic attacks
-  currently come from the class's single `basic_attack` definition, not
-  a per-weapon interval.
+  visible-layer rendering yet.
+* ~~No dual wield, no attack-speed stat, no weapon-category interval
+  table.~~ **Done.** `data/weapons.json` has all 24 approved weapon
+  categories (hands/base_interval); `Combatant.attack_interval()` derives
+  the basic-attack cooldown from whatever's equipped (falling back to the
+  class's flat value when nothing with a `weapon_category` is equipped),
+  `"atk_speed"` is a real gainable stat, and `equip()` enforces two-handed
+  weapons occupying both hands plus dual-wield eligibility (only Rogue
+  Duelist/Mercenary paths, per Restrictions). Dual wielding alternates
+  main/off-hand swings (each hand's own interval, +25% innate speed,
+  off-hand at 75% power) via `basic_attack()`/`start_cooldown()`. Still
+  open: items don't yet carry a damage type (physical/Arcane/Fire/...),
+  and the raw-damage/defense-mitigation formula itself is still the old
+  flat `power` coefficient -- that's the next bullet (Phase 4).
 * **No status-effect system, no knockback/stagger/stun, no block/dodge/
   parry** exist yet -- `CombatMath` only resolves flat damage/heal.
 * **No threat system, no "5 seconds without a hit" combat-state tracker**
