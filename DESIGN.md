@@ -27,10 +27,25 @@ this document keeps that framing rather than pretending it's final. See
 each section below, and especially Open Questions, for what's still
 genuinely undecided. **Implementation is in progress, phase by phase**
 (see Open Questions' "Needs reconciliation with current code" for what's
-done and what's left) -- the 5-class/15-path talent schema is now live
-in code, but `Combatant`/`CombatBody2D` etc. still reflect the earlier,
-simpler placeholder for everything else (3 gear slots, no status
-effects, no dual wield).
+done and what's left) -- by the end of that v1.0 spec's 8-phase rework,
+combat/classes/equipment/status effects/death-and-resurrection all
+matched the doc in code.
+
+**2026-12-04 Progression & Balance Handoff V1.1.** A second, incremental
+handoff followed the same day, covering what v1.0 had deliberately left
+for later: progression terminology, the XP/leveling curve, natural stat
+growth, equipment rarity/enhancement/numerical budgets, crafting and
+capital services, and enemy TTK/defense targets. It explicitly
+supersedes any conflicting *older* decision but otherwise leaves the
+existing combat foundation and class roster in force, and it is
+explicit that its own numbers are *initial tuning targets, not tested
+balance*. Two parts of it are deliberately **not** carried into this
+document: a further armor/accessory/off-hand numbers proposal (recorded
+as pending review, not approved) and detailed survival-arena design
+(approved as a concept, then explicitly deferred) -- see Equipment
+Economy, Rarity, and Crafting for exactly where those are called out.
+Implementation of this second handoff is likewise phase by phase; see
+"Needs reconciliation with current code" for status.
 
 ## Pitch
 
@@ -93,11 +108,17 @@ not a combat participant in any sense.
 
 ## Classes & Progression
 
-**Approved.** Five starting classes, each branching into three named job
-paths -- **fifteen paths total**, each with its own promotion at level 40
-and level 70, for **45 promoted jobs plus the 5 base classes: 50 named
-jobs overall.** Job names below are locked; the individual skills and
-talents that actually fill each tier are not designed yet.
+**Approved.** Five starting classes, each branching into three named
+specialization paths -- **fifteen paths total**, each with its own
+ascended specialization at level 40 and level 70, for **45 ascended
+specializations plus the 5 base classes: 50 named specializations/talent
+trees overall.** The player-facing umbrella term for what earlier drafts
+of this document called a "job" is **Specialization** as of the
+2026-12-04 Progression & Balance Handoff V1.1 -- a pure rename, not a
+mechanical change; it doesn't touch any stored save ID or internal field
+name (`archetype_id` etc. stay as they are). Specialization names below
+are locked; the individual skills and talents that actually fill each
+tier are not designed yet.
 
 | Base | Archetype (Lv 10) | Specialization (Lv 40) | Mastery (Lv 70) | Role / identity |
 |---|---|---|---|---|
@@ -118,38 +139,75 @@ talents that actually fill each tier are not designed yet.
 | Cleric | Exorcist | Inquisitor | Divine Arbiter | Holy DPS, minimal healing |
 
 - **No separate Barbarian, dark-magic branch, or former-protagonist-
-  exclusive jobs in this reboot.** Those existed in earlier (now
-  deprecated) designs; this table is the complete starting roster.
+  exclusive specializations in this reboot.** Those existed in earlier
+  (now deprecated) designs; this table is the complete starting roster.
 - **Preferred weapons in the "Role / identity" column describe flavor,
   not equipment restriction** -- see Equipment & Appearance's "any class
   can equip anything" rule below. A Cleric in plate with a polearm is
   legal, just off-theme.
-- **Base job spans levels 1-9**; the level-10 pick is your first real
+- **Base class spans levels 1-9**; the level-10 pick is your first real
   fork and, per path, you stay on it (promotions at 40 and 70 deepen the
   same path rather than branching again) -- there is no further fork
-  *within* an archetype in this spec, unlike the earlier draft's
+  *within* a path in this spec, unlike the earlier draft's
   "specialization is a further split within archetype" framing. See
   "Needs reconciliation with current code" in Open Questions.
+- **Level cap is 100, locked.** Talent points: 1 per level including
+  level 1, split 10 base (levels 1-10) / 30 first promotion (11-40) / 30
+  second promotion (41-70) / 30 final promotion (71-100), 100 total per
+  character -- **approved and locked** by the V1.1 handoff, matching
+  what the code already runs on (`data/progression.json`); this is no
+  longer a placeholder re-confirmed by coincidence, it's the real design.
+  Points earned during a stage belong only to that stage's tree; unspent
+  points remain in their original tree rather than bleeding into the
+  next one. Exact milestone point *timing* beyond the stage boundaries
+  was proposed, not separately confirmed, so keep it data-driven rather
+  than hardcoding per-level point counts. Each base tree teaches
+  fundamentals; the first promotion establishes identity; the second
+  builds synergies; the final (71-100) tree must deliver exceptionally
+  powerful, meaningful rewards across that whole long stretch -- an
+  immediate signature ability right at level 70 was proposed but is not
+  itself locked.
 - **Full respec, reaching all the way back to the base class itself.** A
   level-60 Fighter can become a level-60 Pyromancer, same gear, full
-  rebuild across every tier for the new path. Costs gold, scaling with
-  character level and/or points being reallocated -- enough that it's a
-  real decision, never a hard wall. Exact formula still TBD (see Open
-  Questions); the existing placeholder `GameDB.respec_cost()` is a
-  stand-in, not a locked design.
-- **Respec only works at select safe locations ("towns"), not mid-
-  exploration or mid-combat.** Spending ordinary talent points as you
-  level up is unrestricted and works anywhere; it's specifically the full
-  rebuild-into-a-new-path respec that's gated to town. A full real-time
-  mid-combat class-swap was considered and explicitly dropped -- too much
-  added complexity for what it bought.
-- **Open/TBD** (per the spec, explicitly not locked yet): level cap,
-  respec rules beyond "gated to town," talent-point totals per tier, and
-  precise pet/Beast-Tamer mechanics. The current code's level cap of 100
-  with 10/30/30/30 points across four tiers (unlocking at 10/40/70,
-  matching this spec's own promotion levels almost exactly) is a
-  reasonable existing placeholder to keep testing against, not something
-  this spec re-confirms as final.
+  rebuild across every tier for the new path. **The gold switching fee
+  formula is now approved and locked** (replacing the old
+  `respec_gold_per_point_per_level` placeholder): for integer character
+  level `L`,
+  ```
+  raw = 100 + 100*max(0,min(L,40)-10)
+            + 1000*max(0,min(L,70)-40)
+            + 10000*max(0,L-70)
+  fee = min(100000, raw)
+  ```
+  e.g. level 1-10 = 100 gold, level 40 = 3,100, level 70 = 33,100, level
+  76 = 93,100, level 77-100 = the 100,000 cap. Normal ascension (hitting
+  40/70 along your current path) stays free -- this fee is specifically
+  for *changing* path/rebuilding, not advancing it. The same fee also
+  gates a full talent-point reset and activating a different saved
+  loadout (see below); it does not increase for repeated use. Gold
+  income itself is a separate, still-open economy question (see
+  Equipment Economy, Rarity, and Crafting) -- the fee existing doesn't
+  mean a way to earn that gold has been designed yet.
+- **Respec, talent resets, and loadout activation only work at select
+  safe locations ("towns"), specifically at a dedicated NPC** (proposed
+  name: Specialization Advisor, near the capital's Bazaar) **while
+  outside combat/bosses, never mid-fight.** Spending ordinary talent
+  points as you level up is unrestricted and works anywhere; it's
+  specifically the full rebuild/reset/loadout-switch that's gated this
+  way. A full real-time mid-combat class-swap was considered and
+  explicitly dropped -- too much added complexity for what it bought.
+- **15 named, saved talent loadouts per character (30 for the party).**
+  Each stores a full build (path choice plus every tier's point
+  allocation) under a player-chosen name; search is case-insensitive.
+  View/save/rename/duplicate/overwrite/delete are all free and available
+  anywhere -- it's specifically *activating* a different loadout (making
+  it the live build) that costs the switching fee above and requires the
+  NPC. No cooldown reset, resource refill, or item duplication happens
+  through switching loadouts; a switch must still validate point budgets
+  and prerequisites like any other respec. Whether base-class permanence
+  and equipment/hotbar/AI-tactic linking carry per-loadout, and whether
+  loadouts can be manually reordered, remain open.
+- **Precise pet/Beast-Tamer mechanics remain open/TBD.**
 
 ## Equipment & Appearance
 
@@ -275,6 +333,307 @@ facing/pose). Exact sprite dimensions, anchor points, animation frame
 counts, and hide-helmet/hide-cape options are all still open -- see
 Presentation & Art and Open Questions.
 
+## Equipment Economy, Rarity, and Crafting
+
+**2026-12-04 addendum.** This section incorporates `Guild Bound --
+Progression & Balance Handoff V1.1`, which fills in the "equipment
+rarity/loot generation... enhancement... economy/crafting" items the
+V1.0 consolidation above had explicitly deferred as next-phase roadmap.
+Per that handoff's own precedence note: approved numerical values here
+are *initial tuning targets, not tested balance*, and its own section 9
+(a further armor/accessory/off-hand numbers proposal) and section 10
+(survival arenas) are explicitly **not yet approved / deferred** -- both
+excluded from this document on purpose; don't implement either from
+anything written here.
+
+### Rarity and sets (approved)
+
+Five rarities only -- **Mythic is explicitly removed**, not a lower tier
+to reintroduce later.
+
+| Rarity | Color | Random bonus attributes | Special |
+|---|---|---:|---|
+| Common | Gray | 0 | Base stats |
+| Uncommon | Green | 1 | |
+| Rare | Blue | 2 | |
+| Epic | Purple | 3 | Eligible for rare set bonuses |
+| Legendary | Orange | 4 | Unique ability; eligible for sets |
+
+No attribute rerolls, no sockets/gems in current scope (may revisit
+later); no separate enchantments (awaiting explicit confirmation, so
+don't add them speculatively). Equipment has a required level at every
+multiple of 5 from 1 to 100, with exceptions allowed for special items.
+No ordinary armor/weapon class restrictions beyond the existing dual-
+wield/ability/specialty rules.
+
+Conditional rarity distribution when equipment actually drops (not kill
+drop chance), preserved from the handoff for reference and revision as
+Mythic is removed from it:
+
+| Source | Common | Uncommon | Rare | Epic | Legendary |
+|---|---:|---:|---:|---:|---:|
+| Normal | 70 | 25 | 4.8 | 0.19 | 0.01 |
+| Elite | 25 | 45 | 25 | 4.8 | 0.2 |
+| Mini-boss | 0 | 25 | 50 | 23 | 2 |
+| Dungeon boss | 0 | 0 | 55 | 35 | 10 |
+| Endgame boss | 0 | 0 | 0 | 70 | 28 (+2 held in reserve for a future endgame-only tier, not Mythic) |
+
+Separate gold/material/gear/recipe rolls per kill/boss are recommended;
+repeatable boss farming is intended but precise reset rules are still
+open. Most best-in-slot gear comes from combat/boss drops; the general
+source hierarchy is vendor < ordinary drop < crafted < elite/boss, though
+rarity and level can override it.
+
+**Sets** are a rare feature of Epic/Legendary items, not every item. Only
+six core armor slots count toward a set: head, shoulders, chest, gloves,
+legs, boots. Thresholds are 2/4/6 pieces, cumulative, with no 3/5/7/8
+bonuses. Rings have their own, separate two-piece set track. Cape, belt,
+neck, weapons, off-hands, and specialty items never contribute to a set.
+Mixing sets (e.g. 2 pieces of one, 4 of another) is allowed. Individual
+set bonus effects themselves are **TBD** -- don't invent them.
+
+### Enhancement (approved)
+
++1 through +10, **guaranteed success** -- no failure, downgrade, or
+destruction risk during enhancement itself. Each level adds 5% of the
+item's original guaranteed base stats, additively, not compounded (so
++10 = x1.50 on those guaranteed stats). Randomized bonus attributes, set
+bonuses, and legendary unique effects are unaffected by enhancement
+level. Costs scale with item level and rarity, paid in gold plus monster
+materials, and require the crafter rank that supports the item's level:
++1-3 common materials, +4-6 uncommon, +7-9 rare, +10 rare boss components
+plus significant gold (starting design, exact amounts TBD).
+**Dismantling** destroys the item on purpose and returns 50% of the
+materials that were invested in its enhancement (rounding TBD), no gold
+back, and no base-item salvage value defined yet. No enhancement-transfer
+mechanic exists.
+
+### Equipment numerical budgets (approved)
+
+Source quality factors multiply into every item's guaranteed stats:
+
+| Source | Factor |
+|---|---:|
+| Vendor | 0.80 |
+| Regular monster | 1.00 |
+| Crafted | 1.15 |
+| Elite | 1.20 |
+| Boss | 1.35 |
+| Crafted Legendary | 1.40 |
+| Boss Legendary | 1.50 |
+
+Reference weapon power `P` by level (the baseline every weapon's
+guaranteed attack is built from):
+
+| Level | P | Level | P | Level | P | Level | P |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 10 | 30 | 115 | 55 | 315 | 80 | 730 |
+| 5 | 20 | 35 | 145 | 60 | 375 | 85 | 855 |
+| 10 | 35 | 40 | 180 | 65 | 445 | 90 | 1000 |
+| 15 | 50 | 45 | 220 | 70 | 525 | 95 | 1165 |
+| 20 | 70 | 50 | 265 | 75 | 620 | 100 | 1350 |
+| 25 | 90 | | | | | | |
+
+Each weapon category's **power factor** (its share of `P`) sits
+alongside the base-interval table already approved in Weapons and
+approved initial attack intervals above -- see that table for both
+columns together. Weapon guaranteed attack = `P * weapon_power_factor *
+source_factor * (1 + 0.05*enhancement)`, applied to whichever of
+PATK/MATK the weapon actually uses. Two-handed weapons get this as
+compensation for the lost off-hand slot. Existing dual-wield rules are
+unchanged (alternating swings, +25% speed, 75% off-hand damage, full
+secondary stats on both) -- **do not** sum both weapons' power into a
+single strike; normalizing actual basic-attack/ability damage against a
+character's own PATK/MATK (so fast weapons don't disproportionately
+benefit) is still unresolved and needs design review before locking.
+
+Armor slot shares of the full armor budget, and each armor type's
+attack/defense factors (unchanged from the original spec, reaffirmed
+here):
+
+| Slot | Share |
+|---|---:|
+| Chest | 25% |
+| Legs | 20% |
+| Head | 15% |
+| Shoulders | 10% |
+| Gloves | 10% |
+| Boots | 10% |
+| Cape | 5% |
+| Belt | 5% |
+
+| Stat | Cloth | Medium | Heavy |
+|---|---:|---:|---:|
+| PDEF | 0.50 | 1.00 | 1.50 |
+| MDEF | 1.50 | 1.00 | 0.50 |
+| PATK | 0.25 | 0.75 | 1.00 |
+| MATK | 1.00 | 0.75 | 0.25 |
+
+Secondary-stat roll ranges (percentage points) scale with gear level, for
+weapons/accessories/offensive specialties primarily -- ordinary armor
+stays focused on defense/resource stats instead:
+
+| Gear level | Crit chance | Crit damage | ASPD |
+|---|---|---|---|
+| 1-10 | 1-2 | 2-5 | 1-3 |
+| 15-20 | 1-3 | 4-7 | 2-4 |
+| 25-30 | 2-4 | 5-9 | 3-5 |
+| 35-40 | 2-4 | 6-12 | 3-6 |
+| 45-50 | 3-5 | 8-14 | 4-7 |
+| 55-60 | 3-6 | 10-16 | 4-8 |
+| 65-70 | 4-7 | 12-18 | 5-9 |
+| 75-80 | 4-8 | 14-22 | 6-10 |
+| 85-90 | 5-9 | 16-25 | 7-12 |
+| 95-100 | 6-10 | 18-30 | 8-15 |
+
+Exact flat attribute ranges (as opposed to percentage-point ranges),
+per-slot weighting, the duplicate-roll rule, and any aggregate
+attack-speed cap are all still **TBD**. Section 9's further armor/
+accessory/off-hand *value* proposal (full armor HP/MP/PATK/MATK/PDEF/
+MDEF reference budget, off-hand guaranteed stats, accessory budgets,
+specialty-item stats, randomized-attribute-pool-by-slot-type table) is
+explicitly **not yet approved** -- it exists in the handoff for review
+only; this document deliberately does not carry it forward as design.
+
+### Crafting and capital services (approved)
+
+Four NPC crafters (consolidated down from an earlier eight):
+
+| Crafter | Scope |
+|---|---|
+| Blacksmith | Melee weapons, heavy armor, shields/bucklers |
+| Outfitter | Cloth/medium armor, capes, belts, whips |
+| Weapons Engineer | Bows, crossbows, guns, throwing weapons, ammunition |
+| Artificer | Magical weapons/off-hands, relics, rings, necklaces |
+
+Precise crossover assignment between crafters is still TBD. All four,
+plus basic weapon/armor/accessory/general merchants, live in the capital
+**Bazaar** -- no separate crafting district. Each crafter progresses
+independently through nine material-collection quests (not profession XP
+or gold thresholds); unlocks are shared permanently for the whole party
+once earned. All four crafters share the same ten rank titles, each
+unlocking that crafter's next two five-level recipe tiers:
+
+| Rank | Title | Recipe equipment levels |
+|---:|---|---|
+| 1 | Apprentice | 1-10 |
+| 2 | Journeyman | 11-20 |
+| 3 | Adept | 21-30 |
+| 4 | Expert | 31-40 |
+| 5 | Artisan | 41-50 |
+| 6 | Master | 51-60 |
+| 7 | Grandmaster | 61-70 |
+| 8 | Master Artisan | 71-80 |
+| 9 | Highmaster | 81-90 |
+| 10 | Legendary | 91-100 |
+
+36 total rank-up quests if all four crafters are maxed. Legendary recipes
+are discovered separately and handed to the relevant crafter, requiring
+both the appropriate rank and difficult materials (including unique boss
+components) -- they can rival top boss-drop gear and must offer
+genuinely build-changing unique abilities, not incremental stat bumps.
+Recipe collection is shared across the whole party; crafting can be done
+for either member, but there is no *player*-equipment crafting (crafting
+only ever produces gear for the two party members).
+
+**No alchemy** (this explicitly supersedes an earlier player-alchemy
+idea from before this handoff) -- no alchemists, no alchemy recipes, no
+stat flasks/elixirs. **No mining, woodcutting, or herb/vegetation
+gathering**, and no gathering-skill levels of any kind; core crafting
+materials come from monster drops instead. **No fishing** in current
+scope either (an optional relaxed bite/reel mode plus an active-bar
+minigame with better rewards was discussed but is explicitly deferred,
+same status as survival arenas below). General stores sell health/mana
+potions and resurrection items (existing cooldowns/restrictions apply);
+capital equipment vendors scale their inventory with level (regions
+outside the capital stay fixed), proposed to refresh every five levels.
+Ammo is purchased/crafted/looted once as a permanent equipped type, never
+consumed. Multiple fast-travel destinations (including the Bazaar) exist,
+free once discovered, usable outside combat only, both party members
+traveling together -- exact unlock/cost rules are still open.
+
+### Survival arenas -- explicitly deferred
+
+Major-town arenas with successive waves (regional arenas plus a capital
+endless arena) were discussed as a concept and approved in spirit, but
+then explicitly deferred for detailed design. **Do not implement this
+now.** Wave scaling, elite/boss wave cadence, records, rewards,
+preparation periods, resource carryover, and defeat handling were only
+ever suggestions, never approved formulas.
+
+## Experience and Leveling
+
+**Approved (2026-12-04 handoff).** A single shared party XP pool with no
+splitting: whenever XP is earned, *both* party members gain the full
+amount, even if one is currently KO'd or temporarily separated by story --
+switching which one you control has no effect on this. The two party
+members are therefore always the same level. Primary XP sources are
+questing and monster kills; grinding is a fully viable path. No death XP
+penalty (checkpoint/reload rules from Death, Saves, and Resurrection
+still apply on a wipe), no rested XP, no daily caps or mandatory dailies,
+no XP-boost consumables, and no scaling of *ordinary* enemy level to the
+party in current design. Overflow XP carries over and multiple level-ups
+from a single kill/quest are possible.
+
+Target leveling pace -- roughly 150-200 hours of normal play to 100,
+excluding completionism/endgame farming; the first 40 levels should feel
+comfortable, 50-60 noticeably slower, and past 70 much slower still.
+Ordinary-monster time-to-kill must **not** be inflated just to stretch
+leveling time -- that pacing should come from the XP curve itself, never
+from tankier trash mobs:
+
+| Level reached | Cumulative target hours |
+|---:|---:|
+| 10 | 1.5 |
+| 20 | 4.8 |
+| 30 | 9.8 |
+| 40 | 17.3 |
+| 50 | 27.3 |
+| 60 | 42.3 |
+| 70 | 62.3 |
+| 80 | 92.3 |
+| 90 | 132.3 |
+| 100 | 182.3 |
+
+Approved XP-to-next-level milestones (intermediate levels aren't
+individually specified -- the handoff itself proposes linear
+interpolation between these as a provisional implementation, not a final
+curve shape):
+
+| Level | XP to next | Level | XP to next |
+|---:|---:|---:|---:|
+| 1 | 100 | 50 | 150,000 |
+| 5 | 500 | 55 | 225,000 |
+| 10 | 2,000 | 60 | 350,000 |
+| 15 | 4,000 | 65 | 500,000 |
+| 20 | 8,000 | 70 | 750,000 |
+| 25 | 15,000 | 75 | 1,100,000 |
+| 30 | 25,000 | 80 | 1,600,000 |
+| 35 | 40,000 | 85 | 2,300,000 |
+| 40 | 60,000 | 90 | 3,200,000 |
+| 45 | 90,000 | 95 | 4,500,000 |
+| | | 99 | 6,000,000 |
+| | | 100 | (level cap, no next level) |
+
+Actual monster/quest XP *rewards* must be tuned to hit the hour targets
+above -- the milestone table alone doesn't guarantee that pacing. Other
+XP sources beyond plain kills (elites, bosses, first dungeon clear,
+side/repeatable/crafter quests, exploration) remain open to design later.
+
+Monster-level-vs-party-level XP multiplier (lower-level monsters still
+grant *some* XP, so material-farming low-level areas stays worthwhile):
+
+| Monster level minus party level | XP multiplier |
+|---|---:|
+| <= -11 | 0.10 |
+| -10 to -6 | 0.50 |
+| -5 to -3 | 0.75 |
+| -2 to -1 | 0.90 |
+| 0 | 1.00 |
+| +1 to +2 | 1.10 |
+| +3 to +5 | 1.25 |
+| >= +6 | 1.50 |
+
 ## Character Statistics & Movement
 
 Gainable stats: **HP, MP, PATK, MATK, PDEF, MDEF, critical chance,
@@ -282,6 +641,76 @@ critical damage, attack speed, HP regeneration, MP regeneration.** No
 gainable movement-speed stat, and no global cooldown-reduction stat --
 temporary movement slows and ability-specific cooldown changes remain
 allowed as effects, just not as a stat you build around.
+
+### Natural stat growth (approved)
+
+Only the six primary stats (HP, MP, PATK, MATK, PDEF, MDEF) grow with
+level at all; every class grows all six, just with different emphasis
+per base class and per path. Crit chance (5%), crit multiplier (150%),
+and ASPD bonus (0%) are universal constants before gear/talents, with
+**no natural growth** for any of the three -- they only move via gear,
+talents, and temporary effects. HP/MP regeneration percentages (0.5%/5%
+HP, 1%/10% MP, combat/out-of-combat) are likewise unchanged by level;
+regen simply rises indirectly because it's a percentage of a growing
+maximum pool.
+
+Base-class starting values at level 1, and flat per-level growth before
+any path or stage multiplier:
+
+| Base | HP | MP | PATK | MATK | PDEF | MDEF |
+|---|---:|---:|---:|---:|---:|---:|
+| Warrior | 150 | 60 | 15 | 5 | 15 | 6 |
+| Hunter | 120 | 80 | 13 | 6 | 10 | 8 |
+| Rogue | 110 | 80 | 14 | 5 | 8 | 7 |
+| Mage | 90 | 150 | 6 | 16 | 5 | 12 |
+| Cleric | 120 | 150 | 7 | 13 | 8 | 15 |
+
+| Base growth/level | HP | MP | PATK | MATK | PDEF | MDEF |
+|---|---:|---:|---:|---:|---:|---:|
+| Warrior | 15 | 5 | 3 | 0.8 | 3 | 1.2 |
+| Hunter | 12 | 7 | 2.8 | 1 | 2 | 1.6 |
+| Rogue | 10 | 7 | 3 | 0.8 | 1.6 | 1.4 |
+| Mage | 8 | 15 | 0.8 | 3.2 | 1 | 2.5 |
+| Cleric | 11 | 14 | 1 | 2.8 | 1.6 | 3 |
+
+Path growth modifiers (multiplicative, apply to all of a path's
+promotions -- e.g. Fighter's modifiers also apply once promoted to
+Weaponmaster/Battlemaster):
+
+| Path | HP | MP | PATK | MATK | PDEF | MDEF |
+|---|---:|---:|---:|---:|---:|---:|
+| Fighter | 1.2 | 1 | 1.5 | 1 | 1.1 | 1 |
+| Knight | 1.5 | 1 | 1 | 1 | 1.6 | 1.2 |
+| Paladin | 1.3 | 1.2 | 1.25 | 1.5 | 1.2 | 1.5 |
+| Archer | 1 | 1.1 | 1.5 | 1 | 1 | 1 |
+| Beast Tamer | 1.3 | 1.1 | 1.3 | 1 | 1.2 | 1 |
+| Trapper | 1 | 1.4 | 1.3 | 1.2 | 1 | 1 |
+| Ninja | 1 | 1.2 | 1.4 | 1 | 1 | 1 |
+| Duelist | 1.15 | 1 | 1.35 | 1 | 1.25 | 1 |
+| Mercenary | 1.3 | 1.1 | 1.5 | 1 | 1.15 | 1 |
+| Pyromancer | 1 | 1.3 | 1 | 1.5 | 1 | 1.1 |
+| Arcanist | 1 | 1.4 | 1 | 1.5 | 1 | 1.1 |
+| Cryomancer | 1.1 | 1.3 | 1 | 1.35 | 1.2 | 1.2 |
+| Priest | 1.1 | 1.5 | 1 | 1.4 | 1 | 1.3 |
+| Oracle | 1.15 | 1.35 | 1 | 1.4 | 1.1 | 1.2 |
+| Exorcist | 1.1 | 1.2 | 1.2 | 1.5 | 1.1 | 1.1 |
+
+Growth multiplier by earned level: x1 for levels 2-10, x1.25 for 11-40,
+x1.75 for 41-70, x2.5 for 71-100. For each stat with starting value `B`,
+base growth `G`, and path modifier `M`:
+
+```
+F = clamp(L-10,0,30)*1.25 + clamp(L-40,0,30)*1.75 + max(0,L-70)*2.5
+natural = B + G*(min(L-1,9) + M*F)
+```
+
+Recalculated fresh from the character's *current* path and level every
+time -- changing path recalculates natural stats immediately, with no
+leftover bonus from the old path. Example acceptance check: a level 100
+Battlemaster (Fighter line) natural PATK = `15 + 3*(9 + 1.5*165) =
+784.5`. Equipment, talents, and temporary effects stack on top
+separately; there is no automatic secondary-stat (crit/ASPD/regen)
+growth table.
 
 **Sprint** is a toggleable travel tool, not a combat stat: proposed 160%
 of normal movement speed, no resource drain, disengages on attack, same
@@ -343,9 +772,13 @@ which one is freely swappable outside combat only.
   aren't finalized).
 - `passive_DR = min(0.80, defense / (defense + K(attacker_level)))` for
   both players and companions; `damage_after_defense = raw_damage * (1 -
-  passive_DR)`. **K must be positive and level-scaled; the exact function
-  is TBD** -- K=500 in any example is illustrative only, not a value to
-  build against.
+  passive_DR)`. **K is now approved and locked** (2026-12-04 Progression
+  & Balance Handoff V1.1): `K(L) = 30 + 4*L + 0.12*L*L`, using the
+  *attacker's* level -- superseding the earlier `40 + 8*level`
+  placeholder (and the design doc's own now-obsolete K=500 illustrative
+  example). Defense equal to `K(L)` yields exactly 50% mitigation. See
+  Enemy balance targets below for reference values and how enemy
+  defense itself should be derived from a target mitigation percentage.
 - **80% is the cap on passive physical/magical mitigation.** Explicit
   temporary effects (including full immunity) can exceed it. Stacking
   multiple temporary mitigation effects multiplicatively is recommended;
@@ -366,6 +799,95 @@ which one is freely swappable outside combat only.
 - **Healing**: `healing = MATK * healing_coefficient`; target defense
   never reduces incoming healing. No separate healing-power stat exists.
   Critical-healing policy is TBD.
+
+### Enemy balance targets (approved, 2026-12-04 handoff)
+
+MapleStory-inspired quick mob clearing: weak monsters die in 1-2 basic
+hits, ordinary monsters in 2-4 basic hits or 1-2 offensive abilities, and
+a well-geared character may one-shot a weak monster outright. Enemy
+stats are authored fixed per region/encounter, **never** scaled
+dynamically to the player -- balance against a *reasonably equipped,
+level-appropriate* party, not a maximally optimized build.
+
+| Category | Target TTK | Normal hit (% ref. HP) | Powerful hit (% ref. HP) | Typical attack interval |
+|---|---|---:|---:|---|
+| Weak | 1-2 hits, ~<2s | 1-3% | 5% | 3-5s |
+| Standard | 1-3s | 3-5% | 8% | 2-4s |
+| Strong | 3-8s | 5-8% | 12% | 2-3s |
+| Elite | 15-30s | 8-12% | 20% | 1.5-3s |
+| Mini-boss | 30-90s | 10-15% | 25% | ability-dependent |
+| Standard boss | 2-4min | 12-18% | 35% | encounter-specific |
+| Major story boss | 4-7min | 15-20% | 45% | encounter-specific |
+| Endgame boss | 5-10min | 15-25% | 60% | encounter-specific |
+
+Health reference = expected post-mitigation party DPS x target TTK
+(using combined effective party DPS for bosses). Weak-hit *counts* take
+priority over the approximate seconds (a slow weapon can legitimately
+take longer than the second range suggests). 3-8 ordinary enemies per
+group is a starting guideline, with frequent respawns in grinding spots
+and AoE clearing expected; exact spawn timers/density per map are still
+open. No universal contact damage. Longer leveling must come from the
+XP curve (Experience and Leveling), never from inflating ordinary mob
+TTK.
+
+The percentages above are **design-time targets for generating a fixed
+enemy attack stat**, not a live percentage-of-current-HP attack. Given
+reference HP `H`, target hit fraction `f`, reference mitigation `r`, and
+ability coefficient `c`: calibrate the raw hit to `H*f/(1-r)`, then back
+out the enemy's attack stat as `raw/c`. Feed that fixed stat through the
+same damage resolver every other attacker uses -- never dynamically
+rescale enemy damage to the current target's HP. Account for attack
+frequency, multiple simultaneous foes, potion/healing throughput, and
+post-hit invincibility when tuning; telegraph powerful attacks.
+Boss patterns may mix basic/heavy attacks, area attacks, tank-buster
+hits, party-wide attacks, DoTs, hazards, and enrages, but **no mandatory
+healer checks or unavoidable one-shots** are intended for main-story
+content -- a reasonable party composition should be viable through
+equipment, potions, positioning, and active defenses alone, with the
+hardest encounters generally optional.
+
+Reference `K(L)` values and the defense needed for 50%/80% mitigation at
+that attacker level:
+
+| Attacker level | K | Defense for 80% |
+|---:|---:|---:|
+| 1 | 34.12 | 136.48 |
+| 10 | 82 | 328 |
+| 20 | 158 | 632 |
+| 30 | 258 | 1032 |
+| 40 | 382 | 1528 |
+| 50 | 530 | 2120 |
+| 60 | 702 | 2808 |
+| 70 | 898 | 3592 |
+| 80 | 1118 | 4472 |
+| 90 | 1362 | 5448 |
+| 100 | 1630 | 6520 |
+
+At *equal* attacker and enemy level, generate an enemy's fixed defense
+from a target mitigation `r` via `D = K(enemy_level) * r / (1 - r)`:
+
+| Enemy category | Typical mitigation | D/K |
+|---|---|---:|
+| Weak | 0-5% | 0-0.0526 |
+| Standard | 10% | 0.1111 |
+| Strong | 15% | 0.1765 |
+| Elite | 20% | 0.25 |
+| Mini-boss | 25% | 0.3333 |
+| Standard boss | 30% | 0.4286 |
+| Major story boss | 35% | 0.5385 |
+| Endgame boss | 40% | 0.6667 |
+
+Enemy defenses stay modest overall -- HP, not defense, supplies most of
+an enemy's durability. Different physical/magical resistance archetypes
+are allowed (e.g. an armored enemy at 40% physical/10% magic, or the
+reverse for an elemental creature); ordinary enemies generally should
+not be wholly immune to either damage type. Specific per-enemy
+exceptions, an enemy mitigation ceiling, and armor-penetration rules all
+remain open. Author enemy stats from these reference targets as a
+**separate generator step, kept apart from the runtime damage
+resolver** -- `CombatMath` itself should only ever consume whatever
+fixed stats the generator (or hand-authored data) produced, never derive
+them live from a TTK target.
 
 ### Resources, potions, and abilities
 
@@ -797,13 +1319,19 @@ guess.
   mid-exploration or mid-combat; ordinary talent-point spending as you
   level up remains unrestricted. A mid-combat class-swap idea was
   considered and dropped as unneeded complexity.
-* **Five base classes, each branching into three named job paths (15
-  total), each with its own level-40 and level-70 promotion (50 named
-  jobs overall).** Base job spans levels 1-9; archetype pick at level
-  10; no further fork within a path afterward -- see Classes &
-  Progression's full table. Level cap and exact talent-point totals per
-  tier remain open (today's code still runs on the earlier 100-cap,
-  10/30/30/30-point placeholder).
+* **Five base classes, each branching into three named specialization
+  paths (15 total), each with its own level-40 and level-70 ascended
+  specialization (50 named specializations overall).** Base class spans
+  levels 1-9; path pick at level 10; no further fork within a path
+  afterward -- see Classes & Progression's full table. "Job" is now
+  called "Specialization" in player-facing text (V1.1 handoff, pure
+  rename).
+* **Level cap 100, talent points 10/30/30/30 across four tiers
+  (unlocking at 10/40/70), and the gold switching-fee formula are all
+  now approved and locked** (V1.1 handoff) -- not just a placeholder the
+  code happened to already match. 15 named/saved talent loadouts per
+  character exist as a concept; activating one costs the same switching
+  fee as a full respec and requires the same town NPC.
 * **No guild management.** Themed "Hunter's Guild"-style factions exist
   to join for flavor/story, never to run.
 * **Character creation (your own character only) covers name, starting
@@ -838,6 +1366,27 @@ guess.
 * **Status effects are fully data-driven** across DoT/Control/Debuff/
   Buff/Cleanse categories, with a shared stacking/duration/cleanse model
   (see Status Effects' full table).
+* **Shared party XP pool** (both members always gain the same amount,
+  never split), an approved XP-milestone-to-100 curve plus a monster-
+  level-vs-party-level XP multiplier table, and an approved six-stat
+  natural growth formula with per-class and per-path modifiers --
+  replacing the earlier flat-linear/+2%-per-level placeholders. See
+  Experience and Leveling and Character Statistics & Movement.
+* **Equipment rarity (five tiers, Mythic explicitly removed), armor sets
+  (2/4/6 thresholds on six core slots plus an independent ring set), a
+  guaranteed-success +1-+10 enhancement system, and the weapon-power/
+  armor-share numerical budgets are all approved**, as is the four-
+  crafter capital-services structure (shared rank titles, independent
+  per-crafter progress, no alchemy/mining/fishing/gathering). See
+  Equipment Economy, Rarity, and Crafting. A further armor/accessory/
+  off-hand numbers proposal and detailed survival-arena design are
+  explicitly *not* part of this -- see that section's own callouts.
+* **Enemy balance has approved TTK/hit-percentage targets per enemy
+  category and a locked defense formula** `K(L) = 30 + 4*L + 0.12*L*L`
+  (attacker level), replacing the old `40 + 8*level` placeholder in
+  `CombatMath`. Enemy stats stay fixed to region/encounter, never
+  dynamically rescaled to the player. See Combat's new "Enemy balance
+  targets" subsection.
 
 ## Open questions / not decided yet
 
@@ -847,22 +1396,21 @@ guess.
 * How hair/eyes/face/body-type choices actually render once real art
   exists (right now they're flat colored rects with body type as the only
   one that changes anything visible).
-* Exact skills/talents for all 50 named jobs -- only the names and the
-  rough thematic status-effect lean per path are set; none of the actual
-  abilities are designed.
-* Level cap, exact talent-point totals per tier, and the precise respec
-  gold-cost formula -- today's 100-cap/10-30-30-30/`respec_gold_per_
-  point_per_level` values are an inherited placeholder, not re-confirmed
-  by the new spec.
+* Exact skills/talents for all 50 named specializations -- only the names
+  and the rough thematic status-effect lean per path are set; none of
+  the actual abilities are designed.
 * Specialty-slot branch coverage (is it really every class, what exactly
   "arcane focus" does for Mage) and cross-class ammo validation for
   ranged weapons outside Hunter/Rogue.
-* Exact item stats, off-hand focus-item combination rules, and weapon-
-  damage attribution for dual wield (avoiding double-counting both
-  weapons' attack power).
-* The K constant (and its level-scaling function) in the passive-defense
-  formula; enemy mitigation cap; crit-damage cap; rounding policy for
-  damage.
+* Exact flat affix/attribute ranges (as opposed to the approved
+  percentage-point secondary-stat ranges), per-slot roll weighting, the
+  duplicate-roll rule, aggregate attack-speed cap, off-hand focus-item
+  combination rules, and weapon-damage attribution for dual wield
+  (avoiding double-counting both weapons' attack power into one strike)
+  -- see Equipment Economy, Rarity, and Crafting.
+* Enemy mitigation cap; crit-damage cap; rounding policy for damage (the
+  K constant itself is now locked -- see Combat's Damage, defense, and
+  healing).
 * Attack-speed cap; active-block damage reduction amount; dodge
   duration/cooldown; input bindings for dodge/block/parry; the full
   parry-compatible weapon list; how multiple avoidance rolls combine when
@@ -896,14 +1444,25 @@ guess.
   (`scripts/core/updater.gd`, the GitHub Actions release workflow) are
   assumed to carry over unchanged from before, but haven't been
   explicitly revisited for this pivot.
-* Next-phase roadmap items the spec explicitly called out as *not yet
-  approved features*, just a list of what comes after this foundation:
-  equipment rarity/loot generation, level requirements, stat
-  distribution/random attributes, enhancement, possible sockets/
-  enchantments/sets, leveling/XP curve itself, individual talent trees,
-  full companion AI, character art/animation, environments/enemies/
-  bosses, economy/crafting, UI, story. No taxes or fees have been
-  designed, and no economy costs should be invented ahead of that work.
+* Remaining roadmap items from the original v1.0 spec that the V1.1
+  handoff didn't cover: individual talent trees' actual abilities, full
+  companion AI, character art/animation, environments/enemies/bosses as
+  real content, UI, and story.
+* From the V1.1 handoff's own "Open decisions / next work" (its section
+  12), still genuinely unresolved: confirming the deferred armor/
+  accessory/off-hand numbers proposal; attack normalization so fast
+  weapons don't disproportionately benefit, and full-build tests against
+  enemy scaling (the "40-50% gear contribution" framing is a broad
+  target, not guaranteed by the approved tables alone); the full XP
+  table's intermediate-level values (today's interpolation is explicitly
+  provisional) and actual per-monster/quest XP reward tuning; talent
+  point boundary timing beyond the stage milestones; exact loot
+  distribution without Mythic and actual drop chances; boss-repeat
+  rules; precise recipes/quest materials and crafter crossover
+  assignment; merchant consumable scaling and fast-travel unlock/cost
+  details. No taxes or fees beyond the switching-fee formula have been
+  designed, and no further economy costs should be invented ahead of
+  that work.
 
 ### Needs reconciliation with current code
 
@@ -1117,3 +1676,39 @@ than assuming the doc and code already agree:
   always restarts both test zones from their fixed layout; any no-corpse-
   run/XP-loss confirmation beyond "there isn't one" (nothing currently
   could cause either).
+
+The 2026-12-04 Progression & Balance Handoff V1.1 is consolidated into
+the sections above, but **none of it is implemented in code yet** as of
+this writing -- each item below is its own planned phase:
+
+* **"Job" terminology, loadouts, switching fee.** `GameDB.respec_cost()`
+  still implements the old `respec_gold_per_point_per_level` formula, not
+  the approved switching-fee formula; `TalentScreen` still says "not
+  charged yet -- no currency system wired in" rather than actually
+  spending gold; no `gold` field exists anywhere on `PartyState`/
+  `Combatant`; there is no saved-loadout storage/UI at all. "Job" still
+  appears in a few player-facing strings.
+* **XP/leveling curve.** `Combatant._xp_to_reach()` is still the old
+  `N*(N-1)/2*50` linear placeholder, not the approved milestone table;
+  `gain_xp()` is still called on only the one `Combatant` that landed
+  the kill (`party_member_2d.gd`), not shared across the party; no
+  monster-level-vs-party-level XP multiplier exists.
+* **Natural stat growth.** `Combatant.stat()` is still the flat
+  `base * (1 + (level-1)*0.02)` placeholder; `data/classes.json`'s
+  `base_stats` don't match the approved per-class base/growth tables,
+  and no path growth-modifier table exists at all.
+* **Equipment rarity, sets, enhancement, numerical budgets.**
+  `data/items.json` items have no rarity, no random bonus attributes, no
+  enhancement level, and no set membership; there is no enhancement
+  action anywhere; weapon/armor guaranteed stats aren't derived from the
+  approved `P`-by-level/source-factor/type-factor formulas at all --
+  today's items are just hand-picked flat numbers.
+* **Crafting and capital services.** No crafter data, ranks, recipes, or
+  quest-turn-in system exists; there is no Bazaar location of any kind
+  (not even a placeholder zone, unlike the respec/sanctuary pattern used
+  elsewhere).
+* **Enemy balance.** `CombatMath._mitigation_k()` is still the old
+  `40 + 8*level` placeholder, not the approved `30 + 4*L + 0.12*L*L`;
+  `data/monsters.json`'s hand-authored stats were never derived from (or
+  checked against) the approved TTK/mitigation-percentage targets, and
+  no separate reference-stat generator exists.
