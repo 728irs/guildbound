@@ -24,7 +24,6 @@ func _update_behavior(_delta: float) -> void:
 		return
 	var to_target: float = target.global_position.x - global_position.x
 	facing = signi(to_target) if to_target != 0 else facing
-	attack_hitbox.position.x = absf(attack_hitbox.position.x) * facing
 
 	var dist := absf(to_target)
 	var skill := combatant.basic_attack()

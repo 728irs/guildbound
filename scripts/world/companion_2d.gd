@@ -48,7 +48,6 @@ func _update_behavior(_delta: float) -> void:
 func _fight(enemy: CombatBody2D) -> void:
 	var to_enemy: float = enemy.global_position.x - global_position.x
 	facing = signi(to_enemy) if to_enemy != 0 else facing
-	attack_hitbox.position.x = absf(attack_hitbox.position.x) * facing
 
 	var dist := absf(to_enemy)
 	var skill := combatant.basic_attack()

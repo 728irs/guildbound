@@ -53,9 +53,11 @@ godot --headless --path . --script res://tests/run_tests.gd
 Press Play in the editor (or `godot --path .` from the command line) opens
 the real game, `scenes/game.tscn` (that's `project.godot`'s
 `run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
-to attack, T to open/close the talent-spending screen (pauses the game
-while open), G to summon/dismiss a temporary guest party member, F5 to
-save, F9 to reload from the last save. The debug browser isn't
+to attack, 1-4 to cast talent-granted skills in the stable order
+`Combatant.learned_skills()` returns them (empty slots just do nothing), T
+to open/close the talent-spending screen (pauses the game while open), G
+to summon/dismiss a temporary guest party member, F5 to save, F9 to
+reload from the last save. The debug browser isn't
 auto-launched: open
 `godot --headless --path . scenes/main.tscn` (or load it directly in the
 editor) to get the Classes/Progression/Updater data tables instead.
@@ -92,10 +94,13 @@ What this is deliberately **not** yet:
   just spawns a Warrior and a Cleric by class id; the designed cast of
   exactly 5 explorable characters, their stories, and the joinable
   Hunter's Guild factions are all still just DESIGN.md.
-* **Talent-granted skills aren't playable yet** -- the talent screen (T)
-  lets you spend points, pick an archetype/specialization, and respec, but
-  only the class's basic attack is wired to input; skills the trees grant
-  have no way to actually be cast in the world yet.
+* **Talent-granted skills are castable, but with no real distinct effects
+  per kind yet** -- the 1-4 keys cast whatever's learned, in
+  `learned_skills()`'s stable tier order, sharing the basic attack's
+  hitbox-overlap resolution (sized to each skill's own `range`) rather
+  than real projectiles/AoE/animations; `heal`-kind skills heal the same
+  team and `buff`-kind skills spend cost/cooldown with no mechanical
+  effect yet (undesigned -- see DESIGN.md's Open Questions).
 * **No free character-swapping outside combat** -- you're locked to the
   one `Player2D` the level spawns; DESIGN.md's "swap freely outside
   combat, locked once a fight starts" isn't implemented.
@@ -162,11 +167,12 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Everything under DESIGN.md's "Open Questions" (how skills from the talent
-trees actually get assigned to input, companion tactic customization UI,
-the real cast/story, world content beyond one test level), plus: casting
-talent-granted skills in the world (only spending/respec exists so far),
-free character-swapping outside combat, guest slots tied to real story
+Everything under DESIGN.md's "Open Questions" (a real skill-picking UI
+for the 4 number-key slots, companion tactic customization UI, the real
+cast/story, world content beyond one test level), plus: real per-kind
+skill effects (heal/buff skills exist in data but have no real mechanical
+effect yet, ranged/magic skills reuse the same melee-style hitbox
+instead of projectiles), free character-swapping outside combat, guest slots tied to real story
 encounters (the one guest slot that exists is a fixed placeholder),
 gear/equipment, real zones/dungeons, world-state save/load (position,
 which enemies are alive, etc. -- only the party's stats/talents persist),

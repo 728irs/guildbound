@@ -1,12 +1,13 @@
 class_name Player2D
 extends CombatBody2D
-## The directly-controlled party member. Movement + a mashable basic
-## attack; real skills (from the talent trees) come once there's a UI to
-## pick them, see DESIGN.md's Open Questions -- for this first slice only
-## the basic attack is wired up to input.
+## The directly-controlled party member. Movement, a mashable basic
+## attack (J), and up to 4 talent-granted skills on the number keys
+## (1-4, in the stable order Combatant.learned_skills() returns them --
+## see DESIGN.md's Open Questions on a real skill-picking UI).
 
 const SPEED := 220.0
 const JUMP_VELOCITY := -420.0
+const SKILL_ACTIONS := ["skill_1", "skill_2", "skill_3", "skill_4"]
 
 @onready var attack_hitbox: Area2D = $AttackHitbox
 
@@ -32,7 +33,6 @@ func _update_behavior(_delta: float) -> void:
 	velocity.x = dir * SPEED
 	if dir != 0:
 		facing = signi(dir)
-		attack_hitbox.position.x = absf(attack_hitbox.position.x) * facing
 
 	if Input.is_action_just_pressed("jump") and is_on_floor():
 		velocity.y = JUMP_VELOCITY
@@ -41,6 +41,24 @@ func _update_behavior(_delta: float) -> void:
 		var skill := combatant.basic_attack()
 		if combatant.can_use_skill(skill):
 			_perform_attack(skill, attack_hitbox)
+
+	for i in SKILL_ACTIONS.size():
+		if Input.is_action_just_pressed(SKILL_ACTIONS[i]):
+			_try_cast_extra_skill(i)
+
+
+## Index 0 among the character's learned skills excluding the basic
+## attack (which is always first in learned_skills(), see Combatant) --
+## i.e. the 1 key casts whichever talent-granted skill was learned first,
+## the 2 key the next, and so on.
+func _try_cast_extra_skill(index: int) -> void:
+	var extras: Array = combatant.learned_skills().values()
+	extras.remove_at(0)
+	if index >= extras.size():
+		return
+	var skill: Dictionary = extras[index]
+	if combatant.can_use_skill(skill):
+		_perform_attack(skill, attack_hitbox)
 
 
 func _on_death() -> void:

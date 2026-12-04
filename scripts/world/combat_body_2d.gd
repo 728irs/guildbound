@@ -30,13 +30,23 @@ func _update_behavior(_delta: float) -> void:
 	pass
 
 
-## Spends the skill's resources, opens `hitbox` briefly, and damages any
-## living opposing-team CombatBody2D caught inside. Call from a subclass
-## once it's decided an attack is both desired and legal
+## Spends the skill's resources, opens `hitbox` briefly (sized/positioned
+## to the skill's own range, in the direction `facing`), and resolves it
+## against whatever living bodies are caught inside: damage for
+## melee/ranged/magic skills against the opposing team, healing for
+## heal-kind skills against the same team. Buff-kind skills (Taunt,
+## Berserker's Rage, ...) just spend the cost/cooldown for now -- no
+## mechanical effect is designed yet, see DESIGN.md's Open Questions. Call
+## from a subclass once it's decided a cast is both desired and legal
 ## (combatant.can_use_skill(skill)).
 func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 	combatant.spend_mp(int(skill["mp_cost"]))
 	combatant.start_cooldown(skill["id"], float(skill["cooldown"]))
+	var kind: String = skill.get("kind", "melee")
+	if kind == "buff":
+		return
+
+	_fit_hitbox_to_skill(hitbox, skill)
 	hitbox.monitoring = true
 	await get_tree().create_timer(0.08).timeout
 	if not is_instance_valid(self):
@@ -45,10 +55,26 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 		if body == self or not (body is CombatBody2D):
 			continue
 		var target := body as CombatBody2D
-		if target.team == team or not target.combatant.is_alive():
+		if not target.combatant.is_alive():
 			continue
-		target.receive_hit(combatant, skill)
+		if kind == "heal":
+			if target.team == team:
+				CombatMath.resolve_heal(combatant, skill, target.combatant)
+				target.queue_redraw()
+		elif target.team != team:
+			target.receive_hit(combatant, skill)
 	hitbox.monitoring = false
+
+
+## Resizes `hitbox`'s (sole) collision shape to the skill's declared
+## range and pushes it out from the body's edge in the direction `facing`,
+## so e.g. a longer-range skill actually reaches further rather than every
+## skill sharing one fixed-size melee box.
+func _fit_hitbox_to_skill(hitbox: Area2D, skill: Dictionary) -> void:
+	var reach: float = maxf(20.0, float(skill.get("range", 48)))
+	var shape := (hitbox.get_child(0) as CollisionShape2D).shape as RectangleShape2D
+	shape.size = Vector2(reach, 40)
+	hitbox.position.x = (BODY_SIZE.x / 2.0 + reach / 2.0) * facing
 
 
 func receive_hit(attacker: Combatant, skill: Dictionary) -> void:
