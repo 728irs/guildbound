@@ -49,6 +49,37 @@ static func from_monster(monster_id: String) -> Combatant:
 var _monster_def: Dictionary = {}   # only set for from_monster(); base_stats/basic_attack live here instead of a class
 
 
+## Everything needed to reconstruct this fighter later: identity, talents,
+## and current resources. Monsters are never saved (no class_id, and
+## they're respawned fresh each time anyway) -- see SaveSystem.
+func to_save_dict() -> Dictionary:
+	return {
+		"display_name": display_name,
+		"class_id": class_id,
+		"level": level,
+		"xp": xp,
+		"archetype_id": archetype_id,
+		"specialization_id": specialization_id,
+		"allocated": allocated,
+		"current_hp": current_hp,
+		"current_mp": current_mp,
+	}
+
+
+static func from_save_dict(d: Dictionary) -> Combatant:
+	var c := Combatant.new()
+	c.display_name = d["display_name"]
+	c.class_id = d["class_id"]
+	c.level = int(d["level"])
+	c.xp = int(d["xp"])
+	c.archetype_id = d.get("archetype_id", "")
+	c.specialization_id = d.get("specialization_id", "")
+	c.allocated = d.get("allocated", {})
+	c.current_hp = int(d.get("current_hp", c.max_hp()))
+	c.current_mp = int(d.get("current_mp", c.max_mp()))
+	return c
+
+
 func _base_stats() -> Dictionary:
 	return _monster_def["base_stats"] if class_id == "" else GameDB.class_def(class_id)["base_stats"]
 

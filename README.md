@@ -31,6 +31,8 @@ scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
 scripts/world/death_zone.gd    Falling in respawns the player; a companion that falls in teleports to the player instead.
 scripts/world/game_world.gd    res://scenes/game.tscn's script: builds the first playable test level in code (two platforms with a jumpable gap/death zone, one player, one companion, two enemies).
 scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the player's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control. Pauses the game while open.
+scripts/core/party_state.gd    PartyState: `members` (the permanent, saved roster) plus `guests` (temporary, additive, never saved party members for story encounters -- see DESIGN.md).
+scripts/core/save_system.gd    SaveSystem: writes/reads PartyState.members as JSON to user://save.json. Guests are never written.
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows. Unchanged by the redesign.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a dev-tool data browser (Classes/Progression/Updater tabs). Not auto-launched.
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
@@ -52,7 +54,9 @@ Press Play in the editor (or `godot --path .` from the command line) opens
 the real game, `scenes/game.tscn` (that's `project.godot`'s
 `run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
 to attack, T to open/close the talent-spending screen (pauses the game
-while open). The debug browser isn't auto-launched: open
+while open), G to summon/dismiss a temporary guest party member, F5 to
+save, F9 to reload from the last save. The debug browser isn't
+auto-launched: open
 `godot --headless --path . scenes/main.tscn` (or load it directly in the
 editor) to get the Classes/Progression/Updater data tables instead.
 
@@ -70,6 +74,16 @@ not just covered by headless tests. Falling into the death zone respawns
 the player at the start; a companion that falls in teleports to the player
 instead of dying.
 
+The party (currently just the Warrior + Cleric above) persists for real:
+F5 writes their level/XP/class/talents/respec state to
+`user://save.json`, F9 reloads the level fresh from that file --
+confirmed across a full process restart, not just a scene reload. A guest
+party slot (G) adds a third, fully autonomous companion (a level-1
+Hunter) on top of the real two; toggling it off removes it, and it's
+never written to the save file regardless of whether you save while it's
+out, matching DESIGN.md's "additive, doesn't disrupt the real party"
+guest-slot concept.
+
 What this is deliberately **not** yet:
 * **No world beyond one test level** -- no edge-of-map zone transitions,
   no cave-entrance-style featured transitions, no actual MapleStory-style
@@ -85,12 +99,17 @@ What this is deliberately **not** yet:
 * **No free character-swapping outside combat** -- you're locked to the
   one `Player2D` the level spawns; DESIGN.md's "swap freely outside
   combat, locked once a fight starts" isn't implemented.
-* **No guest party slots, no gear/equipment, no real zones/dungeons** --
-  all dropped or not yet rebuilt for the platformer pivot.
+* **No gear/equipment, no real zones/dungeons** -- not yet rebuilt for
+  the platformer pivot.
+* **The guest slot is a fixed placeholder** -- G always summons the same
+  level-1 Hunter, not a story-driven character tied to any actual
+  encounter (there's no encounter system yet to tie it to).
 * **Placeholder everything visually** -- flat colored rects for every
   body, no sprites or animation. Real art is being produced outside this
   codebase (ChatGPT-generated); see DESIGN.md's "Presentation & Art".
-* **No save/load** -- nothing persists between runs yet.
+* **Save/load only covers the permanent party's stats/talents** -- not
+  world state, position, or which enemies are still alive; reloading
+  always rebuilds the same hardcoded test level from scratch.
 
 ## Building & releasing
 `export_presets.cfg` defines a **Windows Desktop** export (the only
@@ -147,9 +166,11 @@ Everything under DESIGN.md's "Open Questions" (how skills from the talent
 trees actually get assigned to input, companion tactic customization UI,
 the real cast/story, world content beyond one test level), plus: casting
 talent-granted skills in the world (only spending/respec exists so far),
-free character-swapping outside combat, guest party slots,
-gear/equipment, real zones/dungeons, save/load, and
-offline-progress or idle systems of any kind (deliberately -- see
+free character-swapping outside combat, guest slots tied to real story
+encounters (the one guest slot that exists is a fixed placeholder),
+gear/equipment, real zones/dungeons, world-state save/load (position,
+which enemies are alive, etc. -- only the party's stats/talents persist),
+and offline-progress or idle systems of any kind (deliberately -- see
 `DEPRECATED-IDLE-DESIGN.md`), a verified-on-real-Windows auto-update
 install step, and a verified-to-actually-run `installer` CI job (see
 "Building & releasing" for both).

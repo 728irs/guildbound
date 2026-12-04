@@ -249,3 +249,58 @@ func test_resolve_heal_restores_hp_scaled_by_magic() -> void:
 	var expected := int(round(healer.stat("mag") * 1.0))
 	CombatMath.resolve_heal(healer, skill, ally)
 	check(ally.current_hp == mini(1 + expected, ally.max_hp()), "heal restores mag*power HP, clamped to max")
+
+
+# --------------------------------------------------------- Save/load & party
+
+func test_combatant_save_dict_round_trips_through_json() -> void:
+	var w := Combatant.from_class("warrior", GameDB.archetype_unlock_level() + 5)
+	w.spend_point("base", "vanguard_strike")
+	w.spend_point("archetype", "berserkers_rage", "berserker")
+	w.current_hp = 7
+	w.current_mp = 3
+
+	# Through JSON, not just the dict, since that's how SaveSystem actually
+	# persists it (and JSON turns int ranks into floats, which from_save_dict
+	# needs to tolerate).
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(w.to_save_dict()))
+	var loaded := Combatant.from_save_dict(parsed)
+
+	check(loaded.display_name == w.display_name, "display_name round-trips")
+	check(loaded.class_id == "warrior", "class_id round-trips")
+	check(loaded.level == w.level, "level round-trips")
+	check(loaded.archetype_id == "berserker", "archetype choice round-trips")
+	check(loaded.current_hp == 7 and loaded.current_mp == 3, "current resources round-trip")
+	check(loaded.node_rank("base", "vanguard_strike") == 1, "spent talent points round-trip")
+	check(loaded.learned_skills().has("berserkers_rage"), "learned skills survive the round trip")
+
+
+func test_party_state_save_dict_only_includes_members_not_guests() -> void:
+	var p := PartyState.new()
+	p.members.append(Combatant.from_class("warrior", 1))
+	p.members.append(Combatant.from_class("cleric", 1))
+	p.add_guest(Combatant.from_class("hunter", 1))
+
+	var d := p.to_save_dict()
+	check(d["members"].size() == 2, "only the 2 real members are in the save dict, not the guest")
+
+	var loaded := PartyState.from_save_dict(d)
+	check(loaded.members.size() == 2, "loading reconstructs both members")
+	check(loaded.guests.is_empty(), "a freshly loaded party has no guests -- they never persist")
+	check(loaded.members[0].class_id == "warrior" and loaded.members[1].class_id == "cleric", "member order and class preserved")
+
+
+func test_save_system_writes_and_reads_a_real_file() -> void:
+	var p := PartyState.new()
+	var w := Combatant.from_class("mage", 12)
+	w.spend_point("base", "arcane_missile")
+	p.members.append(w)
+	p.members.append(Combatant.from_class("cleric", 1))
+
+	SaveSystem.save_party(p)
+	check(SaveSystem.has_save(), "a save file now exists on disk")
+
+	var loaded := SaveSystem.load_party()
+	check(loaded.members.size() == 2, "both members loaded back from disk")
+	check(loaded.members[0].class_id == "mage" and loaded.members[0].level == 12, "the saved character's class/level survive a real file round trip")
+	check(loaded.members[0].node_rank("base", "arcane_missile") == 1, "spent talent points survive a real file round trip")
