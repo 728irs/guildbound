@@ -9,6 +9,9 @@ extends Node2D
 ## (scenes/game.tscn is just this script on a bare Node2D), same pattern
 ## this project has used throughout.
 ##
+## On a fresh game (no save yet), the world isn't built until
+## CharacterCreationScreen confirms -- see _ready()/_start_game().
+##
 ## Also owns persistence (quicksave/quickload, F5/F9).
 
 const GROUND_Y := 400.0
@@ -36,10 +39,30 @@ var _talent_screen: TalentScreen
 
 func _ready() -> void:
 	GameDB.ensure_loaded()
+	if SaveSystem.has_save():
+		_start_game(SaveSystem.load_party())
+		return
+	var creation := CharacterCreationScreen.new()
+	creation.confirmed.connect(_on_character_created)
+	add_child(creation)
+
+
+func _on_character_created(player_combatant: Combatant) -> void:
+	var p := PartyState.new()
+	p.members.append(player_combatant)
+	p.members.append(_default_companion())
+	_start_game(p)
+
+
+## Builds the two test zones, the fixed two-person party, the follower
+## pet, and the enemies -- the actual "start playing" moment, reached
+## either straight from a save or right after CharacterCreationScreen
+## confirms.
+func _start_game(party: PartyState) -> void:
+	_party = party
 	_build_zone_one()
 	_build_zone_two()
 
-	_party = SaveSystem.load_party() if SaveSystem.has_save() else _default_party()
 	var player: PartyMember2D = _build_combat_body(PartyMember2D, Vector2(-300, GROUND_Y - 100), _party.members[0], {"controlled": true})
 	_camera = Camera2D.new()
 	_camera.zoom = Vector2(1.3, 1.3)
@@ -63,15 +86,11 @@ func _ready() -> void:
 	add_child(_talent_screen)
 
 
-## The permanent two-person party: a player-created protagonist and the
-## one fixed story companion -- see DESIGN.md's Cast section. Standing in
-## for real character creation (there's no creation UI yet) with
-## hardcoded starting classes.
-func _default_party() -> PartyState:
-	var p := PartyState.new()
-	p.members.append(Combatant.from_class("warrior", 1))
-	p.members.append(Combatant.from_class("cleric", 1))
-	return p
+## The one fixed story companion -- see DESIGN.md's Cast section. No
+## character-creation step for them; a reasonable fixed default class
+## standing in until their actual identity is written.
+func _default_companion() -> Combatant:
+	return Combatant.from_class("cleric", 1)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -183,15 +202,23 @@ func _add_zone_transition(pos: Vector2, size: Vector2, destination: Vector2) -> 
 ## the script resolve correctly since the children exist before it enters
 ## the tree. Pass `combatant` to reuse an existing one (loaded from a save,
 ## or freshly made); otherwise the body makes its own default on
-## _ready(). Pass `properties` (e.g. {"monster_id": "goblin_brute"}) for
-## anything else the subclass's own _ready() needs to already see --
-## add_child() below runs _ready() immediately, so setting a property on
-## the returned node afterward (as callers used to do for monster_id) is
-## too late to affect what _ready() built from it.
+## _ready(). If `combatant` has a body_type_id (player/companion; monsters
+## don't), the collision shape and the script's own body_size are both
+## sized from GameDB.body_type_def() instead of the shared default --
+## that's character creation's "body type resizes the rect" effect.
+## Pass `properties` (e.g. {"monster_id": "goblin_brute"}) for anything
+## else the subclass's own _ready() needs to already see -- add_child()
+## below runs _ready() immediately, so setting a property on the returned
+## node afterward (as callers used to do for monster_id) is too late to
+## affect what _ready() built from it.
 func _build_combat_body(script: Script, pos: Vector2, combatant: Combatant = null, properties: Dictionary = {}) -> Variant:
 	var body := CharacterBody2D.new()
+	var size := CombatBody2D.DEFAULT_BODY_SIZE
+	if combatant != null and combatant.body_type_id != "":
+		var body_def := GameDB.body_type_def(combatant.body_type_id)
+		size = Vector2(body_def["size"][0], body_def["size"][1])
 	var shape := RectangleShape2D.new()
-	shape.size = CombatBody2D.BODY_SIZE
+	shape.size = size
 	var collision := CollisionShape2D.new()
 	collision.shape = shape
 	body.add_child(collision)
@@ -208,6 +235,7 @@ func _build_combat_body(script: Script, pos: Vector2, combatant: Combatant = nul
 	body.add_child(hitbox)
 
 	body.set_script(script)
+	body.body_size = size
 	if combatant != null:
 		body.combatant = combatant
 	for key in properties:

@@ -8,12 +8,18 @@ extends CharacterBody2D
 ## HP bar, drawn in _draw() rather than needing real sprites yet.
 
 const GRAVITY := 1200.0
-const BODY_SIZE := Vector2(28, 44)
+const DEFAULT_BODY_SIZE := Vector2(28, 44)
 
 var combatant: Combatant
 var team: String = "party"      # "party" or "enemy" -- hits only land across teams
 var body_color: Color = Color.WHITE
 var facing: int = 1              # 1 = right, -1 = left
+
+## Per-instance so a player-created character's body_type_id (see
+## Combatant/GameDB.body_types()) can actually resize the placeholder rect --
+## GameWorld sets this from the combatant before add_child(). Monsters and
+## anything else with no body_type_id just keep DEFAULT_BODY_SIZE.
+var body_size: Vector2 = DEFAULT_BODY_SIZE
 
 
 func _physics_process(delta: float) -> void:
@@ -74,7 +80,7 @@ func _fit_hitbox_to_skill(hitbox: Area2D, skill: Dictionary) -> void:
 	var reach: float = maxf(20.0, float(skill.get("range", 48)))
 	var shape := (hitbox.get_child(0) as CollisionShape2D).shape as RectangleShape2D
 	shape.size = Vector2(reach, 40)
-	hitbox.position.x = (BODY_SIZE.x / 2.0 + reach / 2.0) * facing
+	hitbox.position.x = (body_size.x / 2.0 + reach / 2.0) * facing
 
 
 func receive_hit(attacker: Combatant, skill: Dictionary) -> void:
@@ -90,12 +96,12 @@ func _on_death() -> void:
 
 
 func _draw() -> void:
-	var half := BODY_SIZE / 2.0
-	draw_rect(Rect2(-half, BODY_SIZE), body_color)
+	var half := body_size / 2.0
+	draw_rect(Rect2(-half, body_size), body_color)
 
 	var hp_frac: float = float(combatant.current_hp) / float(maxi(1, combatant.max_hp()))
 	var bar_pos := Vector2(-half.x, -half.y - 10)
-	var bar_size := Vector2(BODY_SIZE.x, 5)
+	var bar_size := Vector2(body_size.x, 5)
 	draw_rect(Rect2(bar_pos, bar_size), Color(0.15, 0.15, 0.15))
 	draw_rect(Rect2(bar_pos, Vector2(bar_size.x * hp_frac, bar_size.y)), Color(0.2, 0.9, 0.2))
 

@@ -22,10 +22,12 @@ data/classes.json         The 5 base classes (Warrior, Hunter, Rogue, Mage, Cler
 data/monsters.json        Enemies for the test level: base_stats, basic_attack, xp_yield, move_speed, an optional loot table. Small and placeholder -- no real zone/encounter system yet.
 data/items.json           A handful of weapon/armor/accessory items with flat stat bonuses -- minimal gear system, see GameDB.item_def()/roll_loot().
 data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the levels each tier unlocks at, respec gold cost, and companion leash/teleport distances.
-scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/archetype_def()/specialization_def()/monster() lookups; validate() checks tree point-sum invariants and exactly-one-entry-node per tree.
-scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them.
+data/appearance.json      Preset hair/eye/face/body-type options for character creation -- body types also carry a `size` that resizes CombatBody2D's placeholder rect; hair/eyes/face are stored-only, no visual effect yet (no real art).
+scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/archetype_def()/specialization_def()/monster() lookups; hair_styles()/eye_styles()/face_styles()/body_types()/body_type_def(); validate() checks tree point-sum invariants, exactly-one-entry-node per tree, and appearance-preset consistency.
+scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them. Also carries hair_id/eye_id/face_id/body_type_id, the four appearance picks from character creation (empty for monsters, defaulted for anything built without going through it).
 scripts/core/combat_math.gd    Pure damage/heal resolution (CombatMath.resolve_damage()/resolve_heal()), shared by every CombatBody2D.
-scripts/world/combat_body_2d.gd Shared CharacterBody2D base for party members and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect + HP bar + name).
+scripts/world/combat_body_2d.gd Shared CharacterBody2D base for party members and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect sized to the instance's own `body_size` + HP bar + name).
+scripts/world/character_creation_screen.gd CharacterCreationScreen: the one-time "new game" creator -- name, starting class, and hair/eyes/face/body-type picks. Built entirely in code, same pattern as TalentScreen. Confirming emits a Combatant that GameWorld hands straight to _start_game(); has no purpose once a save exists, since the fixed companion skips creation.
 scripts/world/party_member_2d.gd One toggleable party-member body: `controlled` picks between reading player input (movement/jump/mashable basic attack/1-4 skill slots) and autonomous AI (teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle); only AI-controlled members take reduced AoE damage (temporary balancing crutch) and revive in place instead of dying. GameWorld toggles `controlled` to swap which member you're piloting. Exactly two of these ever exist (DESIGN.md's Cast).
 scripts/world/enemy_2d.gd      Simple chase-and-attack monster AI; awards XP and rolls/drops loot (GameDB.roll_loot()) on death.
 scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party member who walks into it, or the follower pet drifting over it (`collect_for()`), equips it immediately.
@@ -34,7 +36,7 @@ scripts/world/respec_zone_2d.gd A placeholder "town": a marked safe zone TalentS
 scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
 scripts/world/death_zone.gd    Falling in respawns the controlled party member; an AI-controlled one that falls in teleports to the player instead.
 scripts/world/zone_transition_2d.gd A diegetic "walk off the edge of the map" trigger (DESIGN.md's "no portals"): teleports the controlled party member to `destination` and disables itself briefly afterward, so landing next to an AI-controlled member's own catch-up teleport can't immediately bounce the player back.
-scripts/world/game_world.gd    res://scenes/game.tscn's script: builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone/RespecZone2D, Zone Two's single platform reachable only via a ZoneTransition2D), the fixed two-person party (one PartyMember2D per member, one of them `controlled`), the follower pet, and a handful of enemies; owns the character-swap action (cycles `controlled`, moves the camera, re-points the talent screen) and its "locked within range of a living enemy" rule.
+scripts/world/game_world.gd    res://scenes/game.tscn's script: on a fresh game (no save yet) shows CharacterCreationScreen first and only builds the world once it confirms; otherwise loads straight from the save. Builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone/RespecZone2D, Zone Two's single platform reachable only via a ZoneTransition2D), the fixed two-person party (one PartyMember2D per member, one of them `controlled`, each sized from its own Combatant.body_type_id), the follower pet, and a handful of enemies; owns the character-swap action (cycles `controlled`, moves the camera, re-points the talent screen) and its "locked within range of a living enemy" rule.
 scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the controlled character's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control gated to standing in one of `town_zones`. Pauses the game while open.
 scripts/core/party_state.gd    PartyState: `members`, the permanent, saved, fixed-at-two roster (your character + the one companion).
 scripts/core/save_system.gd    SaveSystem: writes/reads PartyState.members as JSON to user://save.json.
@@ -57,7 +59,11 @@ godot --headless --path . --script res://tests/run_tests.gd
 ## Running it
 Press Play in the editor (or `godot --path .` from the command line) opens
 the real game, `scenes/game.tscn` (that's `project.godot`'s
-`run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
+`run/main_scene`). On a fresh game (no `user://save.json` yet) this opens
+straight into `CharacterCreationScreen` -- pick a name, starting class, and
+hair/eyes/face/body-type, then "Begin" builds the world from those choices.
+With an existing save, it loads straight in. Move with A/D or the Left/Right
+arrows, Space to jump, J
 to attack, 1-4 to cast talent-granted skills in the stable order
 `Combatant.learned_skills()` returns them (empty slots just do nothing), T
 to open/close the talent-spending screen (pauses the game while open; full
@@ -76,9 +82,11 @@ gap and a death zone beneath it, a Goblin and a Goblin Brute to fight, and
 a marked safe zone over the spawn platform standing in for "town") and
 Zone Two (a single platform further out, reached only by walking off Zone
 One's right edge, with a couple of Forest Wolves to fight) -- you directly
-control a level-1 Warrior, a Cleric follows and fights on its own; these
-two are the whole party, permanently (DESIGN.md's Cast -- no recruiting,
-no third slot). Real-time movement/jumping, a mashable melee basic attack
+control whichever character you just created (name/class/appearance all
+chosen via `CharacterCreationScreen` on a fresh game), a fixed level-1
+Cleric companion follows and fights on its own; these two are the whole
+party, permanently (DESIGN.md's Cast -- no recruiting, no third slot).
+Real-time movement/jumping, a mashable melee basic attack
 with a short hitbox window, gravity and `move_and_slide()` physics, camera
 follow, and the AI party member's full priority chain (teleport back if
 it falls too far behind, fight the nearest enemy in range, catch up on
@@ -86,6 +94,17 @@ foot inside the leash distance, otherwise idle) are all wired up and
 running, not just covered by headless tests. Falling into the death zone
 respawns the controlled party member at the start; an AI-controlled one
 that falls in teleports to the player instead of dying.
+
+Character creation (`CharacterCreationScreen`) runs once, before the world
+is built, whenever there's no save yet: name, starting class, and four
+purely-cosmetic picks -- hair, eyes, a single holistic face choice (no
+separate nose/mouth sliders), and body type. Of those four, only body type
+has a visible effect right now -- it resizes the placeholder rect via
+`GameDB.body_type_def()`'s `size`, so a Heavy character is visibly chunkier
+than an Athletic or Slim one even with no real art; hair/eyes/face are
+just stored on the `Combatant` (`hair_id`/`eye_id`/`face_id`) and saved,
+waiting on real art. The fixed companion skips creation entirely and gets
+a hardcoded class/appearance instead (DESIGN.md's Cast).
 
 A non-combat follower pet (`LootPet2D`, drawn as a small orange circle)
 hovers just above whichever character you're piloting and automatically
@@ -114,10 +133,11 @@ DESIGN.md's "no portals, zones connect at their edges", via
 continuous world with a big unreachable gap between the two zones'
 platforms, only crossed through the transition triggers.
 
-The party (the Warrior + Cleric above) persists for real: F5 writes their
-level/XP/class/talents/respec state to `user://save.json`, F9 reloads the
-level fresh from that file -- confirmed across a full process restart,
-not just a scene reload.
+The party (your created character + the fixed Cleric companion) persists
+for real: F5 writes their level/XP/class/talents/respec/appearance state to
+`user://save.json`, F9 reloads the level fresh from that file -- confirmed
+across a full process restart, not just a scene reload. An existing save
+skips character creation entirely and loads straight into the world.
 
 Killing a Goblin or a Goblin Brute has a chance to drop a piece of gear
 (a flat `ItemPickup2D` lying where it died); walking into it, or the
@@ -131,9 +151,8 @@ What this is deliberately **not** yet:
   transitions exist (see above) but there's no cave-entrance-style
   featured transition yet, and nothing like actual MapleStory-style map
   content/pacing. See DESIGN.md's "The World & Traversal".
-* **No real character creation, no story** -- the test level just spawns
-  a hardcoded level-1 Warrior and Cleric by class id; there's no creation
-  UI for your own character yet, and the companion's actual
+* **No real story** -- character creation covers name/class/appearance for
+  your own character (see below), but the companion's actual
   identity/story (who they are, their arc) is still just DESIGN.md, same
   as the joinable Hunter's Guild factions.
 * **The "town" is one placeholder marked zone, not real settlement
@@ -211,11 +230,11 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Everything under DESIGN.md's "Open Questions" (real character creation
-for your own character, who the companion actually is/their story, a
-real skill-picking UI for the 4 number-key slots, companion tactic
-customization UI, real world content/pacing beyond two tiny test zones),
-plus: real per-kind skill effects (heal/buff skills exist in data but
+Everything under DESIGN.md's "Open Questions" (how hair/eyes/face/body
+type actually render once real art exists, who the companion actually
+is/their story, a real skill-picking UI for the 4 number-key slots,
+companion tactic customization UI, real world content/pacing beyond two
+tiny test zones), plus: real per-kind skill effects (heal/buff skills exist in data but
 have no real mechanical effect yet, ranged/magic skills reuse the same
 melee-style hitbox instead of projectiles), a real "in combat" state
 (character-swap is locked off by enemy proximity to the controlled

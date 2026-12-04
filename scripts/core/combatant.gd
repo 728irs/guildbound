@@ -20,17 +20,36 @@ var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 
 var equipped: Dictionary = {}       # slot -> item_id ("weapon"/"armor"/"accessory")
 
+## Purely cosmetic appearance picks -- "" for monsters and anything built
+## before character creation existed. Of these, only body_type_id has a
+## visible effect right now (it resizes CombatBody2D's placeholder rect);
+## the rest are stored choices waiting on real art. See GameDB's
+## hair_styles()/eye_styles()/face_styles()/body_types() and
+## CharacterCreationScreen.
+var hair_id: String = ""
+var eye_id: String = ""
+var face_id: String = ""
+var body_type_id: String = ""
+
 const TREE_TIERS_WITH_ALLOCATIONS := ["base", "archetype", "specialization", "mastery"]
 
 var xp_yield: int = 0               # monsters only
 
 
-static func from_class(class_id: String, level: int) -> Combatant:
+## `name` and the four appearance ids are optional so every existing call
+## site (tests, the fixed companion, monsters-that-aren't-monsters-but-
+## -still-use-this) keeps working unchanged; any left "" fall back to
+## that category's first preset -- see GameDB.*_styles().
+static func from_class(class_id: String, level: int, name: String = "", hair_id: String = "", eye_id: String = "", face_id: String = "", body_type_id: String = "") -> Combatant:
 	var c := Combatant.new()
 	var def: Dictionary = GameDB.class_def(class_id)
-	c.display_name = def["name"]
+	c.display_name = name if name != "" else def["name"]
 	c.class_id = class_id
 	c.level = level
+	c.hair_id = hair_id if hair_id != "" else GameDB.hair_styles()[0]["id"]
+	c.eye_id = eye_id if eye_id != "" else GameDB.eye_styles()[0]["id"]
+	c.face_id = face_id if face_id != "" else GameDB.face_styles()[0]["id"]
+	c.body_type_id = body_type_id if body_type_id != "" else GameDB.body_types()[0]["id"]
 	c.current_hp = c.max_hp()
 	c.current_mp = c.max_mp()
 	return c
@@ -66,6 +85,10 @@ func to_save_dict() -> Dictionary:
 		"current_hp": current_hp,
 		"current_mp": current_mp,
 		"equipped": equipped,
+		"hair_id": hair_id,
+		"eye_id": eye_id,
+		"face_id": face_id,
+		"body_type_id": body_type_id,
 	}
 
 
@@ -79,6 +102,10 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.specialization_id = d.get("specialization_id", "")
 	c.allocated = d.get("allocated", {})
 	c.equipped = d.get("equipped", {})
+	c.hair_id = d.get("hair_id", GameDB.hair_styles()[0]["id"])
+	c.eye_id = d.get("eye_id", GameDB.eye_styles()[0]["id"])
+	c.face_id = d.get("face_id", GameDB.face_styles()[0]["id"])
+	c.body_type_id = d.get("body_type_id", GameDB.body_types()[0]["id"])
 	c.current_hp = int(d.get("current_hp", c.max_hp()))
 	c.current_mp = int(d.get("current_mp", c.max_mp()))
 	return c

@@ -1,0 +1,23 @@
+{
+  "hair_styles": [
+    {"id": "short", "name": "Short"},
+    {"id": "long", "name": "Long"},
+    {"id": "ponytail", "name": "Ponytail"},
+    {"id": "bald", "name": "Bald"}
+  ],
+  "eye_styles": [
+    {"id": "round", "name": "Round"},
+    {"id": "sharp", "name": "Sharp"},
+    {"id": "almond", "name": "Almond"}
+  ],
+  "face_styles": [
+    {"id": "soft", "name": "Soft"},
+    {"id": "angular", "name": "Angular"},
+    {"id": "round", "name": "Round"}
+  ],
+  "body_types": [
+    {"id": "slim", "name": "Slim", "size": [22, 40]},
+    {"id": "athletic", "name": "Athletic", "size": [28, 44]},
+    {"id": "heavy", "name": "Heavy", "size": [34, 48]}
+  ]
+}

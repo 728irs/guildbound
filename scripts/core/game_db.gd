@@ -15,6 +15,7 @@ static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
 static var items: Dictionary = {}         # id -> item dict
 static var progression: Dictionary = {}
+static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
 
 
 static func ensure_loaded() -> void:
@@ -28,6 +29,7 @@ static func ensure_loaded() -> void:
 	for i in _load("items.json")["items"]:
 		items[i["id"]] = i
 	progression = _load("progression.json")
+	appearance = _load("appearance.json")
 
 
 static func _load(file: String) -> Variant:
@@ -137,6 +139,40 @@ static func specialization_def(class_id: String, archetype_id: String, specializ
 	return {}
 
 
+## Preset appearance options for character creation -- see CharacterCreationScreen.
+## Hair/eyes/face are purely cosmetic stored choices with no visual effect yet
+## (no real art); body types additionally carry a `size` that actually resizes
+## CombatBody2D's placeholder rect, since that's physically meaningful even
+## without art. See DESIGN.md's Presentation & Art.
+static func hair_styles() -> Array:
+	ensure_loaded()
+	return appearance["hair_styles"]
+
+
+static func eye_styles() -> Array:
+	ensure_loaded()
+	return appearance["eye_styles"]
+
+
+static func face_styles() -> Array:
+	ensure_loaded()
+	return appearance["face_styles"]
+
+
+static func body_types() -> Array:
+	ensure_loaded()
+	return appearance["body_types"]
+
+
+static func body_type_def(id: String) -> Dictionary:
+	ensure_loaded()
+	for b in appearance["body_types"]:
+		if b["id"] == id:
+			return b
+	assert(false, "Unknown body type: " + id)
+	return {}
+
+
 ## Checks cross-references and structural invariants in the data. Returns a
 ## list of problems (empty = OK).
 static func validate() -> Array[String]:
@@ -151,7 +187,31 @@ static func validate() -> Array[String]:
 		_validate_item(errors, id, items[id])
 	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
 		errors.append("progression: unlock levels must strictly increase up to the level cap")
+	_validate_appearance(errors)
 	return errors
+
+
+## Each appearance category needs at least one entry, no duplicate ids
+## within it, and body types additionally need a valid 2-element positive
+## `size` -- that's what CharacterCreationScreen picks from and what
+## resizes CombatBody2D's placeholder rect.
+static func _validate_appearance(errors: Array[String]) -> void:
+	for key in ["hair_styles", "eye_styles", "face_styles", "body_types"]:
+		var list: Array = appearance.get(key, [])
+		if list.is_empty():
+			errors.append("appearance: %s has no entries" % key)
+		var seen_ids: Dictionary = {}
+		for entry in list:
+			var id: String = entry.get("id", "")
+			if id == "":
+				errors.append("appearance: an entry in %s has no id" % key)
+			elif seen_ids.has(id):
+				errors.append("appearance: %s has duplicate id %s" % [key, id])
+			seen_ids[id] = true
+	for b in appearance.get("body_types", []):
+		var size: Array = b.get("size", [])
+		if size.size() != 2 or float(size[0]) <= 0.0 or float(size[1]) <= 0.0:
+			errors.append("appearance: body type %s needs a 2-element positive size" % b.get("id", "?"))
 
 
 static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:

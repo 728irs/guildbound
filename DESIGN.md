@@ -233,15 +233,22 @@ shrinks this lift. Not a blocker, but worth planning around
   a gold cost that scales with level/points reallocated.
 * **No guild management.** Themed "Hunter's Guild"-style factions exist
   to join for flavor/story, never to run.
+* **Character creation (your own character only) covers name, starting
+  class, and four purely-cosmetic appearance picks** -- hair, eyes, a
+  single holistic face choice (no separate nose/mouth sliders), and body
+  type. No real art exists yet, so only body type has a visible effect
+  right now (it resizes the placeholder rect); hair/eyes/face are stored
+  choices waiting on art. Shown once, on a fresh game with no save; the
+  fixed companion skips it entirely (see The Cast).
 
 ## Open questions / not decided yet
 
 * World/zone structure beyond "MapleStory-style maps, no portals": how
   many zones, how they're paced, what traversal actually looks like map
   to map.
-* What real character creation for your own character actually covers
-  (name only, or some visual customization too) -- no creation UI exists
-  yet, just a hardcoded starting class.
+* How hair/eyes/face/body-type choices actually render once real art
+  exists (right now they're flat colored rects with body type as the only
+  one that changes anything visible).
 * Exact archetype/specialization options for each of the five classes
   beyond the Warrior example (Berserker/Tank/other, then a weapon-style
   fork) -- Hunter/Rogue/Mage/Cleric's equivalent branches aren't designed.
