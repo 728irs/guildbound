@@ -15,6 +15,11 @@ extends Area2D
 ## bounce the player straight back.
 const REENTRY_COOLDOWN := 1.0
 
+## DESIGN.md's Death, Saves, and Resurrection: "autosave on every zone
+## transition" -- GameWorld listens for this to actually do the saving,
+## since it owns the PartyState this zone has no reference to.
+signal crossed
+
 @export var size: Vector2 = Vector2(40, 300)
 @export var destination: Vector2 = Vector2.ZERO
 
@@ -34,5 +39,6 @@ func _on_body_entered(body: Node) -> void:
 	body.global_position = destination
 	body.velocity = Vector2.ZERO
 	monitoring = false
+	crossed.emit()
 	await get_tree().create_timer(REENTRY_COOLDOWN).timeout
 	monitoring = true

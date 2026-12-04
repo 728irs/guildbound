@@ -411,6 +411,18 @@ func heal(amount: int) -> void:
 	current_hp = clampi(current_hp + amount, 0, max_hp())
 
 
+## DESIGN.md's Death, Saves, and Resurrection: brings a downed (0 HP)
+## fighter back up. Exact restoration amounts are explicitly TBD per
+## DESIGN.md -- `hp_fraction` is this pass's own placeholder (half HP,
+## full MP), same spirit as every other still-TBD number in this engine.
+## Called only by PartyState's three resurrection methods below, never
+## directly by world-layer code -- see those for the actual eligibility
+## rules (class/combat-state/charge gating).
+func revive(hp_fraction: float = 0.5) -> void:
+	current_hp = maxi(1, int(round(max_hp() * hp_fraction)))
+	current_mp = max_mp()
+
+
 func spend_mp(amount: int) -> bool:
 	if current_mp < amount:
 		return false

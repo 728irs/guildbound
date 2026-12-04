@@ -1077,6 +1077,43 @@ than assuming the doc and code already agree:
   monster would use the other three yet); and a boss's own "locked
   regardless of the timer" encounter start/end trigger (the hook exists,
   nothing calls it).
-* **No resurrection system, no sanctuary/checkpoint save points, no
-  zone-transition autosave** exist yet -- `SaveSystem` only supports a
-  manual quicksave/quickload (F5/F9) of party stats/talents/gear.
+* ~~No resurrection system, no sanctuary/checkpoint save points, no
+  zone-transition autosave~~ **Done, with real scope limits.** A party
+  member at 0 HP now actually stays down (`CombatBody2D._physics_process()`
+  gates everything on `combatant.is_alive()`, so a downed body stops
+  acting but still falls under gravity) instead of the old placeholder's
+  instant full-heal-and-respawn-in-place. `PartyMember2D.died` fires once
+  on that transition; `GameWorld` reacts exactly per DESIGN.md: if the
+  controlled member went down, control passes to the survivor
+  (`_make_controlled()`, also now used by the manual swap, which refuses
+  to swap onto a downed member); if both are down, it reloads the last
+  save (`_reload_from_last_save()`). Falling into a `DeathZone` is a
+  guaranteed KO through this same path, not a separate instant
+  teleport-back -- "falling isn't just an inconvenience" (World &
+  Traversal). `GameWorld` now autosaves on every `ZoneTransition2D`
+  crossing (its own `crossed` signal) and once at session start
+  (guaranteeing `has_save()` is never undefined for a wipe before the
+  first transition); `SanctuaryZone2D` is a new placeholder zone --
+  tops off every living member's HP/MP and autosaves -- standing in for
+  "a sanctuary room... before boss fights" since no boss fight exists
+  yet (placed before Zone Two's regular fights instead, same spirit as
+  RespecZone2D standing in for a real town); full restoration there is
+  DESIGN.md's own "proposed, not locked" default, not a final number.
+  `PartyState` gained the three resurrection methods
+  (`use_resurrection_item()`/`use_standard_resurrection_spell()`/
+  `use_battle_resurrection()`) and `Combatant.revive()` -- the locked
+  parts of DESIGN.md's table (class restriction, in-combat-or-not,
+  once-per-encounter charge that recharges off the same engagement timer
+  Phase 7 built) are enforced, but **no item or skill in the game's data
+  calls any of them yet**: which Cleric promotions unlock which option,
+  restoration amounts, mana costs, and cast times are all explicitly TBD
+  per DESIGN.md, so (consistent with the status-effect engine before any
+  skill granted one) these exist for content to wire up once that's
+  decided, verified directly via headless tests instead. Still
+  deliberately not built: world-state save/load beyond party stats/
+  talents/gear (position, current zone, which enemies are alive, loot
+  lying around) -- DESIGN.md's own "Not built yet" list already keeps
+  that separate from this section's save-rework scope, so reloading
+  always restarts both test zones from their fixed layout; any no-corpse-
+  run/XP-loss confirmation beyond "there isn't one" (nothing currently
+  could cause either).

@@ -49,8 +49,13 @@ func _physics_process(delta: float) -> void:
 	## this same frame) that caused the hitstun in the first place, so it's
 	## instead left to coast to a stop on its own. Root still runs
 	## _update_behavior() (so attacks/input work -- "prevents movement
-	## only") but then zeroes whatever horizontal movement it produced.
-	if combatant.is_controlled("stun") or combatant.is_controlled("sleep"):
+	## only") but then zeroes whatever horizontal movement it produced. A
+	## downed (0 HP) fighter checks first and stops acting entirely --
+	## DESIGN.md's Death, Saves, and Resurrection -- but gravity above
+	## still applies; there's no ragdoll, it just stops moving on its own.
+	if not combatant.is_alive():
+		velocity.x = 0
+	elif combatant.is_controlled("stun") or combatant.is_controlled("sleep"):
 		velocity.x = 0
 	elif combatant.is_hitstunned() or combatant.is_staggered():
 		velocity.x = move_toward(velocity.x, 0.0, KNOCKBACK_FRICTION * delta)

@@ -13,6 +13,13 @@ var _in_combat: bool = false
 var _time_since_hit_taken: float = 0.0
 var _boss_locked: bool = false
 
+## DESIGN.md's Death, Saves, and Resurrection: Battle Resurrection is "an
+## encounter-use flag, not a timed cooldown... the boss combat-lock
+## specifically prevents it refreshing mid-encounter" -- recharges the
+## moment combat actually ends (see tick_combat_state()), same as every
+## other combat-only state here, never persisted.
+var _battle_resurrection_used: bool = false
+
 
 ## One of DESIGN.md's three ways "combat begins" (you attack, you take a
 ## hit, or an enemy actively targets you) that ISN'T already "you take a
@@ -56,6 +63,51 @@ func tick_combat_state(delta: float) -> void:
 	_time_since_hit_taken += delta
 	if _time_since_hit_taken >= 5.0:
 		_in_combat = false
+		_battle_resurrection_used = false
+
+
+# ------------------------------------------------- Death and resurrection
+
+## DESIGN.md's Death, Saves, and Resurrection table -- three ways to
+## revive a downed (0 HP) party member. `target`/`caster` are the
+## downed/reviving Combatants; no item or skill in the game's data
+## references any of these yet (which Cleric promotions unlock which
+## option, and restoration amounts/mana costs/cast times, are explicitly
+## TBD per DESIGN.md), so these exist for content to call once that's
+## decided, same as the status-effect engine before any skill granted one.
+## The class restriction ("Cleric"/"Cleric-exclusive") is itself locked by
+## DESIGN.md, unlike which promotion -- so that much is checked here.
+
+func can_use_battle_resurrection() -> bool:
+	return not _battle_resurrection_used
+
+
+## Any class, out of combat only, consumes the item (the caller's job).
+func use_resurrection_item(target: Combatant) -> bool:
+	if is_in_combat() or target.is_alive():
+		return false
+	target.revive()
+	return true
+
+
+## Cleric only, out of combat only, costs mana (no cooldown, no item).
+func use_standard_resurrection_spell(caster: Combatant, target: Combatant, mp_cost: int) -> bool:
+	if caster.class_id != "cleric" or is_in_combat() or target.is_alive():
+		return false
+	if not caster.spend_mp(mp_cost):
+		return false
+	target.revive()
+	return true
+
+
+## Cleric-exclusive, usable in combat (including boss fights), once per
+## encounter -- gated on the charge, never on is_in_combat().
+func use_battle_resurrection(caster: Combatant, target: Combatant) -> bool:
+	if caster.class_id != "cleric" or target.is_alive() or not can_use_battle_resurrection():
+		return false
+	target.revive()
+	_battle_resurrection_used = true
+	return true
 
 
 func to_save_dict() -> Dictionary:

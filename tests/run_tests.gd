@@ -950,3 +950,75 @@ func test_threat_multiplier_is_neutral_until_a_tank_path_is_designated() -> void
 	var c := Combatant.from_class("warrior", 10)
 	c.archetype_id = "fighter"
 	check(c.threat_multiplier() == 1.0, "GameDB.TANK_PATHS is empty, so no path gets the 300%% multiplier yet")
+
+
+# --------------------------------------------- Death and resurrection (Phase 8)
+
+func test_revive_restores_hp_and_mp_from_zero() -> void:
+	var c := Combatant.from_class("cleric", 10)
+	c.current_hp = 0
+	c.current_mp = 0
+	check(not c.is_alive(), "0 HP is down")
+	c.revive()
+	check(c.is_alive() and c.current_hp > 0, "revive() brings HP back above zero")
+	check(c.current_mp == c.max_mp(), "revive() also restores MP to full")
+
+
+func test_resurrection_item_only_works_out_of_combat_on_a_downed_target() -> void:
+	var p := PartyState.new()
+	var target := Combatant.from_class("warrior", 10)
+	target.current_hp = 0
+	check(not p.use_resurrection_item(Combatant.from_class("warrior", 10)), "can't resurrect someone who isn't down")
+	p.on_hit_taken()
+	check(not p.use_resurrection_item(target), "resurrection item is unusable in combat")
+	p.tick_combat_state(5.1)
+	check(p.use_resurrection_item(target), "usable again once combat ends, on a downed target")
+	check(target.is_alive(), "the item actually revived them")
+
+
+func test_standard_resurrection_spell_is_cleric_only_and_out_of_combat() -> void:
+	var p := PartyState.new()
+	var cleric := Combatant.from_class("cleric", 10)
+	var warrior_caster := Combatant.from_class("warrior", 10)
+	var target := Combatant.from_class("warrior", 10)
+	target.current_hp = 0
+	check(not p.use_standard_resurrection_spell(warrior_caster, target, 10), "only a Cleric can cast it")
+	p.on_hit_taken()
+	check(not p.use_standard_resurrection_spell(cleric, target, 10), "unusable in combat")
+	p.tick_combat_state(5.1)
+	check(p.use_standard_resurrection_spell(cleric, target, 10), "a Cleric can cast it out of combat")
+	check(target.is_alive(), "the target was actually revived")
+
+
+func test_standard_resurrection_spell_requires_enough_mana() -> void:
+	var p := PartyState.new()
+	var cleric := Combatant.from_class("cleric", 10)
+	cleric.current_mp = 0
+	var target := Combatant.from_class("warrior", 10)
+	target.current_hp = 0
+	check(not p.use_standard_resurrection_spell(cleric, target, 10), "not enough mana refuses the cast")
+	check(not target.is_alive(), "and the target stays down")
+
+
+func test_battle_resurrection_works_in_combat_once_per_encounter() -> void:
+	var p := PartyState.new()
+	var cleric := Combatant.from_class("cleric", 10)
+	var target_a := Combatant.from_class("warrior", 10)
+	var target_b := Combatant.from_class("warrior", 10)
+	target_a.current_hp = 0
+	target_b.current_hp = 0
+	p.on_hit_taken()
+	check(p.use_battle_resurrection(cleric, target_a), "Battle Resurrection works in combat, unlike the other two methods")
+	check(target_a.is_alive(), "it actually revived the target")
+	check(not p.use_battle_resurrection(cleric, target_b), "the one-per-encounter charge is already spent")
+	p.tick_combat_state(5.1)
+	check(p.can_use_battle_resurrection(), "the charge recharges once combat actually ends")
+	check(p.use_battle_resurrection(cleric, target_b), "and can be used again in the next encounter")
+
+
+func test_battle_resurrection_is_cleric_exclusive() -> void:
+	var p := PartyState.new()
+	var warrior_caster := Combatant.from_class("warrior", 10)
+	var target := Combatant.from_class("warrior", 10)
+	target.current_hp = 0
+	check(not p.use_battle_resurrection(warrior_caster, target), "only a Cleric can cast Battle Resurrection")

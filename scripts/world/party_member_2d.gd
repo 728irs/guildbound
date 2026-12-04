@@ -25,6 +25,14 @@ const COMMANDS := ["engage", "assist", "defend", "recall", "hold_position"]
 ## closer to the player than the normal leash while it's in that mode.
 const DEFEND_LEASH_DISTANCE := 90.0
 
+## Fires once, the instant this member goes down (0 HP) -- GameWorld
+## listens for both halves of DESIGN.md's Death, Saves, and Resurrection:
+## handing control to the survivor if this was the controlled member, and
+## reloading the last checkpoint if that leaves nobody standing. Carries
+## no state of its own -- is_alive() on this body's combatant is still the
+## one source of truth for "is this member down".
+signal died(member: PartyMember2D)
+
 var controlled: bool = false
 var command: String = "engage"
 
@@ -247,11 +255,13 @@ func receive_hit(attacker: Combatant, skill: Dictionary, attacker_body: CombatBo
 		_on_death()
 
 
+## DESIGN.md's Death, Saves, and Resurrection: stays down (0 HP, inert --
+## see CombatBody2D._physics_process()'s is_alive() gate) rather than the
+## old placeholder's auto full-heal-and-respawn-in-place. GameWorld's
+## `died` handler does the actual consequences (control handoff / reload
+## on a full wipe); nothing here needs to know which. A fall into a
+## DeathZone goes through this exact same path -- see DeathZone, which
+## zeroes HP first so a fall is a real KO, not a free teleport-back.
 func _on_death() -> void:
-	combatant.current_hp = combatant.max_hp()
-	if controlled:
-		var respawn := get_tree().get_first_node_in_group("respawn_point")
-		global_position = respawn.global_position if respawn else global_position
-	# An AI-controlled member just revives in place rather than disappearing
-	# or respawning elsewhere -- losing a permanent cast member mid-explore
-	# has no designed consequence yet.
+	velocity = Vector2.ZERO
+	died.emit(self)

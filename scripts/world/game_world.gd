@@ -63,6 +63,8 @@ func _start_game(party: PartyState) -> void:
 
 	var companion: PartyMember2D = _build_combat_body(PartyMember2D, Vector2(-350, GROUND_Y - 100), _party.members[1])
 	_party_bodies = [player, companion]
+	player.died.connect(_on_party_member_died)
+	companion.died.connect(_on_party_member_died)
 
 	add_child(LootPet2D.new())
 
@@ -77,6 +79,12 @@ func _start_game(party: PartyState) -> void:
 	_talent_screen.body = player
 	_talent_screen.town_zones = _town_zones
 	add_child(_talent_screen)
+
+	## Guarantees has_save() is true from the very start of a session, so
+	## a full-party wipe before ever crossing a zone transition or
+	## sanctuary still has a checkpoint to reload rather than hitting an
+	## undefined "no save yet" edge case -- see _reload_from_last_save().
+	SaveSystem.save_party(_party)
 
 
 ## The one fixed story companion -- see DESIGN.md's Cast section. No
@@ -131,14 +139,10 @@ func _try_swap_character() -> void:
 		return
 	var idx := _party_bodies.find(current)
 	var next: PartyMember2D = _party_bodies[(idx + 1) % _party_bodies.size()]
-
+	if not next.combatant.is_alive():
+		return
 	current.set_controlled(false)
-	next.set_controlled(true)
-
-	_camera.get_parent().remove_child(_camera)
-	next.add_child(_camera)
-	_talent_screen.combatant = next.combatant
-	_talent_screen.body = next
+	_make_controlled(next)
 
 
 func _controlled_member() -> PartyMember2D:
@@ -148,8 +152,59 @@ func _controlled_member() -> PartyMember2D:
 	return null
 
 
+## Moves camera + talent-screen subject onto `member` and marks it
+## controlled -- the one place both the manual swap and the automatic
+## on-death handoff actually change who you're piloting.
+func _make_controlled(member: PartyMember2D) -> void:
+	member.set_controlled(true)
+	_camera.get_parent().remove_child(_camera)
+	member.add_child(_camera)
+	_talent_screen.combatant = member.combatant
+	_talent_screen.body = member
+
+
+## DESIGN.md's Death, Saves, and Resurrection: "When your controlled
+## member dies, control automatically passes to the surviving member... If
+## both die, you reload." Connected to every PartyMember2D's `died` signal
+## in _start_game().
+func _on_party_member_died(member: PartyMember2D) -> void:
+	if _all_party_members_down():
+		_reload_from_last_save()
+		return
+	if not member.controlled:
+		return
+	var survivor := _other_party_member(member)
+	if survivor == null:
+		return
+	member.set_controlled(false)
+	_make_controlled(survivor)
+
+
+func _all_party_members_down() -> bool:
+	for member in _party_bodies:
+		if member.combatant.is_alive():
+			return false
+	return true
+
+
+func _other_party_member(member: PartyMember2D) -> PartyMember2D:
+	for m in _party_bodies:
+		if m != member:
+			return m
+	return null
+
+
+## "No planned corpse run" -- just the last autosave (zone transition,
+## sanctuary, or session start; see _start_game()), same mechanism as the
+## manual F9 quickload.
+func _reload_from_last_save() -> void:
+	if SaveSystem.has_save():
+		get_tree().reload_current_scene()
+
+
 ## Two platforms with an actual gap between them (a 200px-wide, 400px-deep
-## death zone) -- the player has to jump it, and falling in respawns them;
+## death zone) -- the player has to jump it, and falling in is a real KO
+## (DESIGN.md's Death, Saves, and Resurrection), same as dying in combat;
 ## companions just teleport to the player instead of dying. The right
 ## edge of the raised platform is a ZoneTransition2D into Zone Two. The
 ## spawn platform doubles as the one placeholder "town": a RespecZone2D
@@ -161,12 +216,6 @@ func _build_zone_one() -> void:
 	zone.size = Vector2(220, 400)
 	zone.position = Vector2(0, GROUND_Y + 150)
 	add_child(zone)
-
-	var respawn := Marker2D.new()
-	respawn.name = "RespawnPoint"
-	respawn.position = Vector2(-300, GROUND_Y - 100)
-	respawn.add_to_group("respawn_point")
-	add_child(respawn)
 
 	var town := RespecZone2D.new()
 	town.position = Vector2(-300, GROUND_Y - 100)
@@ -181,10 +230,17 @@ func _build_zone_one() -> void:
 ## ZoneTransition2D back into Zone One -- there's nothing physically
 ## connecting the two, same as DESIGN.md's "no portals, zones connect at
 ## their edges" (walking off one map's edge just *is* arriving at the
-## next one's).
+## next one's). A SanctuaryZone2D sits right at the landing spot, before
+## its own fights -- standing in for "a sanctuary room... before boss
+## fights" since no boss fight exists yet (see SanctuaryZone2D).
 func _build_zone_two() -> void:
 	_add_platform(Vector2(ZONE_TWO_X, GROUND_Y), Vector2(700, 32)) # spans 1350..2050
 	_add_zone_transition(Vector2(ZONE_TWO_X - 340, GROUND_Y - 100), Vector2(20, 300), Vector2(450, GROUND_Y - 200))
+
+	var sanctuary := SanctuaryZone2D.new()
+	sanctuary.party = _party
+	sanctuary.position = Vector2(ZONE_TWO_X - 200, GROUND_Y - 100)
+	add_child(sanctuary)
 
 
 func _add_platform(pos: Vector2, size: Vector2) -> void:
@@ -199,7 +255,13 @@ func _add_zone_transition(pos: Vector2, size: Vector2, destination: Vector2) -> 
 	t.size = size
 	t.destination = destination
 	t.position = pos
+	t.crossed.connect(_on_zone_crossed)
 	add_child(t)
+
+
+## DESIGN.md's "autosave on every zone transition".
+func _on_zone_crossed() -> void:
+	SaveSystem.save_party(_party)
 
 
 ## Builds a CharacterBody2D with a body collision shape + a named
