@@ -245,14 +245,27 @@ func test_max_hp_bonus_node_adds_on_top_of_leveled_hp() -> void:
 
 # ---------------------------------------------------------------- CombatMath
 
-func test_resolve_damage_matches_the_power_and_mitigation_formula() -> void:
+## passive_DR's K is an explicit DESIGN.md placeholder (see CombatMath's
+## _mitigation_k() comment) -- duplicated literally here, rather than
+## calling the production helper, so this test still catches an
+## accidental change to the formula's shape or constants.
+func _expected_mitigation_k(attacker_level: int) -> float:
+	return 40.0 + float(attacker_level) * 8.0
+
+
+func test_resolve_damage_matches_the_power_and_defense_mitigation_formula() -> void:
 	var attacker := Combatant.from_class("warrior", 10)
 	var defender := Combatant.from_class("warrior", 10)
 	var skill := attacker.basic_attack()
-	var expected := int(round(maxf(1.0, attacker.stat("atk") * float(skill["power"]) - defender.stat("def") * 0.5)))
+	var raw: float = attacker.stat("atk") * float(skill["power"])
+	var defense: float = defender.stat("def")
+	var passive_dr: float = minf(0.80, defense / (defense + _expected_mitigation_k(attacker.level)))
+	var base_expected := maxi(1, int(round(raw * (1.0 - passive_dr))))
+	var crit_expected := maxi(1, int(round(raw * (1.0 - passive_dr) * attacker.crit_multiplier())))
 	var hp_before := defender.current_hp
 	CombatMath.resolve_damage(attacker, skill, defender)
-	check(hp_before - defender.current_hp == expected, "damage matches atk*power, mitigated by half the target's def")
+	var dealt := hp_before - defender.current_hp
+	check(dealt == base_expected or dealt == crit_expected, "damage matches atk*power*(1-passive_DR), with or without a crit (5%% chance)")
 
 
 func test_resolve_damage_uses_magic_stats_for_magic_skills() -> void:
@@ -260,9 +273,35 @@ func test_resolve_damage_uses_magic_stats_for_magic_skills() -> void:
 	var target := Combatant.from_class("mage", 10)
 	var skill := mage.basic_attack()
 	check(skill["kind"] == "magic", "sanity check: Mage's basic attack is a magic-kind skill")
-	var expected := int(round(maxf(1.0, mage.stat("mag") * float(skill["power"]) - target.stat("mdf") * 0.5)))
+	var raw: float = mage.stat("mag") * float(skill["power"])
+	var defense: float = target.stat("mdf")
+	var passive_dr: float = minf(0.80, defense / (defense + _expected_mitigation_k(mage.level)))
+	var base_expected := maxi(1, int(round(raw * (1.0 - passive_dr))))
+	var crit_expected := maxi(1, int(round(raw * (1.0 - passive_dr) * mage.crit_multiplier())))
 	CombatMath.resolve_damage(mage, skill, target)
-	check(target.max_hp() - target.current_hp == expected, "magic damage uses mag/mdf, not atk/def")
+	var dealt := target.max_hp() - target.current_hp
+	check(dealt == base_expected or dealt == crit_expected, "magic damage uses mag/mdf, not atk/def")
+
+
+## No item/talent exists yet that can push a Combatant's own def/mdf high
+## enough to actually hit the 80% cap through resolve_damage() end to end
+## (see DESIGN.md's "80% is the cap on passive... mitigation"), so this
+## just confirms the cap formula itself behaves correctly in isolation --
+## a real end-to-end test can follow once gear/talents can push defense
+## that high.
+func test_passive_mitigation_formula_caps_at_80_percent() -> void:
+	var enormous_defense := 1_000_000_000.0
+	var passive_dr: float = minf(0.80, enormous_defense / (enormous_defense + _expected_mitigation_k(50)))
+	check(is_equal_approx(passive_dr, 0.80), "an absurdly high defense still only mitigates 80%, never more")
+
+
+func test_crit_chance_and_multiplier_read_base_values_plus_stat_bonus() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	check(is_equal_approx(w.crit_chance(), 0.05), "base crit chance is 5%%")
+	check(is_equal_approx(w.crit_multiplier(), 1.50), "base crit multiplier is 1.50x")
+	w.equip("sharp_gloves")   # +10 crit_chance, +20 crit_damage
+	check(is_equal_approx(w.crit_chance(), 0.15), "gear crit_chance bonus adds on top of the 5%% base")
+	check(is_equal_approx(w.crit_multiplier(), 1.70), "gear crit_damage bonus adds on top of the 1.50x base")
 
 
 func test_resolve_heal_restores_hp_scaled_by_magic() -> void:

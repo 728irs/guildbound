@@ -935,12 +935,26 @@ than assuming the doc and code already agree:
   weapons occupying both hands plus dual-wield eligibility (only Rogue
   Duelist/Mercenary paths, per Restrictions). Dual wielding alternates
   main/off-hand swings (each hand's own interval, +25% innate speed,
-  off-hand at 75% power) via `basic_attack()`/`start_cooldown()`. Still
-  open: items don't yet carry a damage type (physical/Arcane/Fire/...),
-  and the raw-damage/defense-mitigation formula itself is still the old
-  flat `power` coefficient -- that's the next bullet (Phase 4).
+  off-hand at 75% power) via `basic_attack()`/`start_cooldown()`.
+* ~~The raw-damage/defense-mitigation formula is still the old flat
+  `power` coefficient.~~ **Done.** `CombatMath.resolve_damage()` now
+  implements `raw_damage = relevant_attack * coefficient`, `passive_DR =
+  min(0.80, defense / (defense + K(attacker_level)))` (K is an explicit
+  placeholder per DESIGN.md's own "exact function is TBD"), a crit roll
+  against `Combatant.crit_chance()` (base 5% + gear/talent bonus) that
+  multiplies by `crit_multiplier()` (base 1.50x + bonus), and a minimum
+  of 1 damage. `resolve_heal()` is `MATK * healing_coefficient` with no
+  defense reduction, per DESIGN.md. Melee/ranged skills still use
+  ATK/PDEF and magic skills MAG/MDEF, which already matches DESIGN.md's
+  mapping (every magic school -- Arcane/Fire/Frost/Lightning/Holy/Shadow
+  -- uses MDEF, with no separate per-element defense stat). Still open:
+  no per-skill damage *type* tag (so no enemy elemental resistances/
+  weaknesses yet) and no "true damage ignores defense" type; both need
+  real itemization/monster data, not just the formula shape.
 * **No status-effect system, no knockback/stagger/stun, no block/dodge/
-  parry** exist yet -- `CombatMath` only resolves flat damage/heal.
+  parry** exist yet -- avoidance (dodge/block/parry) isn't implemented,
+  so every `resolve_damage()` call is treated as an already-successful,
+  non-immune hit.
 * **No threat system, no "5 seconds without a hit" combat-state tracker**
   exist -- the existing character-swap lock just checks raw distance to
   any living enemy (see `game_world.gd`'s `_is_in_combat()`), which the

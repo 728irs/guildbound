@@ -6,6 +6,7 @@
     {"id": "rusty_dagger", "name": "Rusty Dagger", "slot": "main_hand", "weapon_category": "dagger", "bonuses": {"atk": 2}},
     {"id": "wooden_buckler", "name": "Wooden Buckler", "slot": "off_hand", "bonuses": {"def": 2}},
     {"id": "swift_boots", "name": "Swift Boots", "slot": "boots", "bonuses": {"atk_speed": 20}},
+    {"id": "sharp_gloves", "name": "Sharp Gloves", "slot": "gloves", "bonuses": {"crit_chance": 10, "crit_damage": 20}},
     {"id": "leather_vest", "name": "Leather Vest", "slot": "chest", "bonuses": {"def": 3, "max_hp": 10}},
     {"id": "goblin_hide_armor", "name": "Goblin-Hide Armor", "slot": "chest", "bonuses": {"def": 5, "mdf": 2}},
     {"id": "traveler_charm", "name": "Traveler's Charm", "slot": "neck", "bonuses": {"max_hp": 8, "max_mp": 8}},

@@ -5,9 +5,14 @@ extends RefCounted
 
 const DATA_DIR := "res://data/"
 const STAT_KEYS: Array[String] = ["hp", "mp", "atk", "def", "mag", "mdf"]
-## "atk_speed" is percentage points (Combatant.attack_speed_bonus() divides
-## by 100 to get DESIGN.md's decimal-fraction bonus, e.g. 25 -> 0.25).
-const DUMP_STAT_KEYS: Array[String] = ["atk", "def", "mag", "mdf", "max_hp", "max_mp", "atk_speed"]
+## "atk_speed"/"crit_chance"/"crit_damage" are percentage points (e.g. a
+## +10 crit_chance bonus is +10 percentage points of crit chance) --
+## Combatant.attack_speed_bonus()/crit_chance()/crit_multiplier() divide
+## by 100 to fold them into DESIGN.md's decimal-fraction formulas.
+const DUMP_STAT_KEYS: Array[String] = [
+	"atk", "def", "mag", "mdf", "max_hp", "max_mp",
+	"atk_speed", "crit_chance", "crit_damage",
+]
 const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "buff"]
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
 ## The slot *type* an item's own "slot" field may declare -- DESIGN.md's

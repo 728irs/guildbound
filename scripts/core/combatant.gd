@@ -189,6 +189,20 @@ func attack_speed_bonus() -> float:
 	return float(_stat_bonus("atk_speed")) / 100.0
 
 
+## Fraction chance to crit on one hit -- DESIGN.md's "base crit chance
+## 5%" plus any gear/talent bonus (percentage points), capped at 100%
+## (DESIGN.md's "crit chance caps at 100%").
+func crit_chance() -> float:
+	return clampf((5.0 + float(_stat_bonus("crit_chance"))) / 100.0, 0.0, 1.0)
+
+
+## Damage multiplier applied on a crit -- DESIGN.md's "base crit
+## multiplier 1.50x" plus any gear/talent bonus (percentage points).
+## Crit-damage cap is TBD, so this is left unclamped.
+func crit_multiplier() -> float:
+	return 1.50 + float(_stat_bonus("crit_damage")) / 100.0
+
+
 ## Seconds between basic attacks for whatever's equipped in `slot`,
 ## folding in the attack-speed bonus and, while dual wielding, DESIGN.md's
 ## +25% innate dual-wield speed bonus. Falls back to the class's flat
