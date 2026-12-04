@@ -31,7 +31,8 @@ scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party mem
 scripts/world/companion_2d.gd  Autonomous party-member AI: teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle; takes reduced AoE damage (temporary balancing crutch) and revives in place instead of dying.
 scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
 scripts/world/death_zone.gd    Falling in respawns the player; a companion that falls in teleports to the player instead.
-scripts/world/game_world.gd    res://scenes/game.tscn's script: builds the first playable test level in code (two platforms with a jumpable gap/death zone, one player, one companion, two enemies).
+scripts/world/zone_transition_2d.gd A diegetic "walk off the edge of the map" trigger (DESIGN.md's "no portals"): teleports the player to `destination` and disables itself briefly afterward, so landing next to a companion's own catch-up teleport can't immediately bounce the player back.
+scripts/world/game_world.gd    res://scenes/game.tscn's script: builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone, Zone Two's single platform reachable only via a ZoneTransition2D), one player, one companion, and a handful of enemies.
 scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the player's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control. Pauses the game while open.
 scripts/core/party_state.gd    PartyState: `members` (the permanent, saved roster) plus `guests` (temporary, additive, never saved party members for story encounters -- see DESIGN.md).
 scripts/core/save_system.gd    SaveSystem: writes/reads PartyState.members as JSON to user://save.json. Guests are never written.
@@ -66,10 +67,12 @@ editor) to get the Classes/Progression/Updater data tables instead.
 
 ## Current playable slice
 
-A small hardcoded test level (two platforms with a jumpable gap and a
-death zone beneath it): you directly control a level-1 Warrior, a Cleric
-companion follows and fights on its own, and there's a Goblin and a Goblin
-Brute to fight. Real-time movement/jumping, a mashable melee basic attack
+Two small hardcoded test zones: Zone One (two platforms with a jumpable
+gap and a death zone beneath it, a Goblin and a Goblin Brute to fight)
+and Zone Two (a single platform further out, reached only by walking off
+Zone One's right edge, with a couple of Forest Wolves to fight) -- you
+directly control a level-1 Warrior, a Cleric companion follows and fights
+on its own. Real-time movement/jumping, a mashable melee basic attack
 with a short hitbox window, gravity and `move_and_slide()` physics, camera
 follow, and the companion's full AI priority chain (teleport back if it
 falls too far behind, fight the nearest enemy in range, catch up on foot
@@ -77,6 +80,13 @@ inside the leash distance, otherwise idle) are all wired up and running,
 not just covered by headless tests. Falling into the death zone respawns
 the player at the start; a companion that falls in teleports to the player
 instead of dying.
+
+Walking off the right edge of Zone One's raised platform teleports you
+into Zone Two, and walking off Zone Two's left edge teleports you back --
+DESIGN.md's "no portals, zones connect at their edges", via
+`ZoneTransition2D`. No scene change or loading screen: it's one
+continuous world with a big unreachable gap between the two zones'
+platforms, only crossed through the transition triggers.
 
 The party (currently just the Warrior + Cleric above) persists for real:
 F5 writes their level/XP/class/talents/respec state to
@@ -95,9 +105,10 @@ bonuses via `Combatant.stat()` -- equipped gear round-trips through
 save/load along with everything else.
 
 What this is deliberately **not** yet:
-* **No world beyond one test level** -- no edge-of-map zone transitions,
-  no cave-entrance-style featured transitions, no actual MapleStory-style
-  map content. See DESIGN.md's "The World & Traversal".
+* **Only two tiny test zones, no real world** -- real edge-of-map zone
+  transitions exist (see above) but there's no cave-entrance-style
+  featured transition yet, and nothing like actual MapleStory-style map
+  content/pacing. See DESIGN.md's "The World & Traversal".
 * **No fixed 5-character cast, no story, no factions** -- the test level
   just spawns a Warrior and a Cleric by class id; the designed cast of
   exactly 5 explorable characters, their stories, and the joinable
@@ -112,7 +123,6 @@ What this is deliberately **not** yet:
 * **No free character-swapping outside combat** -- you're locked to the
   one `Player2D` the level spawns; DESIGN.md's "swap freely outside
   combat, locked once a fight starts" isn't implemented.
-* **No real zones/dungeons** -- not yet rebuilt for the platformer pivot.
 * **Gear/equipment is minimal** -- `data/items.json` has a handful of
   weapon/armor/accessory items with flat stat bonuses; goblins and slimes
   can drop one on death (`GameDB.roll_loot()`), and any party member who
@@ -183,14 +193,15 @@ no Windows to verify it on. Try it for real before trusting it in a release.
 ## Not built yet
 Everything under DESIGN.md's "Open Questions" (a real skill-picking UI
 for the 4 number-key slots, companion tactic customization UI, the real
-cast/story, world content beyond one test level), plus: real per-kind
+cast/story, real world content/pacing beyond two tiny test zones), plus: real per-kind
 skill effects (heal/buff skills exist in data but have no real mechanical
 effect yet, ranged/magic skills reuse the same melee-style hitbox
 instead of projectiles), free character-swapping outside combat, guest slots tied to real story
 encounters (the one guest slot that exists is a fixed placeholder), a
 real inventory/gear UI (gear auto-equips on pickup with no way to browse,
 compare, or unequip to the ground, and nothing stops a Mage wearing
-Warrior gear), real zones/dungeons, world-state save/load (position,
+Warrior gear), real zones/dungeons with actual content/pacing beyond two
+tiny test zones, world-state save/load (position, which zone you're in,
 which enemies are alive and what loot is lying around, etc. -- only the
 party's stats/talents/equipped gear persist),
 and offline-progress or idle systems of any kind (deliberately -- see

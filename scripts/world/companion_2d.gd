@@ -28,7 +28,13 @@ func _update_behavior(_delta: float) -> void:
 
 	var dist_to_player := global_position.distance_to(player.global_position)
 	if dist_to_player > GameDB.companion_teleport_distance():
-		global_position = player.global_position
+		# Landing a few px off rather than exactly on the player avoids two
+		# CharacterBody2Ds briefly occupying the identical point, which
+		# move_and_slide() resolves as a hard, visible shove apart --
+		# surfaced by zone transitions, which can leave the player right
+		# next to a just-triggered edge transition for that shove to push
+		# them straight back into.
+		global_position = player.global_position + Vector2(-20, 0)
 		velocity = Vector2.ZERO
 		return
 
