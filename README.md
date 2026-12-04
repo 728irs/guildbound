@@ -1,10 +1,11 @@
 # Guildbound (working title)
 
-A real-time, MapleStory-style 2D side-scrolling platformer with a 5-member
-party -- you directly control one character and the other four fight and
-follow autonomously. Built in **Godot 4.5** (GDScript). See `DESIGN.md` for
-the full design (world/traversal, combat, companions, the four-tier talent
-trees, factions) and its "Open Questions" section for what's still
+A real-time, MapleStory-style 2D side-scrolling platformer with a
+two-person party -- your own created character plus one fixed story
+companion, you directly control one of the two and the other fights and
+follows autonomously. Built in **Godot 4.5** (GDScript). See `DESIGN.md`
+for the full design (world/traversal, combat, companions, the four-tier
+talent trees, factions) and its "Open Questions" section for what's still
 undecided.
 
 This is a full redesign of what used to be a turn-based, menu-driven JRPG
@@ -25,16 +26,18 @@ scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; cla
 scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them.
 scripts/core/combat_math.gd    Pure damage/heal resolution (CombatMath.resolve_damage()/resolve_heal()), shared by every CombatBody2D.
 scripts/world/combat_body_2d.gd Shared CharacterBody2D base for party members and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect + HP bar + name).
-scripts/world/party_member_2d.gd One toggleable party-member body: `controlled` picks between reading player input (movement/jump/mashable basic attack/1-4 skill slots) and autonomous AI (teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle); only AI-controlled members take reduced AoE damage (temporary balancing crutch) and revive in place instead of dying. GameWorld toggles `controlled` to swap which member you're piloting.
+scripts/world/party_member_2d.gd One toggleable party-member body: `controlled` picks between reading player input (movement/jump/mashable basic attack/1-4 skill slots) and autonomous AI (teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle); only AI-controlled members take reduced AoE damage (temporary balancing crutch) and revive in place instead of dying. GameWorld toggles `controlled` to swap which member you're piloting. Exactly two of these ever exist (DESIGN.md's Cast).
 scripts/world/enemy_2d.gd      Simple chase-and-attack monster AI; awards XP and rolls/drops loot (GameDB.roll_loot()) on death.
-scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party member who walks into it equips it immediately.
+scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party member who walks into it, or the follower pet drifting over it (`collect_for()`), equips it immediately.
+scripts/world/loot_pet_2d.gd   LootPet2D: the non-combat MapleStory-style follower pet -- hovers near whichever party member is controlled and auto-collects any ItemPickup2D it drifts over, no walking over loot yourself required. DESIGN.md's Follower section; replaces the old guest-party-slot concept.
+scripts/world/respec_zone_2d.gd A placeholder "town": a marked safe zone TalentScreen checks before allowing a full class respec (DESIGN.md's "respec only at select locations"). No real settlement content yet, just one zone near the Zone One spawn.
 scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
 scripts/world/death_zone.gd    Falling in respawns the controlled party member; an AI-controlled one that falls in teleports to the player instead.
 scripts/world/zone_transition_2d.gd A diegetic "walk off the edge of the map" trigger (DESIGN.md's "no portals"): teleports the controlled party member to `destination` and disables itself briefly afterward, so landing next to an AI-controlled member's own catch-up teleport can't immediately bounce the player back.
-scripts/world/game_world.gd    res://scenes/game.tscn's script: builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone, Zone Two's single platform reachable only via a ZoneTransition2D), the party (one PartyMember2D per member, one of them `controlled`), and a handful of enemies; owns the character-swap action (cycles `controlled`, moves the camera, re-points the talent screen) and its "locked within range of a living enemy" rule.
-scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the player's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control. Pauses the game while open.
-scripts/core/party_state.gd    PartyState: `members` (the permanent, saved roster) plus `guests` (temporary, additive, never saved party members for story encounters -- see DESIGN.md).
-scripts/core/save_system.gd    SaveSystem: writes/reads PartyState.members as JSON to user://save.json. Guests are never written.
+scripts/world/game_world.gd    res://scenes/game.tscn's script: builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone/RespecZone2D, Zone Two's single platform reachable only via a ZoneTransition2D), the fixed two-person party (one PartyMember2D per member, one of them `controlled`), the follower pet, and a handful of enemies; owns the character-swap action (cycles `controlled`, moves the camera, re-points the talent screen) and its "locked within range of a living enemy" rule.
+scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the controlled character's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control gated to standing in one of `town_zones`. Pauses the game while open.
+scripts/core/party_state.gd    PartyState: `members`, the permanent, saved, fixed-at-two roster (your character + the one companion).
+scripts/core/save_system.gd    SaveSystem: writes/reads PartyState.members as JSON to user://save.json.
 scripts/core/updater.gd        Updater: checks GitHub Releases for a newer build, can download + install it on Windows. Unchanged by the redesign.
 scripts/ui/debug_browser.gd    res://scenes/main.tscn -- a dev-tool data browser (Classes/Progression/Updater tabs). Not auto-launched.
 data/version.json         This build's version, e.g. "0.1.0". Read by Updater.current_version(); must match the git tag on release (see "Building & releasing").
@@ -57,11 +60,11 @@ the real game, `scenes/game.tscn` (that's `project.godot`'s
 `run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
 to attack, 1-4 to cast talent-granted skills in the stable order
 `Combatant.learned_skills()` returns them (empty slots just do nothing), T
-to open/close the talent-spending screen (pauses the game while open), C
-to swap which party member you're directly controlling (refused while a
-living enemy is close enough to count as "in combat"), G
-to summon/dismiss a temporary guest party member, F5 to save, F9 to
-reload from the last save. The debug browser isn't
+to open/close the talent-spending screen (pauses the game while open; full
+respec only works while standing in the one marked town/safe zone -- see
+below), C to swap which of your two party members you're directly
+controlling (refused while a living enemy is close enough to count as "in
+combat"), F5 to save, F9 to reload from the last save. The debug browser isn't
 auto-launched: open
 `godot --headless --path . scenes/main.tscn` (or load it directly in the
 editor) to get the Classes/Progression/Updater data tables instead.
@@ -69,12 +72,14 @@ editor) to get the Classes/Progression/Updater data tables instead.
 ## Current playable slice
 
 Two small hardcoded test zones: Zone One (two platforms with a jumpable
-gap and a death zone beneath it, a Goblin and a Goblin Brute to fight)
-and Zone Two (a single platform further out, reached only by walking off
-Zone One's right edge, with a couple of Forest Wolves to fight) -- you
-directly control a level-1 Warrior, a Cleric follows and fights on its
-own. Real-time movement/jumping, a mashable melee basic attack with a
-short hitbox window, gravity and `move_and_slide()` physics, camera
+gap and a death zone beneath it, a Goblin and a Goblin Brute to fight, and
+a marked safe zone over the spawn platform standing in for "town") and
+Zone Two (a single platform further out, reached only by walking off Zone
+One's right edge, with a couple of Forest Wolves to fight) -- you directly
+control a level-1 Warrior, a Cleric follows and fights on its own; these
+two are the whole party, permanently (DESIGN.md's Cast -- no recruiting,
+no third slot). Real-time movement/jumping, a mashable melee basic attack
+with a short hitbox window, gravity and `move_and_slide()` physics, camera
 follow, and the AI party member's full priority chain (teleport back if
 it falls too far behind, fight the nearest enemy in range, catch up on
 foot inside the leash distance, otherwise idle) are all wired up and
@@ -82,13 +87,25 @@ running, not just covered by headless tests. Falling into the death zone
 respawns the controlled party member at the start; an AI-controlled one
 that falls in teleports to the player instead of dying.
 
+A non-combat follower pet (`LootPet2D`, drawn as a small orange circle)
+hovers just above whichever character you're piloting and automatically
+collects any dropped gear that drifts into its pickup radius -- no
+walking over loot yourself required, MapleStory-pickup-pet style.
+
 Press C to swap which of the two party members you're directly
 controlling: the swap moves the camera and the talent screen over to the
 newly-controlled member and recolors both bodies (blue for controlled,
 green for AI), and is refused outright while a living enemy is within
 range of the currently-controlled member -- DESIGN.md's "swap freely
-outside combat, locked once a fight starts". The guest slot (below) is
-never a swap target; it's NPC-only.
+outside combat, locked once a fight starts".
+
+Both characters' class/talent builds are fully customizable via the
+talent screen (T), including a full respec into a different base
+class -- but the respec control is only enabled while the controlled
+character is standing inside the one marked `RespecZone2D` over Zone
+One's spawn platform ("town"); outside it the control greys out with an
+explanatory label. Spending ordinary talent points as you level up is
+unrestricted everywhere.
 
 Walking off the right edge of Zone One's raised platform teleports you
 into Zone Two, and walking off Zone Two's left edge teleports you back --
@@ -97,31 +114,31 @@ DESIGN.md's "no portals, zones connect at their edges", via
 continuous world with a big unreachable gap between the two zones'
 platforms, only crossed through the transition triggers.
 
-The party (currently just the Warrior + Cleric above) persists for real:
-F5 writes their level/XP/class/talents/respec state to
-`user://save.json`, F9 reloads the level fresh from that file --
-confirmed across a full process restart, not just a scene reload. A guest
-party slot (G) adds a third, fully autonomous companion (a level-1
-Hunter) on top of the real two; toggling it off removes it, and it's
-never written to the save file regardless of whether you save while it's
-out, matching DESIGN.md's "additive, doesn't disrupt the real party"
-guest-slot concept.
+The party (the Warrior + Cleric above) persists for real: F5 writes their
+level/XP/class/talents/respec state to `user://save.json`, F9 reloads the
+level fresh from that file -- confirmed across a full process restart,
+not just a scene reload.
 
 Killing a Goblin or a Goblin Brute has a chance to drop a piece of gear
-(a flat `ItemPickup2D` lying where it died); walking into it equips it
-immediately onto whichever party member touched it, adding its stat
-bonuses via `Combatant.stat()` -- equipped gear round-trips through
-save/load along with everything else.
+(a flat `ItemPickup2D` lying where it died); walking into it, or the
+follower pet drifting over it on your behalf, equips it immediately onto
+whichever character it's collected for, adding its stat bonuses via
+`Combatant.stat()` -- equipped gear round-trips through save/load along
+with everything else.
 
 What this is deliberately **not** yet:
 * **Only two tiny test zones, no real world** -- real edge-of-map zone
   transitions exist (see above) but there's no cave-entrance-style
   featured transition yet, and nothing like actual MapleStory-style map
   content/pacing. See DESIGN.md's "The World & Traversal".
-* **No fixed 5-character cast, no story, no factions** -- the test level
-  just spawns a Warrior and a Cleric by class id; the designed cast of
-  exactly 5 explorable characters, their stories, and the joinable
-  Hunter's Guild factions are all still just DESIGN.md.
+* **No real character creation, no story** -- the test level just spawns
+  a hardcoded level-1 Warrior and Cleric by class id; there's no creation
+  UI for your own character yet, and the companion's actual
+  identity/story (who they are, their arc) is still just DESIGN.md, same
+  as the joinable Hunter's Guild factions.
+* **The "town" is one placeholder marked zone, not real settlement
+  content** -- `RespecZone2D` just gates the respec control; there's no
+  actual town to walk around, no NPCs, nothing else to do there yet.
 * **Talent-granted skills are castable, but with no real distinct effects
   per kind yet** -- the 1-4 keys cast whatever's learned, in
   `learned_skills()`'s stable tier order, sharing the basic attack's
@@ -136,9 +153,6 @@ What this is deliberately **not** yet:
   slot. No inventory, no unequip-to-ground, no UI to browse/compare gear,
   no class/level restrictions on what you can equip (a Mage can wear plate
   gear meant for a Warrior) -- see DESIGN.md's Open Questions.
-* **The guest slot is a fixed placeholder** -- G always summons the same
-  level-1 Hunter, not a story-driven character tied to any actual
-  encounter (there's no encounter system yet to tie it to).
 * **Placeholder everything visually** -- flat colored rects for every
   body, no sprites or animation. Real art is being produced outside this
   codebase (ChatGPT-generated); see DESIGN.md's "Presentation & Art".
@@ -197,15 +211,16 @@ and Windows self-install has not been run for real** — this container has
 no Windows to verify it on. Try it for real before trusting it in a release.
 
 ## Not built yet
-Everything under DESIGN.md's "Open Questions" (a real skill-picking UI
-for the 4 number-key slots, companion tactic customization UI, the real
-cast/story, real world content/pacing beyond two tiny test zones), plus: real per-kind
-skill effects (heal/buff skills exist in data but have no real mechanical
-effect yet, ranged/magic skills reuse the same melee-style hitbox
-instead of projectiles), a real "in combat" state (character-swap is
-locked off by enemy proximity to the controlled member, not by whether a
-fight is actually underway), guest slots tied to real story
-encounters (the one guest slot that exists is a fixed placeholder), a
+Everything under DESIGN.md's "Open Questions" (real character creation
+for your own character, who the companion actually is/their story, a
+real skill-picking UI for the 4 number-key slots, companion tactic
+customization UI, real world content/pacing beyond two tiny test zones),
+plus: real per-kind skill effects (heal/buff skills exist in data but
+have no real mechanical effect yet, ranged/magic skills reuse the same
+melee-style hitbox instead of projectiles), a real "in combat" state
+(character-swap is locked off by enemy proximity to the controlled
+member, not by whether a fight is actually underway), a real town (one
+placeholder marked zone gates respec; no actual settlement content), a
 real inventory/gear UI (gear auto-equips on pickup with no way to browse,
 compare, or unequip to the ground, and nothing stops a Mage wearing
 Warrior gear), real zones/dungeons with actual content/pacing beyond two

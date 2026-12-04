@@ -3,16 +3,21 @@ extends CanvasLayer
 ## In-game screen for spending the controlled character's talent points.
 ## Toggled with the "talents" action (T); pauses the rest of the game while
 ## open so a menu decision never costs you a hit. Built entirely in code,
-## same pattern as scripts/ui/debug_browser.gd. Set `combatant` before this
-## enters the tree (game_world.gd does this right after building the
-## player).
+## same pattern as scripts/ui/debug_browser.gd. Set `combatant` and `body`
+## before this enters the tree, and again on every character swap
+## (game_world.gd does both). Normal per-tier point spending is allowed
+## anywhere; a full respec is gated to standing inside one of `town_zones`
+## -- DESIGN.md's "respec only at select locations, like towns".
 
 var combatant: Combatant
+var body: CombatBody2D
+var town_zones: Array[Area2D] = []
 
 var _tier_tabs: TabContainer
 var _tier_containers: Dictionary = {}   # tier -> VBoxContainer to rebuild on refresh
 var _header: Label
 var _respec_option: OptionButton
+var _respec_button: Button
 var _respec_cost_label: Label
 var _respec_class_ids: Array = []
 
@@ -68,10 +73,10 @@ func _ready() -> void:
 	_respec_option = OptionButton.new()
 	footer.add_child(_respec_option)
 
-	var respec_btn := Button.new()
-	respec_btn.text = "Respec"
-	respec_btn.pressed.connect(_on_respec_pressed)
-	footer.add_child(respec_btn)
+	_respec_button = Button.new()
+	_respec_button.text = "Respec"
+	_respec_button.pressed.connect(_on_respec_pressed)
+	footer.add_child(_respec_button)
 
 	_respec_cost_label = Label.new()
 	footer.add_child(_respec_cost_label)
@@ -303,11 +308,33 @@ func _populate_respec() -> void:
 		for id in ids:
 			_respec_option.add_item(GameDB.classes[id]["name"])
 	_respec_option.selected = _respec_class_ids.find(combatant.class_id)
-	var cost := GameDB.respec_cost(combatant.level, combatant.total_points_spent())
-	_respec_cost_label.text = "Cost: %d gold (not charged yet -- no currency system wired in)" % cost
+
+	var in_town := _is_in_town()
+	_respec_option.disabled = not in_town
+	_respec_button.disabled = not in_town
+	if in_town:
+		var cost := GameDB.respec_cost(combatant.level, combatant.total_points_spent())
+		_respec_cost_label.text = "Cost: %d gold (not charged yet -- no currency system wired in)" % cost
+	else:
+		_respec_cost_label.text = "Respec is only available in town."
 
 
 func _on_respec_pressed() -> void:
+	if not _is_in_town():
+		return
 	var new_class_id: String = _respec_class_ids[_respec_option.selected]
 	combatant.respec(new_class_id)
 	refresh()
+
+
+## Whether `body` is currently standing in one of `town_zones` --
+## DESIGN.md's "respec only at select locations, like towns". No real
+## town/settlement exists yet; GameWorld hands over a single placeholder
+## RespecZone2D standing in for one.
+func _is_in_town() -> bool:
+	if body == null:
+		return false
+	for zone in town_zones:
+		if is_instance_valid(zone) and zone.get_overlapping_bodies().has(body):
+			return true
+	return false

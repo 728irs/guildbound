@@ -1,7 +1,7 @@
 class_name SaveSystem
 extends RefCounted
 ## Persists the player's permanent party (PartyState.members) to disk as
-## plain JSON. Guest party members are never written -- see PartyState.
+## plain JSON.
 
 const SAVE_PATH := "user://save.json"
 

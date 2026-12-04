@@ -1,9 +1,10 @@
 class_name ItemPickup2D
 extends Area2D
 ## A dropped piece of gear lying in the world. Any party member who walks
-## into it equips it immediately and it's gone -- no inventory/ground-item
-## list yet, just enough to prove loot drops are reachable and usable.
-## See README's gear-system caveats.
+## into it, or the follower pet drifting over it on their behalf
+## (LootPet2D), equips it immediately and it's gone -- no inventory/
+## ground-item list yet, just enough to prove loot drops are reachable
+## and usable. See README's gear-system caveats.
 
 @export var item_id: String = ""
 
@@ -27,5 +28,9 @@ func _on_body_entered(body: Node) -> void:
 	var fighter := body as CombatBody2D
 	if fighter == null:
 		return
-	fighter.combatant.equip(item_id)
+	collect_for(fighter)
+
+
+func collect_for(target: CombatBody2D) -> void:
+	target.combatant.equip(item_id)
 	queue_free()

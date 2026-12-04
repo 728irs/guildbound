@@ -4,8 +4,12 @@
 auto-battler, then pivoted to a turn-based, menu-driven JRPG (see
 `DEPRECATED-IDLE-DESIGN.md` and `DEPRECATED-JRPG-DESIGN.md`). Both are
 retired. This document describes the current scope: a real-time,
-MapleStory-style 2D side-scrolling platformer with a 5-person party --
-one character directly controlled, the rest autonomous.
+MapleStory-style 2D side-scrolling platformer with a two-person party --
+your own created character plus one fixed companion, one of the two
+directly controlled at a time, the other fighting alongside on their own.
+An earlier draft of this pivot had a five-person ensemble cast plus
+temporary "guest" party slots; that's been dropped entirely in favor of a
+narrower, simpler scope (see The Cast).
 
 Built in **Godot 4.5** (GDScript), same as before -- nothing about the
 engine choice changed, and 2D platforming is one of Godot's core
@@ -16,14 +20,15 @@ builds were.
 
 A large, explorable 2D side-scrolling world in the MapleStory mold --
 maps full of monsters to fight and things to find, strung together
-without portals. You find and recruit a fixed cast of five people over
-the course of exploring; there's no single main character, everyone has
-their own story contributing to the world. You directly control one
-party member at a time (swappable outside combat) while the other four
-fight alongside you on their own, well-behaved but not micromanaged
-unless you want to. Classes run deep -- a MapleStory-job-flavored, but
-much more flexible, four-tier talent system -- and full respec means
-no choice is ever really permanent.
+without portals. You create your own character and set out alongside one
+companion -- a specific, already-written person the story is actually
+about; you're along for the ride as much as they are. You directly
+control one of the two at a time (swappable outside combat) while the
+other fights alongside you on their own, well-behaved but not
+micromanaged unless you want to. Classes run deep -- a MapleStory-job-
+flavored, but much more flexible, four-tier talent system -- and full
+respec (at select safe locations, not everywhere) means no choice is ever
+really permanent.
 
 ## The World & Traversal
 
@@ -42,23 +47,34 @@ no choice is ever really permanent.
 
 ## The Cast
 
-- **Exactly five playable characters, total.** Not a recruit pool you
-  pick five out of -- the entire game's cast is five specific people,
-  found over the course of exploring the world. Once you have all five,
-  that's the whole roster, permanently.
-- **No main protagonist.** Ensemble cast; every one of the five has their
-  own story/motivation contributing to the world, none of them is "you"
-  specifically. (This replaces the old Hero/Heroine protagonist-duo
-  concept entirely -- see `DEPRECATED-JRPG-DESIGN.md` for what that used
-  to be.)
-- **Full freedom over each character's base class.** The five aren't
-  pre-assigned a class tied to their identity -- you decide who plays
-  what, and (per full respec, see Progression) can change your mind
-  completely later, gear and level intact.
-- **Guest party slots.** Story-driven encounters can temporarily add a
-  sixth, NPC-controlled party member for that encounter only -- additive,
-  not swapping one of your five out, so a scripted fight can demand a
-  specific character without disrupting anyone's build.
+- **Exactly two playable characters, permanently: your own, and one fixed
+  companion.** You create your own character; the companion is a
+  specific, already-written person who the story is actually about, not
+  someone you design. You're helping them along, even though mechanically
+  you can pilot either one. No recruit pool, no third slot, ever.
+- **Full character creation applies to your own character only.** The
+  companion has no creation step -- they're just someone that's already
+  in the game, with their own fixed name/identity.
+- **Both characters get full class/build customization.** Class choice,
+  the four-tier talent trees, equipment, and full respec all apply
+  equally to your own character and the companion -- their build is
+  yours to decide and freely re-decide, same as your own. It's only the
+  companion's *identity* (name, who they are) that's fixed, not their
+  build.
+- **No guest party slots.** An earlier draft had story encounters
+  temporarily add a third, NPC-controlled party member for that encounter
+  only. Dropped entirely -- two is the whole party, permanently, for the
+  whole game. See Follower below for the one other thing that tags along.
+
+## Follower
+
+A single cosmetic/utility pet, MapleStory-pickup-pet style: it hovers
+near whichever character you're piloting and automatically collects
+dropped loot for you, no walking over it yourself required. It never
+fights, never takes a party slot, and isn't a build choice -- just a
+convenience (and, later, possibly a cosmetic one to unlock/choose
+between). This is the replacement for the old guest-party-slot concept,
+not a combat participant in any sense.
 
 ## Combat
 
@@ -70,34 +86,36 @@ exploration/platforming.
 - **Skills sit on real cooldowns and cost MP.** Positioning and timing
   matter far less than in a combo-driven action game; it's closer to
   "walk up, mash attack, pop a skill when it's up" than a fighting game.
-- **You directly control one party member; the other four fight on
-  their own.** Which one you're piloting is freely swappable **outside
+- **You directly control one of your two party members; the other fights
+  on their own.** Which one you're piloting is freely swappable **outside
   combat only** -- once a fight starts, you're locked into whoever you
-  walked in as. This is also how you get to actually play every class:
-  nobody's locked out of any of the five characters.
+  walked in as. You're never locked out of either build either way --
+  full respec (at select locations, see Classes & Progression) covers
+  changing your mind.
 
 ## Companions
 
-Companions need to feel competent without requiring the player to
-micromanage them, and without needing genuinely hard pathfinding/AI:
+Whichever of the two party members isn't currently piloted needs to feel
+competent without requiring the player to micromanage them, and without
+needing genuinely hard pathfinding/AI:
 
-- **Combat decisions**: a sensible built-in decision tree drives each
-  companion by default (attack what you're fighting, heal/support as
-  needed, use skills about as well as a careful player would) -- no setup
-  required. On top of that, an **optional tactic editor** lets players
-  who want to fine-tune behavior do so, without it ever being mandatory.
-  This is the real-time descendant of the old turn-based tactic/gambit
-  idea from the very first (idle) version of this project.
-- **Traversal**: companions try to platform/navigate normally, but if
-  they fall too far behind, they simply **teleport to the player's
-  location** to keep up. No real pathfinding is required to handle hard
-  platforming sections.
-- **Death zones don't kill companions.** If a companion would fall into
-  one, it's teleported to the player instead of dying. Only the player
-  character can actually die to a fall.
-- **Reduced AoE damage for AI-controlled party members**, as a balancing
-  fallback against imperfect positioning -- intentionally a crutch, not a
-  design pillar: the plan is to make companion positioning AI good enough
+- **Combat decisions**: a sensible built-in decision tree drives the
+  AI-controlled one by default (attack what you're fighting, heal/support
+  as needed, use skills about as well as a careful player would) -- no
+  setup required. On top of that, an **optional tactic editor** lets
+  players who want to fine-tune behavior do so, without it ever being
+  mandatory. This is the real-time descendant of the old turn-based
+  tactic/gambit idea from the very first (idle) version of this project.
+- **Traversal**: the AI-controlled member tries to platform/navigate
+  normally, but if it falls too far behind, it simply **teleports to the
+  controlled character's location** to keep up. No real pathfinding is
+  required to handle hard platforming sections.
+- **Death zones don't kill the AI-controlled member.** If it would fall
+  into one, it's teleported to the controlled character instead of dying.
+  Only the directly-controlled character can actually die to a fall.
+- **Reduced AoE damage while AI-controlled**, as a balancing fallback
+  against imperfect positioning -- intentionally a crutch, not a design
+  pillar: the plan is to make the companion AI's positioning good enough
   that this matters less over time, but if it doesn't fully get there,
   the padding stays rather than punishing the player for AI limitations
   outside their control.
@@ -105,7 +123,7 @@ micromanage them, and without needing genuinely hard pathfinding/AI:
 ## Classes & Progression
 
 **Five base classes to start:** Warrior, Hunter, Rogue, Mage, Cleric.
-Simple on purpose; more may be added later. Any of the five cast members
+Simple on purpose; more may be added later. Either of your two characters
 can be any base class, freely (and freely re-chosen later -- see Full
 respec below).
 
@@ -149,6 +167,12 @@ trees.)
   real decision, never a hard wall. This is a deliberate stance: players
   overwhelmingly prefer being able to say "let me try this differently"
   over having their early choices matter forever.
+- **Respec only works at select safe locations ("towns"), not mid-
+  exploration or mid-combat.** Spending ordinary talent points as you
+  level up is unrestricted and works anywhere; it's specifically the full
+  rebuild-into-a-new-class respec that's gated to town. A full real-time
+  mid-combat class-swap was considered and explicitly dropped -- too much
+  added complexity for what it bought.
 
 ## Factions ("Hunter's Guilds")
 
@@ -165,13 +189,13 @@ Carried over from the prior designs: actual art is produced outside this
 codebase (ChatGPT-generated); engineering work stays in placeholder
 shapes/boxes with clear drop-in points for real art later. The one new
 wrinkle this pivot introduces: a side-scroller needs full **animation
-sets** per character (idle/run/jump/attack-per-skill/hurt/death) for five
-party members plus every enemy type, which is a much heavier lift for an
-image-gen art pipeline than the static battle portraits the turn-based
-version would have needed -- frame-to-frame consistency across an
-animation is the hard part, not any single image. Not a blocker, but
-worth planning around (simpler/stylized animation, or more iteration to
-get usable sheets).
+sets** per character (idle/run/jump/attack-per-skill/hurt/death), which is
+a much heavier lift for an image-gen art pipeline than the static battle
+portraits the turn-based version would have needed -- frame-to-frame
+consistency across an animation is the hard part, not any single image.
+Dropping from five party members to two (see The Cast) meaningfully
+shrinks this lift. Not a blocker, but worth planning around
+(simpler/stylized animation, or more iteration to get usable sheets).
 
 ## Resolved
 
@@ -182,17 +206,25 @@ get usable sheets).
   on cooldown + MP, no battle-screen separation from exploration.
 * **No portals** -- zones connect at map edges, plus diegetic feature
   transitions (caves, doors) with potentially multiple entrances/exits.
-* **The cast is a fixed five, found through exploration, with no main
-  protagonist** -- not a larger recruit pool. Guest party slots cover
-  story encounters that need a specific extra character temporarily.
-* **Any character can be any class, freely and freely re-chosen later**
-  (see full respec).
-* **You control one party member at a time, swappable outside combat
-  only, locked for the duration of a fight.**
+* **The cast is exactly two, permanently: a player-created character plus
+  one fixed story companion** -- not a recruit pool, not an ensemble of
+  five, no main-protagonist ambiguity (the companion is explicitly who
+  the story is about). No guest party slots either; two is the whole
+  party for the whole game. A single non-combat loot-collecting follower
+  pet exists instead (MapleStory pickup-pet style) -- see Follower.
+* **Either character can be any class, freely and freely re-chosen later**
+  (see full respec) -- the companion's identity is fixed, their build
+  isn't.
+* **You control one of your two party members at a time, swappable
+  outside combat only, locked for the duration of a fight.**
 * **Companions**: a smart default decision tree (optionally player-
   tunable via a tactic editor) for combat, a distance-based teleport
   leash plus death-zone immunity for traversal, and reduced AoE damage as
   an explicitly-temporary balancing crutch.
+* **Respec is gated to select safe locations ("towns")**, not usable
+  mid-exploration or mid-combat; ordinary talent-point spending as you
+  level up remains unrestricted. A mid-combat class-swap idea was
+  considered and dropped as unneeded complexity.
 * **Five base classes to start** (Warrior, Hunter, Rogue, Mage, Cleric),
   each with a four-tier talent system (10/30/30/30 points, matching the
   level-100 cap 1-for-1), WoW-style simple trees, no separate skill-point
@@ -207,24 +239,30 @@ get usable sheets).
 * World/zone structure beyond "MapleStory-style maps, no portals": how
   many zones, how they're paced, what traversal actually looks like map
   to map.
+* What real character creation for your own character actually covers
+  (name only, or some visual customization too) -- no creation UI exists
+  yet, just a hardcoded starting class.
 * Exact archetype/specialization options for each of the five classes
   beyond the Warrior example (Berserker/Tank/other, then a weapon-style
   fork) -- Hunter/Rogue/Mage/Cleric's equivalent branches aren't designed.
 * Mastery tree specifics (is it ever a branching choice, or always a
   single payoff tree) for any class.
-* Exact respec gold-cost formula.
+* Exact respec gold-cost formula, and what "a town" actually looks like
+  as real content (currently just one placeholder marked zone, not a real
+  settlement).
 * Default companion AI depth/quality, and how deep the optional tactic
   editor goes (full condition/priority authoring like the old gambit
   system, or something lighter).
 * Companion traversal specifics: how far is "too far" before the
-  teleport-leash kicks in, and how aggressively companions attempt real
-  platforming before giving up and waiting to teleport.
-* How much AoE damage reduction AI party members get, and whether/how it
-  tapers as companion AI improves.
+  teleport-leash kicks in, and how aggressively the companion attempts
+  real platforming before giving up and waiting to teleport.
+* How much AoE damage reduction the AI-controlled member gets, and
+  whether/how it tapers as companion AI improves.
 * Faction ("Hunter's Guild") specifics: how many, what joining grants,
   exclusivity.
-* Story content itself -- the five characters' individual arcs, the
-  world's plot, named NPCs. Deliberately not started.
+* Story content itself -- who the companion actually is, their arc and
+  motivation, the player character's own arc, the world's plot, named
+  NPCs. Deliberately not started.
 * Platform/export target and the release/auto-update pipeline
   (`scripts/core/updater.gd`, the GitHub Actions release workflow) are
   assumed to carry over unchanged from before, but haven't been

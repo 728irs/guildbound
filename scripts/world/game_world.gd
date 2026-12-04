@@ -1,18 +1,17 @@
 extends Node2D
 ## The first playable slice of the real-time platformer: two small test
-## zones (each with a gap/death zone to jump), a party of PartyMember2D
-## bodies (one directly controlled, the rest autonomous), and a handful of
+## zones (each with a gap/death zone to jump), the fixed two-person party
+## (one directly controlled, the other autonomous -- DESIGN.md's Cast),
+## a follower pet that auto-collects dropped gear, and a handful of
 ## enemies to fight. Proves movement/jumping/real-time combat/companion
 ## AI/death-zone handling/zone-to-zone traversal/free character-swapping
 ## all work together for real, not just in data. Built entirely in code
 ## (scenes/game.tscn is just this script on a bare Node2D), same pattern
 ## this project has used throughout.
 ##
-## Also owns persistence (quicksave/quickload, F5/F9) and the one guest
-## party slot (toggle with G) -- see PartyState/SaveSystem.
+## Also owns persistence (quicksave/quickload, F5/F9).
 
 const GROUND_Y := 400.0
-const GUEST_CLASS_ID := "hunter"
 
 ## How close a living enemy has to be to the controlled member before a
 ## swap request is refused -- DESIGN.md's "swappable outside combat only,
@@ -29,8 +28,8 @@ const COMBAT_LOCK_RANGE := 260.0
 const ZONE_TWO_X := 1700.0
 
 var _party: PartyState
-var _guest_body: Node2D = null
 var _party_bodies: Array[PartyMember2D] = []
+var _town_zones: Array[Area2D] = []
 var _camera: Camera2D
 var _talent_screen: TalentScreen
 
@@ -49,6 +48,8 @@ func _ready() -> void:
 	var companion: PartyMember2D = _build_combat_body(PartyMember2D, Vector2(-350, GROUND_Y - 100), _party.members[1])
 	_party_bodies = [player, companion]
 
+	add_child(LootPet2D.new())
+
 	_build_combat_body(Enemy2D, Vector2(250, GROUND_Y - 200), null, {"monster_id": "goblin"})
 	_build_combat_body(Enemy2D, Vector2(600, GROUND_Y - 200), null, {"monster_id": "goblin_brute"})
 
@@ -57,9 +58,15 @@ func _ready() -> void:
 
 	_talent_screen = TalentScreen.new()
 	_talent_screen.combatant = player.combatant
+	_talent_screen.body = player
+	_talent_screen.town_zones = _town_zones
 	add_child(_talent_screen)
 
 
+## The permanent two-person party: a player-created protagonist and the
+## one fixed story companion -- see DESIGN.md's Cast section. Standing in
+## for real character creation (there's no creation UI yet) with
+## hardcoded starting classes.
 func _default_party() -> PartyState:
 	var p := PartyState.new()
 	p.members.append(Combatant.from_class("warrior", 1))
@@ -68,29 +75,12 @@ func _default_party() -> PartyState:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_guest"):
-		_toggle_guest()
-	elif event.is_action_pressed("swap_character"):
+	if event.is_action_pressed("swap_character"):
 		_try_swap_character()
 	elif event.is_action_pressed("quicksave"):
 		SaveSystem.save_party(_party)
 	elif event.is_action_pressed("quickload") and SaveSystem.has_save():
 		get_tree().reload_current_scene()
-
-
-## Adds or dismisses a single temporary guest party member -- additive,
-## never part of `_party.members`, so it's never written by SaveSystem and
-## never disrupts the real roster, and never a swap target (it's an
-## NPC-only slot -- see DESIGN.md's guest-slot concept).
-func _toggle_guest() -> void:
-	if _guest_body != null and is_instance_valid(_guest_body):
-		_party.clear_guests()
-		_guest_body.queue_free()
-		_guest_body = null
-		return
-	var guest := Combatant.from_class(GUEST_CLASS_ID, 1)
-	_party.add_guest(guest)
-	_guest_body = _build_combat_body(PartyMember2D, Vector2(-400, GROUND_Y - 100), guest)
 
 
 ## Cycles which party member is directly controlled, unless a living enemy
@@ -114,6 +104,7 @@ func _try_swap_character() -> void:
 	_camera.get_parent().remove_child(_camera)
 	next.add_child(_camera)
 	_talent_screen.combatant = next.combatant
+	_talent_screen.body = next
 
 
 func _controlled_member() -> PartyMember2D:
@@ -136,7 +127,9 @@ func _is_in_combat(member: PartyMember2D) -> bool:
 ## Two platforms with an actual gap between them (a 200px-wide, 400px-deep
 ## death zone) -- the player has to jump it, and falling in respawns them;
 ## companions just teleport to the player instead of dying. The right
-## edge of the raised platform is a ZoneTransition2D into Zone Two.
+## edge of the raised platform is a ZoneTransition2D into Zone Two. The
+## spawn platform doubles as the one placeholder "town": a RespecZone2D
+## covers it, since there's no real settlement content yet.
 func _build_zone_one() -> void:
 	_add_platform(Vector2(-300, GROUND_Y), Vector2(400, 32))     # spans -500..-100
 	_add_platform(Vector2(400, GROUND_Y - 100), Vector2(600, 32)) # spans 100..700
@@ -150,6 +143,11 @@ func _build_zone_one() -> void:
 	respawn.position = Vector2(-300, GROUND_Y - 100)
 	respawn.add_to_group("respawn_point")
 	add_child(respawn)
+
+	var town := RespecZone2D.new()
+	town.position = Vector2(-300, GROUND_Y - 100)
+	add_child(town)
+	_town_zones.append(town)
 
 	_add_zone_transition(Vector2(690, GROUND_Y - 100), Vector2(20, 300), Vector2(ZONE_TWO_X - 200, GROUND_Y - 100))
 
@@ -184,7 +182,7 @@ func _add_zone_transition(pos: Vector2, size: Vector2, destination: Vector2) -> 
 ## "AttackHitbox" Area2D child, then attaches `script` -- @onready vars in
 ## the script resolve correctly since the children exist before it enters
 ## the tree. Pass `combatant` to reuse an existing one (loaded from a save,
-## or a freshly made guest); otherwise the body makes its own default on
+## or freshly made); otherwise the body makes its own default on
 ## _ready(). Pass `properties` (e.g. {"monster_id": "goblin_brute"}) for
 ## anything else the subclass's own _ready() needs to already see --
 ## add_child() below runs _ready() immediately, so setting a property on

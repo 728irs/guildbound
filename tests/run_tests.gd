@@ -275,18 +275,16 @@ func test_combatant_save_dict_round_trips_through_json() -> void:
 	check(loaded.learned_skills().has("berserkers_rage"), "learned skills survive the round trip")
 
 
-func test_party_state_save_dict_only_includes_members_not_guests() -> void:
+func test_party_state_save_dict_round_trips_both_members() -> void:
 	var p := PartyState.new()
 	p.members.append(Combatant.from_class("warrior", 1))
 	p.members.append(Combatant.from_class("cleric", 1))
-	p.add_guest(Combatant.from_class("hunter", 1))
 
 	var d := p.to_save_dict()
-	check(d["members"].size() == 2, "only the 2 real members are in the save dict, not the guest")
+	check(d["members"].size() == 2, "both permanent members are in the save dict")
 
 	var loaded := PartyState.from_save_dict(d)
 	check(loaded.members.size() == 2, "loading reconstructs both members")
-	check(loaded.guests.is_empty(), "a freshly loaded party has no guests -- they never persist")
 	check(loaded.members[0].class_id == "warrior" and loaded.members[1].class_id == "cleric", "member order and class preserved")
 
 
