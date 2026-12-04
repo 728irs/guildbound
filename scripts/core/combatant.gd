@@ -18,6 +18,8 @@ var current_hp: int = 0
 var current_mp: int = 0
 var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 
+var equipped: Dictionary = {}       # slot -> item_id ("weapon"/"armor"/"accessory")
+
 const TREE_TIERS_WITH_ALLOCATIONS := ["base", "archetype", "specialization", "mastery"]
 
 var xp_yield: int = 0               # monsters only
@@ -63,6 +65,7 @@ func to_save_dict() -> Dictionary:
 		"allocated": allocated,
 		"current_hp": current_hp,
 		"current_mp": current_mp,
+		"equipped": equipped,
 	}
 
 
@@ -75,6 +78,7 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.archetype_id = d.get("archetype_id", "")
 	c.specialization_id = d.get("specialization_id", "")
 	c.allocated = d.get("allocated", {})
+	c.equipped = d.get("equipped", {})
 	c.current_hp = int(d.get("current_hp", c.max_hp()))
 	c.current_mp = int(d.get("current_mp", c.max_mp()))
 	return c
@@ -283,7 +287,31 @@ func _stat_bonus(key: String) -> int:
 		for node in tree.get("nodes", []):
 			if node.has("effect") and node["effect"]["stat"] == key:
 				total += node_rank(tier, node["id"]) * int(node["effect"]["per_rank"])
+	for item_id in equipped.values():
+		total += int(GameDB.item_def(item_id).get("bonuses", {}).get(key, 0))
 	return total
+
+
+# --------------------------------------------------------------- Equipment
+
+## Equips `item_id` into its own slot, replacing whatever was there --
+## there's no inventory to return the old item to yet, so swapping gear
+## just discards it (see README's gear-system caveat).
+func equip(item_id: String) -> void:
+	var slot: String = GameDB.item_def(item_id)["slot"]
+	equipped[slot] = item_id
+	current_hp = mini(current_hp, max_hp())
+	current_mp = mini(current_mp, max_mp())
+
+
+func unequip(slot: String) -> void:
+	equipped.erase(slot)
+	current_hp = mini(current_hp, max_hp())
+	current_mp = mini(current_mp, max_mp())
+
+
+func equipped_item(slot: String) -> String:
+	return String(equipped.get(slot, ""))
 
 
 ## Every skill this character currently has learned (rank >= 1 in its

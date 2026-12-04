@@ -58,4 +58,13 @@ func _on_death() -> void:
 		var player := owner_tree.get_first_node_in_group("player")
 		if player != null and player.has_method("award_xp"):
 			player.award_xp(combatant.xp_yield)
+	_drop_loot()
 	queue_free()
+
+
+func _drop_loot() -> void:
+	for item_id in GameDB.roll_loot(monster_id):
+		var pickup := ItemPickup2D.new()
+		pickup.item_id = item_id
+		pickup.global_position = global_position
+		get_parent().add_child(pickup)

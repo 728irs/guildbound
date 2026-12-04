@@ -1,0 +1,11 @@
+{
+  "items": [
+    {"id": "iron_sword", "name": "Iron Sword", "slot": "weapon", "bonuses": {"atk": 4}},
+    {"id": "hunting_bow", "name": "Hunting Bow", "slot": "weapon", "bonuses": {"atk": 3, "mag": 1}},
+    {"id": "oak_staff", "name": "Oak Staff", "slot": "weapon", "bonuses": {"mag": 4}},
+    {"id": "leather_vest", "name": "Leather Vest", "slot": "armor", "bonuses": {"def": 3, "max_hp": 10}},
+    {"id": "goblin_hide_armor", "name": "Goblin-Hide Armor", "slot": "armor", "bonuses": {"def": 5, "mdf": 2}},
+    {"id": "traveler_charm", "name": "Traveler's Charm", "slot": "accessory", "bonuses": {"max_hp": 8, "max_mp": 8}},
+    {"id": "brute_fang_pendant", "name": "Brute Fang Pendant", "slot": "accessory", "bonuses": {"atk": 2, "mdf": 2}}
+  ]
+}

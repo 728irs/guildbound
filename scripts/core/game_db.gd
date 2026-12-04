@@ -8,10 +8,12 @@ const STAT_KEYS: Array[String] = ["hp", "mp", "atk", "def", "mag", "mdf"]
 const DUMP_STAT_KEYS: Array[String] = ["atk", "def", "mag", "mdf", "max_hp", "max_mp"]
 const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "buff"]
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
+const ITEM_SLOTS: Array[String] = ["weapon", "armor", "accessory"]
 
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
+static var items: Dictionary = {}         # id -> item dict
 static var progression: Dictionary = {}
 
 
@@ -23,6 +25,8 @@ static func ensure_loaded() -> void:
 		classes[c["id"]] = c
 	for m in _load("monsters.json")["monsters"]:
 		monsters[m["id"]] = m
+	for i in _load("items.json")["items"]:
+		items[i["id"]] = i
 	progression = _load("progression.json")
 
 
@@ -49,6 +53,23 @@ static func monster(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(monsters.has(id), "Unknown monster: " + id)
 	return monsters[id]
+
+
+static func item_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(items.has(id), "Unknown item: " + id)
+	return items[id]
+
+
+## Which item (if any) `monster_id` actually drops this time -- each loot
+## entry rolls independently against its own `chance`, so a monster can in
+## principle drop more than one. [] for a monster with no loot table.
+static func roll_loot(monster_id: String) -> Array[String]:
+	var dropped: Array[String] = []
+	for entry in monster(monster_id).get("loot", []):
+		if randf() < float(entry["chance"]):
+			dropped.append(entry["item_id"])
+	return dropped
 
 
 static func level_cap() -> int:
@@ -125,9 +146,29 @@ static func validate() -> Array[String]:
 		_validate_class(errors, id, classes[id])
 	for id in monsters:
 		_validate_combatant_kit(errors, id, monsters[id])
+		_validate_loot(errors, id, monsters[id])
+	for id in items:
+		_validate_item(errors, id, items[id])
 	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
 		errors.append("progression: unlock levels must strictly increase up to the level cap")
 	return errors
+
+
+static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:
+	if not ITEM_SLOTS.has(item.get("slot", "")):
+		errors.append("%s: item has an unknown slot %s" % [id, item.get("slot", "<missing>")])
+	for stat in item.get("bonuses", {}):
+		if not DUMP_STAT_KEYS.has(stat):
+			errors.append("%s: item bonus has an unknown stat %s" % [id, stat])
+
+
+static func _validate_loot(errors: Array[String], id: String, monster: Dictionary) -> void:
+	for entry in monster.get("loot", []):
+		if not items.has(entry.get("item_id", "")):
+			errors.append("%s: loot references unknown item %s" % [id, entry.get("item_id", "<missing>")])
+		var chance: float = float(entry.get("chance", -1))
+		if chance < 0.0 or chance > 1.0:
+			errors.append("%s: loot chance for %s must be between 0 and 1" % [id, entry.get("item_id", "?")])
 
 
 static func _validate_class(errors: Array[String], id: String, c: Dictionary) -> void:

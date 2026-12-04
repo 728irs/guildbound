@@ -4,19 +4,22 @@
       "id": "slime", "name": "Slime", "level": 1,
       "base_stats": {"hp": 24, "mp": 0, "atk": 5, "def": 2, "mag": 1, "mdf": 1},
       "xp_yield": 8, "move_speed": 60,
-      "basic_attack": {"id": "bump", "name": "Bump", "kind": "melee", "power": 0.8, "mp_cost": 0, "cooldown": 1.2, "range": 36}
+      "basic_attack": {"id": "bump", "name": "Bump", "kind": "melee", "power": 0.8, "mp_cost": 0, "cooldown": 1.2, "range": 36},
+      "loot": [{"item_id": "traveler_charm", "chance": 0.2}]
     },
     {
       "id": "goblin", "name": "Goblin", "level": 2,
       "base_stats": {"hp": 36, "mp": 0, "atk": 8, "def": 4, "mag": 1, "mdf": 2},
       "xp_yield": 14, "move_speed": 90,
-      "basic_attack": {"id": "jab", "name": "Jab", "kind": "melee", "power": 1.0, "mp_cost": 0, "cooldown": 1.0, "range": 40}
+      "basic_attack": {"id": "jab", "name": "Jab", "kind": "melee", "power": 1.0, "mp_cost": 0, "cooldown": 1.0, "range": 40},
+      "loot": [{"item_id": "iron_sword", "chance": 0.25}, {"item_id": "goblin_hide_armor", "chance": 0.25}]
     },
     {
       "id": "goblin_brute", "name": "Goblin Brute", "level": 4,
       "base_stats": {"hp": 70, "mp": 0, "atk": 12, "def": 7, "mag": 1, "mdf": 3},
       "xp_yield": 30, "move_speed": 70,
-      "basic_attack": {"id": "overhead_crush", "name": "Overhead Crush", "kind": "melee", "power": 1.3, "mp_cost": 0, "cooldown": 1.4, "range": 48}
+      "basic_attack": {"id": "overhead_crush", "name": "Overhead Crush", "kind": "melee", "power": 1.3, "mp_cost": 0, "cooldown": 1.4, "range": 48},
+      "loot": [{"item_id": "brute_fang_pendant", "chance": 0.35}]
     }
   ]
 }

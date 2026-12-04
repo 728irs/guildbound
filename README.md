@@ -18,14 +18,16 @@ shared code or data.
 ## Layout
 ```
 data/classes.json         The 5 base classes (Warrior, Hunter, Rogue, Mage, Cleric): base_stats, basic_attack, and each class's 4-tier talent trees (base -> archetype -> specialization -> mastery).
-data/monsters.json        Enemies for the test level: base_stats, basic_attack, xp_yield, move_speed. Small and placeholder -- no real zone/encounter system yet.
+data/monsters.json        Enemies for the test level: base_stats, basic_attack, xp_yield, move_speed, an optional loot table. Small and placeholder -- no real zone/encounter system yet.
+data/items.json           A handful of weapon/armor/accessory items with flat stat bonuses -- minimal gear system, see GameDB.item_def()/roll_loot().
 data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the levels each tier unlocks at, respec gold cost, and companion leash/teleport distances.
 scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/archetype_def()/specialization_def()/monster() lookups; validate() checks tree point-sum invariants and exactly-one-entry-node per tree.
 scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them.
 scripts/core/combat_math.gd    Pure damage/heal resolution (CombatMath.resolve_damage()/resolve_heal()), shared by every CombatBody2D.
 scripts/world/combat_body_2d.gd Shared CharacterBody2D base for the player, companions, and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect + HP bar + name).
 scripts/world/player_2d.gd     The directly-controlled party member: movement/jump input, mashable basic attack.
-scripts/world/enemy_2d.gd      Simple chase-and-attack monster AI; awards XP to the player on death.
+scripts/world/enemy_2d.gd      Simple chase-and-attack monster AI; awards XP and rolls/drops loot (GameDB.roll_loot()) on death.
+scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party member who walks into it equips it immediately.
 scripts/world/companion_2d.gd  Autonomous party-member AI: teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle; takes reduced AoE damage (temporary balancing crutch) and revives in place instead of dying.
 scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
 scripts/world/death_zone.gd    Falling in respawns the player; a companion that falls in teleports to the player instead.
@@ -86,6 +88,12 @@ never written to the save file regardless of whether you save while it's
 out, matching DESIGN.md's "additive, doesn't disrupt the real party"
 guest-slot concept.
 
+Killing a Goblin or a Goblin Brute has a chance to drop a piece of gear
+(a flat `ItemPickup2D` lying where it died); walking into it equips it
+immediately onto whichever party member touched it, adding its stat
+bonuses via `Combatant.stat()` -- equipped gear round-trips through
+save/load along with everything else.
+
 What this is deliberately **not** yet:
 * **No world beyond one test level** -- no edge-of-map zone transitions,
   no cave-entrance-style featured transitions, no actual MapleStory-style
@@ -104,8 +112,14 @@ What this is deliberately **not** yet:
 * **No free character-swapping outside combat** -- you're locked to the
   one `Player2D` the level spawns; DESIGN.md's "swap freely outside
   combat, locked once a fight starts" isn't implemented.
-* **No gear/equipment, no real zones/dungeons** -- not yet rebuilt for
-  the platformer pivot.
+* **No real zones/dungeons** -- not yet rebuilt for the platformer pivot.
+* **Gear/equipment is minimal** -- `data/items.json` has a handful of
+  weapon/armor/accessory items with flat stat bonuses; goblins and slimes
+  can drop one on death (`GameDB.roll_loot()`), and any party member who
+  walks into the dropped `ItemPickup2D` equips it immediately into its
+  slot. No inventory, no unequip-to-ground, no UI to browse/compare gear,
+  no class/level restrictions on what you can equip (a Mage can wear plate
+  gear meant for a Warrior) -- see DESIGN.md's Open Questions.
 * **The guest slot is a fixed placeholder** -- G always summons the same
   level-1 Hunter, not a story-driven character tied to any actual
   encounter (there's no encounter system yet to tie it to).
@@ -173,9 +187,12 @@ cast/story, world content beyond one test level), plus: real per-kind
 skill effects (heal/buff skills exist in data but have no real mechanical
 effect yet, ranged/magic skills reuse the same melee-style hitbox
 instead of projectiles), free character-swapping outside combat, guest slots tied to real story
-encounters (the one guest slot that exists is a fixed placeholder),
-gear/equipment, real zones/dungeons, world-state save/load (position,
-which enemies are alive, etc. -- only the party's stats/talents persist),
+encounters (the one guest slot that exists is a fixed placeholder), a
+real inventory/gear UI (gear auto-equips on pickup with no way to browse,
+compare, or unequip to the ground, and nothing stops a Mage wearing
+Warrior gear), real zones/dungeons, world-state save/load (position,
+which enemies are alive and what loot is lying around, etc. -- only the
+party's stats/talents/equipped gear persist),
 and offline-progress or idle systems of any kind (deliberately -- see
 `DEPRECATED-IDLE-DESIGN.md`), a verified-on-real-Windows auto-update
 install step, and a verified-to-actually-run `installer` CI job (see

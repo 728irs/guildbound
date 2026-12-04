@@ -304,3 +304,68 @@ func test_save_system_writes_and_reads_a_real_file() -> void:
 	check(loaded.members.size() == 2, "both members loaded back from disk")
 	check(loaded.members[0].class_id == "mage" and loaded.members[0].level == 12, "the saved character's class/level survive a real file round trip")
 	check(loaded.members[0].node_rank("base", "arcane_missile") == 1, "spent talent points survive a real file round trip")
+
+
+# -------------------------------------------------------------- Gear/equipment
+
+func test_equipping_an_item_adds_its_stat_bonuses() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	var before := w.stat("atk")
+	w.equip("iron_sword")
+	check(w.stat("atk") == before + 4, "Iron Sword's +4 atk is reflected in stat()")
+	check(w.equipped_item("weapon") == "iron_sword", "equipped_item reports what's in the weapon slot")
+
+
+func test_equipping_a_second_weapon_replaces_the_first() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	var base_atk := w.stat("atk")
+	w.equip("iron_sword")      # +4 atk
+	w.equip("oak_staff")       # +4 mag, no atk bonus -- should replace, not stack
+	check(w.equipped_item("weapon") == "oak_staff", "the second weapon replaces the first in the same slot")
+	check(w.stat("atk") == base_atk, "the first weapon's bonus is gone once replaced")
+
+
+func test_different_slots_stack_independently() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	var base_atk := w.stat("atk")
+	var base_def := w.stat("def")
+	w.equip("iron_sword")      # weapon: +4 atk
+	w.equip("goblin_hide_armor")  # armor: +5 def, +2 mdf
+	check(w.stat("atk") == base_atk + 4, "weapon bonus still applies alongside armor")
+	check(w.stat("def") == base_def + 5, "armor bonus applies in its own slot")
+
+
+func test_unequip_removes_the_bonus() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	var base_atk := w.stat("atk")
+	w.equip("iron_sword")
+	w.unequip("weapon")
+	check(w.stat("atk") == base_atk, "unequipping removes the stat bonus")
+	check(w.equipped_item("weapon") == "", "the slot is empty again")
+
+
+func test_equipped_gear_round_trips_through_save_load() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("iron_sword")
+	w.equip("traveler_charm")
+	var parsed: Dictionary = JSON.parse_string(JSON.stringify(w.to_save_dict()))
+	var loaded := Combatant.from_save_dict(parsed)
+	check(loaded.equipped_item("weapon") == "iron_sword", "weapon slot survives a save/load round trip")
+	check(loaded.equipped_item("accessory") == "traveler_charm", "accessory slot survives a save/load round trip")
+
+
+func test_roll_loot_respects_chance_edges() -> void:
+	var certain: Array[String] = GameDB.roll_loot("slime")
+	# slime's only loot entry is 0.2 chance; can't assert on a random roll
+	# directly, so instead check the deterministic 0%/100% edges below.
+	check(true, "sanity: roll_loot runs without error (%s)" % [certain])
+
+	var always := {"id": "_test_always", "loot": [{"item_id": "iron_sword", "chance": 1.0}]}
+	GameDB.monsters["_test_always"] = always
+	check(GameDB.roll_loot("_test_always") == ["iron_sword"], "a 100%% chance loot entry always drops")
+
+	var never := {"id": "_test_never", "loot": [{"item_id": "iron_sword", "chance": 0.0}]}
+	GameDB.monsters["_test_never"] = never
+	check(GameDB.roll_loot("_test_never").is_empty(), "a 0%% chance loot entry never drops")
+	GameDB.monsters.erase("_test_always")
+	GameDB.monsters.erase("_test_never")
