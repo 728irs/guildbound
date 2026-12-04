@@ -24,15 +24,14 @@ data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the le
 scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/archetype_def()/specialization_def()/monster() lookups; validate() checks tree point-sum invariants and exactly-one-entry-node per tree.
 scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them.
 scripts/core/combat_math.gd    Pure damage/heal resolution (CombatMath.resolve_damage()/resolve_heal()), shared by every CombatBody2D.
-scripts/world/combat_body_2d.gd Shared CharacterBody2D base for the player, companions, and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect + HP bar + name).
-scripts/world/player_2d.gd     The directly-controlled party member: movement/jump input, mashable basic attack.
+scripts/world/combat_body_2d.gd Shared CharacterBody2D base for party members and enemies: gravity, cooldown ticking, melee hitbox attacks, placeholder _draw() visuals (colored rect + HP bar + name).
+scripts/world/party_member_2d.gd One toggleable party-member body: `controlled` picks between reading player input (movement/jump/mashable basic attack/1-4 skill slots) and autonomous AI (teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle); only AI-controlled members take reduced AoE damage (temporary balancing crutch) and revive in place instead of dying. GameWorld toggles `controlled` to swap which member you're piloting.
 scripts/world/enemy_2d.gd      Simple chase-and-attack monster AI; awards XP and rolls/drops loot (GameDB.roll_loot()) on death.
 scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party member who walks into it equips it immediately.
-scripts/world/companion_2d.gd  Autonomous party-member AI: teleport-if-too-far-behind, fight the nearest enemy in range, catch up on foot inside the leash distance, otherwise idle; takes reduced AoE damage (temporary balancing crutch) and revives in place instead of dying.
 scripts/world/platform.gd      Placeholder colored-rect StaticBody2D.
-scripts/world/death_zone.gd    Falling in respawns the player; a companion that falls in teleports to the player instead.
-scripts/world/zone_transition_2d.gd A diegetic "walk off the edge of the map" trigger (DESIGN.md's "no portals"): teleports the player to `destination` and disables itself briefly afterward, so landing next to a companion's own catch-up teleport can't immediately bounce the player back.
-scripts/world/game_world.gd    res://scenes/game.tscn's script: builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone, Zone Two's single platform reachable only via a ZoneTransition2D), one player, one companion, and a handful of enemies.
+scripts/world/death_zone.gd    Falling in respawns the controlled party member; an AI-controlled one that falls in teleports to the player instead.
+scripts/world/zone_transition_2d.gd A diegetic "walk off the edge of the map" trigger (DESIGN.md's "no portals"): teleports the controlled party member to `destination` and disables itself briefly afterward, so landing next to an AI-controlled member's own catch-up teleport can't immediately bounce the player back.
+scripts/world/game_world.gd    res://scenes/game.tscn's script: builds two small test zones in code (Zone One's two platforms with a jumpable gap/death zone, Zone Two's single platform reachable only via a ZoneTransition2D), the party (one PartyMember2D per member, one of them `controlled`), and a handful of enemies; owns the character-swap action (cycles `controlled`, moves the camera, re-points the talent screen) and its "locked within range of a living enemy" rule.
 scripts/world/talent_screen.gd  In-game screen (toggle with T) for spending the player's talent points: per-tier point totals, archetype/specialization branch choices, node spend buttons gated by threshold/rank/level, and a respec control. Pauses the game while open.
 scripts/core/party_state.gd    PartyState: `members` (the permanent, saved roster) plus `guests` (temporary, additive, never saved party members for story encounters -- see DESIGN.md).
 scripts/core/save_system.gd    SaveSystem: writes/reads PartyState.members as JSON to user://save.json. Guests are never written.
@@ -58,7 +57,9 @@ the real game, `scenes/game.tscn` (that's `project.godot`'s
 `run/main_scene`). Move with A/D or the Left/Right arrows, Space to jump, J
 to attack, 1-4 to cast talent-granted skills in the stable order
 `Combatant.learned_skills()` returns them (empty slots just do nothing), T
-to open/close the talent-spending screen (pauses the game while open), G
+to open/close the talent-spending screen (pauses the game while open), C
+to swap which party member you're directly controlling (refused while a
+living enemy is close enough to count as "in combat"), G
 to summon/dismiss a temporary guest party member, F5 to save, F9 to
 reload from the last save. The debug browser isn't
 auto-launched: open
@@ -71,15 +72,23 @@ Two small hardcoded test zones: Zone One (two platforms with a jumpable
 gap and a death zone beneath it, a Goblin and a Goblin Brute to fight)
 and Zone Two (a single platform further out, reached only by walking off
 Zone One's right edge, with a couple of Forest Wolves to fight) -- you
-directly control a level-1 Warrior, a Cleric companion follows and fights
-on its own. Real-time movement/jumping, a mashable melee basic attack
-with a short hitbox window, gravity and `move_and_slide()` physics, camera
-follow, and the companion's full AI priority chain (teleport back if it
-falls too far behind, fight the nearest enemy in range, catch up on foot
-inside the leash distance, otherwise idle) are all wired up and running,
-not just covered by headless tests. Falling into the death zone respawns
-the player at the start; a companion that falls in teleports to the player
-instead of dying.
+directly control a level-1 Warrior, a Cleric follows and fights on its
+own. Real-time movement/jumping, a mashable melee basic attack with a
+short hitbox window, gravity and `move_and_slide()` physics, camera
+follow, and the AI party member's full priority chain (teleport back if
+it falls too far behind, fight the nearest enemy in range, catch up on
+foot inside the leash distance, otherwise idle) are all wired up and
+running, not just covered by headless tests. Falling into the death zone
+respawns the controlled party member at the start; an AI-controlled one
+that falls in teleports to the player instead of dying.
+
+Press C to swap which of the two party members you're directly
+controlling: the swap moves the camera and the talent screen over to the
+newly-controlled member and recolors both bodies (blue for controlled,
+green for AI), and is refused outright while a living enemy is within
+range of the currently-controlled member -- DESIGN.md's "swap freely
+outside combat, locked once a fight starts". The guest slot (below) is
+never a swap target; it's NPC-only.
 
 Walking off the right edge of Zone One's raised platform teleports you
 into Zone Two, and walking off Zone Two's left edge teleports you back --
@@ -120,9 +129,6 @@ What this is deliberately **not** yet:
   than real projectiles/AoE/animations; `heal`-kind skills heal the same
   team and `buff`-kind skills spend cost/cooldown with no mechanical
   effect yet (undesigned -- see DESIGN.md's Open Questions).
-* **No free character-swapping outside combat** -- you're locked to the
-  one `Player2D` the level spawns; DESIGN.md's "swap freely outside
-  combat, locked once a fight starts" isn't implemented.
 * **Gear/equipment is minimal** -- `data/items.json` has a handful of
   weapon/armor/accessory items with flat stat bonuses; goblins and slimes
   can drop one on death (`GameDB.roll_loot()`), and any party member who
@@ -196,7 +202,9 @@ for the 4 number-key slots, companion tactic customization UI, the real
 cast/story, real world content/pacing beyond two tiny test zones), plus: real per-kind
 skill effects (heal/buff skills exist in data but have no real mechanical
 effect yet, ranged/magic skills reuse the same melee-style hitbox
-instead of projectiles), free character-swapping outside combat, guest slots tied to real story
+instead of projectiles), a real "in combat" state (character-swap is
+locked off by enemy proximity to the controlled member, not by whether a
+fight is actually underway), guest slots tied to real story
 encounters (the one guest slot that exists is a fixed placeholder), a
 real inventory/gear UI (gear auto-equips on pickup with no way to browse,
 compare, or unequip to the ground, and nothing stops a Mage wearing

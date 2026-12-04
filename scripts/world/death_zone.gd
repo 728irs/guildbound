@@ -1,8 +1,9 @@
 class_name DeathZone
 extends Area2D
-## A fall hazard: the player actually dies (respawns, see Player2D's
-## placeholder _on_death) but companions are exempt -- they're just
-## teleported to the player instead, per DESIGN.md's Companions section.
+## A fall hazard: the controlled party member actually dies (respawns, see
+## PartyMember2D's placeholder _on_death) but AI-controlled members are
+## exempt -- they're just teleported to the player instead, per
+## DESIGN.md's Companions section.
 
 @export var size: Vector2 = Vector2(400, 60)
 
@@ -26,5 +27,9 @@ func _on_body_entered(body: Node) -> void:
 	elif body.is_in_group("party_member"):
 		var player := get_tree().get_first_node_in_group("player")
 		if player != null:
-			body.global_position = player.global_position
+			# Offset slightly rather than landing exactly on the player --
+			# two overlapping CharacterBody2Ds get violently shoved apart by
+			# move_and_slide() otherwise (see PartyMember2D's own catch-up
+			# teleport, which hit this first).
+			body.global_position = player.global_position + Vector2(-20, 0)
 			body.velocity = Vector2.ZERO

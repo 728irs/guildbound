@@ -2,15 +2,15 @@ class_name ZoneTransition2D
 extends Area2D
 ## A diegetic "walk off the edge of the map" transition -- DESIGN.md's "No
 ## portals" stance: zones connect at their edges, not through glowing
-## pads. Only the directly-controlled player triggers it; companions
-## don't need their own check, since they're already far enough behind
-## afterward to trip Companion2D's existing teleport-to-player catch-up
-## logic on the very next physics frame.
+## pads. Only the directly-controlled party member triggers it; the
+## others don't need their own check, since they're already far enough
+## behind afterward to trip PartyMember2D's existing teleport-to-player
+## catch-up logic on the very next physics frame.
 ##
 ## Momentarily turns off its own monitoring right after firing: landing
-## next to a companion that's just teleported on top of the player (its
-## own catch-up logic, see Companion2D) can shove bodies around for a
-## frame or two, and without this a transition placed too close to the
+## next to an AI-controlled member that's just teleported near the player
+## (its own catch-up logic, see PartyMember2D) can shove bodies around for
+## a frame or two, and without this a transition placed too close to the
 ## opposite zone's own edge trigger could immediately fire again and
 ## bounce the player straight back.
 const REENTRY_COOLDOWN := 1.0
