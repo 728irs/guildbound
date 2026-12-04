@@ -52,13 +52,13 @@ func test_all_five_classes_are_loaded() -> void:
 		check(GameDB.classes.has(id), "class %s exists" % id)
 
 
-func test_every_archetype_chain_sums_to_the_level_cap() -> void:
+func test_every_path_sums_to_the_level_cap() -> void:
 	for cid in GameDB.classes:
-		for aid in GameDB.archetype_ids(cid):
-			var a := GameDB.archetype_def(cid, aid)
-			for s in a["specializations"]:
-				var total: int = GameDB.tree_points("base") + a["points"] + s["points"] + a["mastery"]["points"]
-				check(total == GameDB.level_cap(), "%s/%s/%s totals %d points, should match the level cap" % [cid, aid, s["id"], total])
+		check(GameDB.path_ids(cid).size() == 3, "%s has exactly 3 paths" % cid)
+		for pid in GameDB.path_ids(cid):
+			var p := GameDB.path_def(cid, pid)
+			var total: int = GameDB.tree_points("base") + p["archetype"]["points"] + p["specialization"]["points"] + p["mastery"]["points"]
+			check(total == GameDB.level_cap(), "%s/%s totals %d points, should match the level cap" % [cid, pid, total])
 
 
 func test_unlock_levels_strictly_increase() -> void:
@@ -195,36 +195,36 @@ func test_spend_point_respects_available_points_and_max_rank() -> void:
 
 func test_archetype_point_requires_and_sets_a_branch_choice() -> void:
 	var w := Combatant.from_class("warrior", GameDB.archetype_unlock_level() + 1)
-	check(w.spend_point("archetype", "berserkers_rage") == false, "spending an archetype point with no branch_id fails")
-	check(w.spend_point("archetype", "berserkers_rage", "berserker") == true, "providing a valid branch_id both unlocks the tree and spends the point")
-	check(w.archetype_id == "berserker", "the archetype choice is recorded")
-	check(w.learned_skills().has("berserkers_rage"), "its entry skill is learned")
+	check(w.spend_point("archetype", "weapon_flurry") == false, "spending an archetype point with no branch_id fails")
+	check(w.spend_point("archetype", "weapon_flurry", "fighter") == true, "providing a valid branch_id (path) both unlocks the tree and spends the point")
+	check(w.archetype_id == "fighter", "the path choice is recorded")
+	check(w.learned_skills().has("weapon_flurry"), "its entry skill is learned")
 
 
 func test_cannot_spend_specialization_without_an_archetype_first() -> void:
 	var w := Combatant.from_class("warrior", GameDB.specialization_unlock_level() + 1)
-	check(w.spend_point("specialization", "cleave", "greatsword") == false, "no archetype chosen yet, specialization spend fails")
+	check(w.spend_point("specialization", "weaponmasters_edge") == false, "no path chosen yet, specialization spend fails")
 
 
 func test_full_chain_from_base_to_mastery() -> void:
 	var w := Combatant.from_class("warrior", GameDB.level_cap())
 	check(w.spend_point("base", "vanguard_strike"), "base entry")
-	check(w.spend_point("archetype", "berserkers_rage", "berserker"), "archetype entry picks Berserker")
-	check(w.spend_point("specialization", "cleave", "greatsword"), "specialization entry picks Greatsword")
-	check(w.specialization_id == "greatsword", "specialization choice recorded")
-	check(w.spend_point("mastery", "unstoppable_fury"), "mastery entry, no branch_id needed -- already implied by the archetype")
-	check(w.learned_skills().has("unstoppable_fury"), "mastery skill learned")
+	check(w.spend_point("archetype", "weapon_flurry", "fighter"), "archetype entry picks the Fighter path")
+	check(w.spend_point("specialization", "weaponmasters_edge"), "specialization entry -- same path, no branch_id needed")
+	check(w.learned_skills().has("weaponmasters_edge"), "specialization skill learned")
+	check(w.spend_point("mastery", "battlemasters_reckoning"), "mastery entry -- same path, no branch_id needed")
+	check(w.learned_skills().has("battlemasters_reckoning"), "mastery skill learned")
 
 
 func test_respec_clears_everything_and_can_change_class() -> void:
 	var w := Combatant.from_class("warrior", GameDB.level_cap())
 	w.spend_point("base", "vanguard_strike")
-	w.spend_point("archetype", "berserkers_rage", "berserker")
+	w.spend_point("archetype", "weapon_flurry", "fighter")
 	check(w.total_points_spent() == 2, "two points spent so far")
 	check(w.respec_cost() > 0, "respeccing spent points costs something")
 	w.respec("mage")
 	check(w.class_id == "mage", "respec can change the base class entirely")
-	check(w.archetype_id == "" and w.specialization_id == "", "branch choices cleared")
+	check(w.archetype_id == "", "path choice cleared")
 	check(w.total_points_spent() == 0, "all points refunded")
 	check(w.level == GameDB.level_cap(), "level is untouched by a respec")
 
@@ -280,7 +280,7 @@ func test_resolve_heal_restores_hp_scaled_by_magic() -> void:
 func test_combatant_save_dict_round_trips_through_json() -> void:
 	var w := Combatant.from_class("warrior", GameDB.archetype_unlock_level() + 5, "Bram", "long", "sharp", "angular", "heavy")
 	w.spend_point("base", "vanguard_strike")
-	w.spend_point("archetype", "berserkers_rage", "berserker")
+	w.spend_point("archetype", "weapon_flurry", "fighter")
 	w.current_hp = 7
 	w.current_mp = 3
 
@@ -293,10 +293,10 @@ func test_combatant_save_dict_round_trips_through_json() -> void:
 	check(loaded.display_name == w.display_name, "display_name round-trips")
 	check(loaded.class_id == "warrior", "class_id round-trips")
 	check(loaded.level == w.level, "level round-trips")
-	check(loaded.archetype_id == "berserker", "archetype choice round-trips")
+	check(loaded.archetype_id == "fighter", "path choice round-trips")
 	check(loaded.current_hp == 7 and loaded.current_mp == 3, "current resources round-trip")
 	check(loaded.node_rank("base", "vanguard_strike") == 1, "spent talent points round-trip")
-	check(loaded.learned_skills().has("berserkers_rage"), "learned skills survive the round trip")
+	check(loaded.learned_skills().has("weapon_flurry"), "learned skills survive the round trip")
 	check(loaded.hair_id == "long" and loaded.eye_id == "sharp" and loaded.face_id == "angular", "appearance picks round-trip")
 	check(loaded.body_type_id == "heavy", "body type round-trips")
 

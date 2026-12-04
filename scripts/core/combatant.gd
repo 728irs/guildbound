@@ -10,8 +10,13 @@ var class_id: String = ""         # "" for monsters
 var level: int = 1
 var xp: int = 0
 
-var archetype_id: String = ""       # "" until the first archetype point is spent
-var specialization_id: String = ""  # "" until the first specialization point is spent
+## Which of the class's 3 named paths (DESIGN.md's Classes & Progression
+## table, e.g. warrior -> fighter/knight/paladin) this character picked at
+## the archetype tier -- "" until the first archetype point is spent.
+## Specialization and mastery are no longer a separate branch choice:
+## they're that same path's own level-40/level-70 tiers, so this one id
+## drives _tree_for() for all three tiers. See GameDB.path_def().
+var archetype_id: String = ""
 var allocated: Dictionary = {}      # tier -> {node_id -> rank}
 
 var current_hp: int = 0
@@ -80,7 +85,6 @@ func to_save_dict() -> Dictionary:
 		"level": level,
 		"xp": xp,
 		"archetype_id": archetype_id,
-		"specialization_id": specialization_id,
 		"allocated": allocated,
 		"current_hp": current_hp,
 		"current_mp": current_mp,
@@ -99,7 +103,6 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.level = int(d["level"])
 	c.xp = int(d["xp"])
 	c.archetype_id = d.get("archetype_id", "")
-	c.specialization_id = d.get("specialization_id", "")
 	c.allocated = d.get("allocated", {})
 	c.equipped = d.get("equipped", {})
 	c.hair_id = d.get("hair_id", GameDB.hair_styles()[0]["id"])
@@ -228,24 +231,18 @@ func unspent_points(tier: String) -> int:
 
 
 ## The tree definition currently in scope for `tier` -- {} if the player
-## hasn't chosen an archetype/specialization yet (archetype/specialization/
-## mastery all need one), or always for a monster (class_id == ""), which
-## has no talent trees at all.
+## hasn't picked an archetype (path) yet (archetype/specialization/mastery
+## all need one, since specialization/mastery are just that same path's
+## own later tiers, not a further branch), or always for a monster
+## (class_id == ""), which has no talent trees at all.
 func _tree_for(tier: String) -> Dictionary:
 	if class_id == "":
 		return {}
-	match tier:
-		"base":
-			return GameDB.class_def(class_id)["trees"]["base"]
-		"archetype":
-			return GameDB.archetype_def(class_id, archetype_id) if archetype_id != "" else {}
-		"specialization":
-			if archetype_id == "" or specialization_id == "":
-				return {}
-			return GameDB.specialization_def(class_id, archetype_id, specialization_id)
-		"mastery":
-			return GameDB.archetype_def(class_id, archetype_id)["mastery"] if archetype_id != "" else {}
-	return {}
+	if tier == "base":
+		return GameDB.class_def(class_id)["trees"]["base"]
+	if archetype_id == "":
+		return {}
+	return GameDB.path_def(class_id, archetype_id)[tier]
 
 
 func _find_node(tree: Dictionary, node_id: String) -> Dictionary:
@@ -257,30 +254,22 @@ func _find_node(tree: Dictionary, node_id: String) -> Dictionary:
 
 
 ## Spends one point into `node_id` in `tier`. `branch_id` is required the
-## first time you spend into "archetype" (which archetype) or
-## "specialization" (which one, within the chosen archetype) -- that
-## single point is both the choice and the tree's unlock. Returns false if
-## the spend isn't legal right now (no points left, rank maxed, or the
-## node's threshold isn't met yet) rather than asserting, since a UI needs
-## to be able to just not offer an illegal option.
+## first time you spend into "archetype" -- which of the class's 3 named
+## paths (DESIGN.md's Classes & Progression table) -- since that single
+## point is both the choice and the tree's unlock; specialization and
+## mastery need no branch_id of their own, since they're that same path's
+## own later tiers, not a further fork. Returns false if the spend isn't
+## legal right now (no points left, rank maxed, node's threshold not met,
+## or no path picked yet) rather than asserting, since a UI needs to be
+## able to just not offer an illegal option.
 func spend_point(tier: String, node_id: String, branch_id: String = "") -> bool:
 	if unspent_points(tier) <= 0:
 		return false
 	if tier == "archetype" and archetype_id == "":
-		if branch_id == "" or not GameDB.archetype_ids(class_id).has(branch_id):
+		if branch_id == "" or not GameDB.path_ids(class_id).has(branch_id):
 			return false
 		archetype_id = branch_id
-	if tier == "specialization":
-		if archetype_id == "":
-			return false
-		if specialization_id == "":
-			if branch_id == "":
-				return false
-			var valid_specs: Array = GameDB.archetype_def(class_id, archetype_id)["specializations"]
-			if not valid_specs.any(func(s): return s["id"] == branch_id):
-				return false
-			specialization_id = branch_id
-	if tier == "mastery" and archetype_id == "":
+	if tier in ["specialization", "mastery"] and archetype_id == "":
 		return false
 
 	var tree := _tree_for(tier)
@@ -379,15 +368,13 @@ func respec_cost() -> int:
 	return GameDB.respec_cost(level, total_points_spent())
 
 
-## Clears every spent point and the archetype/specialization choice.
-## `new_class_id`, if given, also changes the base class -- level and XP
-## are untouched, matching DESIGN.md's "full respec reaches the base
-## class" stance.
+## Clears every spent point and the archetype (path) choice. `new_class_id`,
+## if given, also changes the base class -- level and XP are untouched,
+## matching DESIGN.md's "full respec reaches the base class" stance.
 func respec(new_class_id: String = "") -> void:
 	if new_class_id != "":
 		class_id = new_class_id
 	allocated.clear()
 	archetype_id = ""
-	specialization_id = ""
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())

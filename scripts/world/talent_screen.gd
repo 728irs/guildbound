@@ -116,12 +116,13 @@ func close() -> void:
 func refresh() -> void:
 	if combatant == null:
 		return
+	var path: Dictionary = GameDB.path_def(combatant.class_id, combatant.archetype_id) if combatant.archetype_id != "" else {}
 	_header.text = "%s -- Level %d %s%s%s" % [
 		combatant.display_name,
 		combatant.level,
 		GameDB.class_def(combatant.class_id)["name"],
-		(" / " + GameDB.archetype_def(combatant.class_id, combatant.archetype_id)["name"]) if combatant.archetype_id != "" else "",
-		(" / " + GameDB.specialization_def(combatant.class_id, combatant.archetype_id, combatant.specialization_id)["name"]) if combatant.specialization_id != "" else "",
+		(" / " + path["name"]) if combatant.archetype_id != "" else "",
+		(" / " + path["specialization_name"]) if combatant.archetype_id != "" and combatant.level >= GameDB.specialization_unlock_level() else "",
 	]
 	for tier in GameDB.TREE_TIERS:
 		_populate_tier(tier)
@@ -147,19 +148,12 @@ func _populate_tier(tier: String) -> void:
 	content.add_child(points)
 
 	if tier == "archetype" and combatant.archetype_id == "":
-		for branch_id in GameDB.archetype_ids(combatant.class_id):
-			var branch: Dictionary = GameDB.archetype_def(combatant.class_id, branch_id)
+		for branch_id in GameDB.path_ids(combatant.class_id):
+			var p: Dictionary = GameDB.path_def(combatant.class_id, branch_id)
+			var branch: Dictionary = {"id": p["id"], "name": p["name"], "nodes": p["archetype"]["nodes"]}
 			_build_branch_row(content, tier, branch)
 		return
-	if tier == "specialization":
-		if combatant.archetype_id == "":
-			content.add_child(_info_label("Choose an archetype first."))
-			return
-		if combatant.specialization_id == "":
-			for branch in GameDB.archetype_def(combatant.class_id, combatant.archetype_id)["specializations"]:
-				_build_branch_row(content, tier, branch)
-			return
-	if tier == "mastery" and combatant.archetype_id == "":
+	if tier in ["specialization", "mastery"] and combatant.archetype_id == "":
 		content.add_child(_info_label("Choose an archetype first."))
 		return
 
@@ -186,12 +180,8 @@ func _tree_def(tier: String) -> Dictionary:
 	match tier:
 		"base":
 			return GameDB.class_def(combatant.class_id)["trees"]["base"]
-		"archetype":
-			return GameDB.archetype_def(combatant.class_id, combatant.archetype_id)
-		"specialization":
-			return GameDB.specialization_def(combatant.class_id, combatant.archetype_id, combatant.specialization_id)
-		"mastery":
-			return GameDB.archetype_def(combatant.class_id, combatant.archetype_id)["mastery"]
+		"archetype", "specialization", "mastery":
+			return GameDB.path_def(combatant.class_id, combatant.archetype_id)[tier]
 	return {}
 
 

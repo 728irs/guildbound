@@ -117,25 +117,24 @@ static func companion_teleport_distance() -> float:
 	return float(progression["companion_teleport_distance"])
 
 
-## Every archetype id a class offers, in order.
-static func archetype_ids(class_id: String) -> Array:
-	var archetypes: Array = class_def(class_id)["trees"]["archetypes"]
-	return archetypes.map(func(a): return a["id"])
+## Every path (archetype) id a class offers, in order -- DESIGN.md's
+## Classes & Progression table, e.g. warrior -> [fighter, knight, paladin].
+## Each is a single linear chain (archetype at 10 -> specialization at 40
+## -> mastery at 70), not a further branch -- see path_def().
+static func path_ids(class_id: String) -> Array:
+	var paths: Array = class_def(class_id)["trees"]["paths"]
+	return paths.map(func(p): return p["id"])
 
 
-static func archetype_def(class_id: String, archetype_id: String) -> Dictionary:
-	for a in class_def(class_id)["trees"]["archetypes"]:
-		if a["id"] == archetype_id:
-			return a
-	assert(false, "Unknown archetype %s for class %s" % [archetype_id, class_id])
-	return {}
-
-
-static func specialization_def(class_id: String, archetype_id: String, specialization_id: String) -> Dictionary:
-	for s in archetype_def(class_id, archetype_id)["specializations"]:
-		if s["id"] == specialization_id:
-			return s
-	assert(false, "Unknown specialization %s under %s/%s" % [specialization_id, class_id, archetype_id])
+## The whole path entry for `path_id` under `class_id`: its three named
+## tiers (`name` == the level-10 archetype name, `specialization_name`,
+## `mastery_name`) and their three talent trees (`archetype`,
+## `specialization`, `mastery`, each {points, nodes} like the base tree).
+static func path_def(class_id: String, path_id: String) -> Dictionary:
+	for p in class_def(class_id)["trees"]["paths"]:
+		if p["id"] == path_id:
+			return p
+	assert(false, "Unknown path %s for class %s" % [path_id, class_id])
 	return {}
 
 
@@ -241,23 +240,22 @@ static func _validate_class(errors: Array[String], id: String, c: Dictionary) ->
 		errors.append("%s: missing base tree" % id)
 		return
 	_validate_tree(errors, "%s/base" % id, trees["base"], tree_points("base"))
-	if trees.get("archetypes", []).is_empty():
-		errors.append("%s: needs at least one archetype" % id)
-	for a in trees.get("archetypes", []):
-		var a_label := "%s/%s" % [id, a.get("id", "?")]
-		_validate_tree(errors, a_label, a, tree_points("archetype"))
-		if a.get("specializations", []).is_empty():
-			errors.append("%s: needs at least one specialization" % a_label)
-		if not a.has("mastery"):
-			errors.append("%s: missing mastery tree" % a_label)
-			continue
-		_validate_tree(errors, "%s/mastery" % a_label, a["mastery"], tree_points("mastery"))
-		for s in a.get("specializations", []):
-			var s_label := "%s/%s" % [a_label, s.get("id", "?")]
-			_validate_tree(errors, s_label, s, tree_points("specialization"))
-			var total: int = tree_points("base") + a["points"] + s["points"] + a["mastery"]["points"]
+	var paths: Array = trees.get("paths", [])
+	if paths.size() != 3:
+		errors.append("%s: needs exactly 3 paths (archetypes), found %d -- DESIGN.md's Classes & Progression table" % [id, paths.size()])
+	for p in paths:
+		var p_label := "%s/%s" % [id, p.get("id", "?")]
+		for tier in ["archetype", "specialization", "mastery"]:
+			if not p.has(tier):
+				errors.append("%s: missing %s tree" % [p_label, tier])
+				continue
+			_validate_tree(errors, "%s/%s" % [p_label, tier], p[tier], tree_points(tier))
+		if not p.has("name") or not p.has("specialization_name") or not p.has("mastery_name"):
+			errors.append("%s: missing name/specialization_name/mastery_name" % p_label)
+		if p.has("archetype") and p.has("specialization") and p.has("mastery"):
+			var total: int = tree_points("base") + p["archetype"]["points"] + p["specialization"]["points"] + p["mastery"]["points"]
 			if total != level_cap():
-				errors.append("%s: base+archetype+specialization+mastery points (%d) must equal the level cap (%d)" % [s_label, total, level_cap()])
+				errors.append("%s: base+archetype+specialization+mastery points (%d) must equal the level cap (%d)" % [p_label, total, level_cap()])
 
 
 ## A tree is a flat list of nodes gated by `threshold` (points already spent

@@ -25,11 +25,12 @@ designed yet." Where that spec marks a rule **approved**, this document
 treats it as locked; where it marks a number **proposed/initial/TBD**,
 this document keeps that framing rather than pretending it's final. See
 each section below, and especially Open Questions, for what's still
-genuinely undecided. **Nothing here has been implemented or code-tested
-yet** -- `data/classes.json`, `Combatant`, `CombatBody2D` etc. still
-reflect the earlier, much simpler placeholder shape (5 classes, a plain
-4-tier talent tree, 3 gear slots, no status effects, no dual wield). See
-Open Questions' "Needs reconciliation with current code" for the gap.
+genuinely undecided. **Implementation is in progress, phase by phase**
+(see Open Questions' "Needs reconciliation with current code" for what's
+done and what's left) -- the 5-class/15-path talent schema is now live
+in code, but `Combatant`/`CombatBody2D` etc. still reflect the earlier,
+simpler placeholder for everything else (3 gear slots, no status
+effects, no dual wield).
 
 ## Pitch
 
@@ -913,15 +914,12 @@ be fixed by editing the design doc alone -- it's listed here so the next
 coding pass on this area knows exactly what to reconcile first, rather
 than assuming the doc and code already agree:
 
-* **Job/tree shape differs.** Code currently models `archetype` as one of
-  several forks off the base tree, each archetype further forking into
-  multiple `specialization`s, with one shared `mastery` tree per
-  archetype (fork-of-a-fork). The new spec is strictly linear per path:
-  pick one of 3 archetypes at level 10, and your level-40/level-70
-  promotions are that *same* path's own unique tiers, never a further
-  branch. The tier names (`base`/`archetype`/`specialization`/`mastery`)
-  can probably stay, but the branching shape and `data/classes.json`'s
-  schema will need to change.
+* ~~Job/tree shape differs.~~ **Done.** `data/classes.json` now has
+  exactly 3 linear paths per class (archetype at 10 -> that same path's
+  own specialization at 40 -> mastery at 70, never a further branch);
+  `GameDB.path_ids()`/`path_def()` and `Combatant`'s `archetype_id` +
+  `_tree_for()` match it, and `TalentScreen` only offers the one
+  archetype-tier choice.
 * **Gear is a 3-slot placeholder** (`weapon`/`armor`/`accessory`) versus
   the new 13+1-slot system with visible-layer and dual-wield rules.
 * **No dual wield, no attack-speed stat, no weapon-category interval
