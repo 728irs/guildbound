@@ -23,6 +23,27 @@ var current_hp: int = 0
 var current_mp: int = 0
 var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
 
+## effect_id -> Array[Dictionary] of active instances. Each instance:
+## {"source_key": String, "duration": float (seconds remaining),
+## "magnitude": float, "_elapsed": float (time since this instance's own
+## last tick, dot/regen only), plus, for a "dot"-category effect only, a
+## snapshot of the applying source taken at apply_status() time
+## ("source_atk"/"source_mag"/"source_level"/"source_crit_chance"/
+## "source_crit_mult") -- DESIGN.md's Status effects: "ticks scale from
+## the attacker's relevant stat", read once at application rather than
+## live, so a later tick is unaffected by the source being out of range,
+## dead, or having since changed gear.
+##
+## "refresh"-stacking effects (DESIGN.md's default) keep one instance per
+## distinct source_key -- DESIGN.md's "each application is tracked
+## independently per source" -- so two different attackers' Bleeds don't
+## overwrite each other, but the same attacker reapplying just refreshes
+## their own instance's duration/magnitude. "intensity"-stacking effects
+## (currently only Barrier) instead keep a single shared instance
+## regardless of source: every application adds into its magnitude (up to
+## the effect's stack_cap) and extends its duration.
+var _statuses: Dictionary = {}
+
 ## Physical slot -> item_id, e.g. "main_hand" -> "iron_sword" -- see
 ## GameDB.EQUIP_SLOTS for the full 14-slot list (DESIGN.md's Equipment &
 ## Appearance table).
@@ -248,9 +269,24 @@ func is_alive() -> bool:
 	return current_hp > 0
 
 
+## Barrier absorbs from `amount` first (DESIGN.md's Status effects: a
+## Barrier shields a flat amount of damage before HP loss), then any
+## damage that actually reaches HP breaks Sleep -- using the pre-absorb
+## `amount` for that check, since DESIGN.md's "sleep" entry is about being
+## hit at all, not about how much got through a shield.
 func take_damage(amount: int) -> int:
-	var dealt := clampi(amount, 0, current_hp)
-	current_hp = clampi(current_hp - amount, 0, max_hp())
+	var remaining := amount
+	if has_status("barrier"):
+		var pool: Dictionary = _statuses["barrier"][0]
+		var absorbed: int = mini(remaining, int(pool["magnitude"]))
+		pool["magnitude"] = float(pool["magnitude"]) - absorbed
+		remaining -= absorbed
+		if float(pool["magnitude"]) <= 0.0:
+			_statuses.erase("barrier")
+	var dealt := clampi(remaining, 0, current_hp)
+	current_hp = clampi(current_hp - remaining, 0, max_hp())
+	if amount > 0:
+		remove_status("sleep")
 	return dealt
 
 
@@ -291,6 +327,147 @@ func tick_cooldowns(delta: float) -> void:
 	for skill_id in _cooldowns.keys():
 		var remaining: float = _cooldowns[skill_id] - delta
 		_cooldowns[skill_id] = maxf(0.0, remaining)
+
+
+# --------------------------------------------------------- Status effects
+
+## Applies (or refreshes/stacks) `effect_id` for `duration` seconds.
+## `magnitude` is whatever the effect's GameDB shape needs it for: the
+## flat stat delta for a Debuff/Buff (e.g. Weaken's "atk"), the shield
+## amount added for Barrier, the tick's damage coefficient (same meaning
+## as a skill's "power") for a DoT, or the flat heal/mana restored per
+## tick for Regeneration/Replenishment -- unused (left at its 0.0
+## default) for a plain Control effect, which is purely binary. `source`
+## is the applying Combatant, used only to snapshot the stats a DoT tick
+## needs (see `_statuses` above); pass "" for `source_key` only for an
+## effect that can't meaningfully come from two different sources at once.
+func apply_status(effect_id: String, duration: float, magnitude: float = 0.0, source_key: String = "", source: Combatant = null) -> void:
+	var def := GameDB.status_effect_def(effect_id)
+	var instance := {
+		"source_key": source_key,
+		"duration": duration,
+		"magnitude": magnitude,
+		"_elapsed": 0.0,
+	}
+	if def.get("category", "") == "dot" and source != null:
+		instance["source_atk"] = source.stat("atk")
+		instance["source_mag"] = source.stat("mag")
+		instance["source_level"] = source.level
+		instance["source_crit_chance"] = source.crit_chance()
+		instance["source_crit_mult"] = source.crit_multiplier()
+
+	if not _statuses.has(effect_id):
+		_statuses[effect_id] = []
+	var instances: Array = _statuses[effect_id]
+	if def.get("stacking", "refresh") == "intensity":
+		if instances.is_empty():
+			instances.append(instance)
+		else:
+			var cap: float = float(def.get("stack_cap", INF))
+			instances[0]["magnitude"] = minf(cap, float(instances[0]["magnitude"]) + magnitude)
+			instances[0]["duration"] = maxf(float(instances[0]["duration"]), duration)
+		return
+	for existing in instances:
+		if existing["source_key"] == source_key:
+			existing.merge(instance, true)
+			return
+	instances.append(instance)
+
+
+func has_status(effect_id: String) -> bool:
+	return _statuses.has(effect_id) and not _statuses[effect_id].is_empty()
+
+
+## The strongest active instance's magnitude for `effect_id` (0.0 if not
+## active at all) -- DESIGN.md's "non-stacking duplicates... whichever
+## instance is currently strongest" rule, generalized to the one
+## effective number any caller outside this engine ever needs (crit/
+## damage/healing formulas in CombatMath, _stat_bonus() below).
+func status_magnitude(effect_id: String) -> float:
+	if not has_status(effect_id):
+		return 0.0
+	var best := 0.0
+	for i in _statuses[effect_id]:
+		best = maxf(best, absf(float(i["magnitude"])))
+	return best
+
+
+func remove_status(effect_id: String) -> void:
+	_statuses.erase(effect_id)
+
+
+## Strips every currently-active effect whose GameDB shape marks it
+## `cleanse_eligible` -- whatever grants "purification" calls this
+## directly; Purification has no duration/magnitude of its own (it's an
+## instant action, not a status that sits on the target), so it's never
+## itself passed to apply_status().
+func cleanse() -> void:
+	for effect_id in _statuses.keys():
+		if GameDB.status_effect_def(effect_id).get("cleanse_eligible", false):
+			_statuses.erase(effect_id)
+
+
+## True if any active status effect currently enforces control verb
+## `control_id` (GameDB.STATUS_CONTROLS, e.g. "stun"/"root"/"silence"/
+## "disarm"/"fear"/"blind"/"taunt"/"sleep"/"immunity"). Freeze and Stun
+## are two different status ids that both enforce "stun" -- callers check
+## the verb, via this, never a specific status id, so either one gates
+## the same way.
+func is_controlled(control_id: String) -> bool:
+	for effect_id in _statuses:
+		if _statuses[effect_id].is_empty():
+			continue
+		if GameDB.status_effect_def(effect_id).get("control", "") == control_id:
+			return true
+	return false
+
+
+## Call every frame/tick with however much time passed: decrements every
+## active instance's remaining duration (dropping expired ones), and fires
+## DoT/Regeneration/Replenishment ticks on their own `tick_interval`.
+func tick_statuses(delta: float) -> void:
+	for effect_id in _statuses.keys().duplicate():
+		var def := GameDB.status_effect_def(effect_id)
+		var instances: Array = _statuses[effect_id]
+		var i := instances.size() - 1
+		while i >= 0:
+			var inst: Dictionary = instances[i]
+			inst["duration"] = float(inst["duration"]) - delta
+			if inst["duration"] <= 0.0:
+				instances.remove_at(i)
+				i -= 1
+				continue
+			if def.has("tick_interval"):
+				inst["_elapsed"] = float(inst["_elapsed"]) + delta
+				var interval: float = float(def["tick_interval"])
+				while float(inst["_elapsed"]) >= interval:
+					inst["_elapsed"] = float(inst["_elapsed"]) - interval
+					_fire_tick(def, inst)
+			i -= 1
+		if instances.is_empty():
+			_statuses.erase(effect_id)
+
+
+## One DoT/Regeneration/Replenishment tick for a single active instance --
+## DoT ticks go through CombatMath (same mitigation/crit math as a normal
+## hit, against the snapshotted source) so they "can crit" per DESIGN.md
+## but, since this is called from tick_statuses() rather than
+## CombatBody2D's hit-reaction pipeline, they never trigger knockback or
+## invincibility. Regeneration/Replenishment just add their flat
+## per-tick amount straight to HP/MP, no mitigation or crit.
+func _fire_tick(def: Dictionary, inst: Dictionary) -> void:
+	match def.get("category", ""):
+		"dot":
+			CombatMath.resolve_dot_tick(
+				int(inst.get("source_atk", 0)), int(inst.get("source_mag", 0)), int(inst.get("source_level", 1)),
+				float(inst.get("source_crit_chance", 0.0)), float(inst.get("source_crit_mult", 1.0)),
+				float(inst["magnitude"]), def.get("damage_type", "") == "magical", self,
+			)
+		"buff":
+			if def.get("stat", "") == "hp_regen_flat":
+				heal(int(round(float(inst["magnitude"]))))
+			elif def.get("stat", "") == "mp_regen_flat":
+				current_mp = clampi(current_mp + int(round(float(inst["magnitude"]))), 0, max_mp())
 
 
 # ----------------------------------------------------------- Talent trees
@@ -405,6 +582,27 @@ func _stat_bonus(key: String) -> int:
 				total += node_rank(tier, node["id"]) * int(node["effect"]["per_rank"])
 	for item_id in equipped.values():
 		total += int(GameDB.item_def(item_id).get("bonuses", {}).get(key, 0))
+	total += int(round(_status_stat_bonus(key)))
+	return total
+
+
+## Sums active status-effect contributions to `key` -- e.g. Weaken's
+## "atk"/-1 vs Might's "atk"/+1 -- for the handful of core/derived stats
+## (atk/def/mag/mdf/atk_speed/crit_chance/crit_damage) a status effect can
+## share with items/talents via GameDB.STATUS_STAT_KEYS. The rest of that
+## vocabulary (damage_taken, healing_received, barrier, ...) has no
+## equivalent item/talent bonus, so it's never routed through
+## _stat_bonus()/stat() at all -- callers read status_magnitude()
+## directly instead (see CombatMath, take_damage()).
+func _status_stat_bonus(key: String) -> float:
+	var total := 0.0
+	for effect_id in _statuses:
+		if _statuses[effect_id].is_empty():
+			continue
+		var def := GameDB.status_effect_def(effect_id)
+		if def.get("stat", "") != key:
+			continue
+		total += status_magnitude(effect_id) * float(def.get("sign", 1))
 	return total
 
 

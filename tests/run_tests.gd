@@ -518,3 +518,194 @@ func test_roll_loot_respects_chance_edges() -> void:
 	check(GameDB.roll_loot("_test_never").is_empty(), "a 0%% chance loot entry never drops")
 	GameDB.monsters.erase("_test_always")
 	GameDB.monsters.erase("_test_never")
+
+
+# ---------------------------------------------------------- Status effects
+
+func test_status_effect_def_and_validation_cover_the_whole_taxonomy() -> void:
+	check(GameDB.status_effects.size() == 39, "39 status effects loaded, got %d" % GameDB.status_effects.size())
+	check(GameDB.status_effect_def("bleeding")["category"] == "dot", "status_effect_def returns the right shape")
+
+
+func test_apply_status_sets_has_status_and_magnitude() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	check(not c.has_status("might"), "no status before applying")
+	c.apply_status("might", 5.0, 10.0, "caster_a")
+	check(c.has_status("might"), "has_status true once applied")
+	check(c.status_magnitude("might") == 10.0, "status_magnitude reads the applied magnitude")
+	check(not c.has_status("fortify"), "an unrelated effect is unaffected")
+
+
+func test_reapplying_from_the_same_source_refreshes_rather_than_stacks() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("weaken", 2.0, 5.0, "caster_a")
+	c.apply_status("weaken", 9.0, 5.0, "caster_a")
+	check(c.status_magnitude("weaken") == 5.0, "same source replaces, doesn't add, magnitude")
+	c.tick_statuses(5.0)
+	check(c.has_status("weaken"), "refreshed duration (9s) survives a 5s tick that would've expired the original 2s")
+
+
+func test_different_sources_are_tracked_independently_and_report_the_strongest() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("weaken", 10.0, 5.0, "caster_a")
+	c.apply_status("weaken", 1.0, 20.0, "caster_b")
+	check(c.status_magnitude("weaken") == 20.0, "non-stacking duplicates report whichever instance is strongest")
+	c.tick_statuses(1.5)
+	check(c.status_magnitude("weaken") == 5.0, "caster_b's short instance expired; caster_a's independent instance remains")
+
+
+func test_intensity_stacking_accumulates_and_caps() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("barrier", 10.0, 30.0)
+	c.apply_status("barrier", 10.0, 30.0, "other_source")
+	check(c.status_magnitude("barrier") == 60.0, "intensity stacking adds across applications regardless of source")
+	var def := GameDB.status_effect_def("barrier")
+	c.apply_status("barrier", 10.0, float(def["stack_cap"]))
+	check(c.status_magnitude("barrier") == float(def["stack_cap"]), "intensity stacking caps at stack_cap")
+
+
+func test_tick_statuses_expires_effects_whose_duration_runs_out() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("stun", 1.0, 0.0, "a")
+	c.tick_statuses(0.5)
+	check(c.has_status("stun"), "still active before duration elapses")
+	c.tick_statuses(0.6)
+	check(not c.has_status("stun"), "expired once duration elapses")
+
+
+func test_is_controlled_checks_the_control_verb_not_the_status_id() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	check(not c.is_controlled("stun"), "not stunned initially")
+	c.apply_status("freeze", 1.0, 0.0, "a")
+	check(c.is_controlled("stun"), "Freeze and Stun are different ids that both enforce the \"stun\" control verb")
+	c.remove_status("freeze")
+	c.apply_status("stun", 1.0, 0.0, "a")
+	check(c.is_controlled("stun"), "Stun itself also enforces \"stun\"")
+
+
+func test_stat_affecting_buffs_and_debuffs_fold_into_stat_bonus() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	var base_atk := c.stat("atk")
+	c.apply_status("might", 5.0, 15.0, "a")
+	check(c.stat("atk") == base_atk + 15, "Might's +sign adds to atk")
+	c.apply_status("weaken", 5.0, 4.0, "b")
+	check(c.stat("atk") == base_atk + 15 - 4, "Weaken's -sign subtracts, independent of Might's +sign on the same stat")
+
+
+func test_cleanse_removes_only_cleanse_eligible_effects() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("bleeding", 5.0, 0.1, "a")   # cleanse_eligible: true
+	c.apply_status("might", 5.0, 10.0, "a")     # cleanse_eligible: false
+	c.cleanse()
+	check(not c.has_status("bleeding"), "cleanse strips a cleanse_eligible dot")
+	check(c.has_status("might"), "cleanse leaves a non-cleanse_eligible buff alone")
+
+
+func test_barrier_absorbs_damage_before_hp_loss() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("barrier", 10.0, 50.0, "a")
+	var hp_before := c.current_hp
+	var dealt := c.take_damage(30)
+	check(dealt == 0, "fully absorbed hit deals no HP damage")
+	check(c.current_hp == hp_before, "HP untouched while the barrier covers the hit")
+	check(c.status_magnitude("barrier") == 20.0, "barrier's pool shrinks by the absorbed amount")
+	dealt = c.take_damage(50)
+	check(dealt == 30, "only the overflow past the remaining 20-point barrier reaches HP")
+	check(not c.has_status("barrier"), "barrier is consumed once its pool hits 0")
+
+
+func test_taking_damage_breaks_sleep() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	c.apply_status("sleep", 5.0, 0.0, "a")
+	check(c.is_controlled("sleep"), "asleep before taking damage")
+	c.take_damage(5)
+	check(not c.is_controlled("sleep"), "any damage that reaches HP breaks sleep")
+
+
+func test_regeneration_and_replenishment_tick_flat_amounts() -> void:
+	var c := Combatant.from_class("cleric", 5)
+	c.take_damage(c.max_hp() - 1)
+	c.current_mp = 0
+	c.apply_status("regeneration", 10.0, 7.0, "a")
+	c.apply_status("replenishment", 10.0, 3.0, "a")
+	c.tick_statuses(1.0)
+	check(c.current_hp == 8, "Regeneration ticks its flat magnitude onto HP every tick_interval")
+	check(c.current_mp == 3, "Replenishment ticks its flat magnitude onto MP every tick_interval")
+
+
+func test_dot_tick_damages_the_target_using_the_snapshotted_source() -> void:
+	var attacker := Combatant.from_class("mage", 10)
+	var defender := Combatant.from_class("warrior", 10)
+	defender.apply_status("burning", 10.0, 0.5, "mage", attacker)
+	var hp_before := defender.current_hp
+	defender.tick_statuses(1.0)
+	check(defender.current_hp < hp_before, "a dot tick dealt damage on its tick_interval")
+
+
+func test_vulnerability_increases_damage_taken() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	var plain := Combatant.from_class("warrior", 10)
+	var vulnerable := Combatant.from_class("warrior", 10)
+	vulnerable.apply_status("vulnerability", 5.0, 50.0, "a")
+	var skill: Dictionary = attacker.basic_attack()
+	# Both targets start with identical stats/HP, so any damage difference
+	# can only come from the Vulnerability multiplier -- crit is still
+	# randomized on both sides, so this compares totals across many swings
+	# rather than asserting on a single roll (avoids ~5% flakiness).
+	var plain_total := 0
+	var vulnerable_total := 0
+	for i in 40:
+		plain.current_hp = plain.max_hp()
+		vulnerable.current_hp = vulnerable.max_hp()
+		plain_total += CombatMath.resolve_damage(attacker, skill, plain)
+		vulnerable_total += CombatMath.resolve_damage(attacker, skill, vulnerable)
+	check(vulnerable_total > plain_total, "Vulnerability's damage_taken bonus increases total damage dealt")
+
+
+func test_exposed_raises_the_defenders_effective_crit_chance() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	var defender := Combatant.from_class("warrior", 10)
+	defender.apply_status("exposed", 5.0, 10000.0, "a")   # pushes the roll past 100%, guaranteeing a crit
+	var skill: Dictionary = attacker.basic_attack()
+	var atk: int = attacker.stat("atk")
+	var defense: int = defender.stat("def")
+	var raw: float = atk * float(skill.get("power", 1.0))
+	var passive_dr: float = minf(0.80, defense / (defense + _expected_mitigation_k(attacker.level)))
+	var expected := maxi(1, int(round(raw * (1.0 - passive_dr) * attacker.crit_multiplier())))
+	check(CombatMath.resolve_damage(attacker, skill, defender) == expected, "Exposed's crit_chance_taken guarantees the crit roll")
+
+
+func test_mortal_wound_reduces_healing_received() -> void:
+	var caster := Combatant.from_class("cleric", 10)
+	var target := Combatant.from_class("warrior", 10)
+	target.apply_status("mortal_wound", 5.0, 50.0, "a")
+	target.current_hp = 1
+	var skill := {"kind": "heal", "power": 1.0}
+	var healed := CombatMath.resolve_heal(caster, skill, target)
+	var expected := int(round(caster.stat("mag") * 1.0 * 0.5))
+	check(healed == expected, "Mortal Wound's healing_received penalty halves the heal at magnitude 50")
+
+
+func test_blind_sometimes_causes_the_attacker_to_miss_entirely() -> void:
+	var attacker := Combatant.from_class("warrior", 10)
+	var defender := Combatant.from_class("warrior", 10)
+	attacker.apply_status("blind", 30.0, 0.0, "a")
+	var skill: Dictionary = attacker.basic_attack()
+	var saw_a_miss := false
+	var saw_a_hit := false
+	for i in 200:
+		defender.current_hp = defender.max_hp()
+		if CombatMath.resolve_damage(attacker, skill, defender) == 0:
+			saw_a_miss = true
+		else:
+			saw_a_hit = true
+	check(saw_a_miss and saw_a_hit, "Blind causes some but not all attacks to miss entirely")
+
+
+func test_stun_and_disarm_block_attacks_but_root_does_not() -> void:
+	var c := Combatant.from_class("warrior", 1)
+	check(not c.is_controlled("stun") and not c.is_controlled("disarm") and not c.is_controlled("root"), "unaffected by default")
+	c.apply_status("root", 5.0, 0.0, "a")
+	check(not c.is_controlled("stun") and not c.is_controlled("disarm"), "Root alone doesn't block attacks (only movement, enforced at the CombatBody2D level)")
+	c.apply_status("stun", 5.0, 0.0, "a")
+	check(c.is_controlled("stun"), "Stun blocks actions")

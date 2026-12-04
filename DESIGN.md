@@ -951,10 +951,43 @@ than assuming the doc and code already agree:
   no per-skill damage *type* tag (so no enemy elemental resistances/
   weaknesses yet) and no "true damage ignores defense" type; both need
   real itemization/monster data, not just the formula shape.
-* **No status-effect system, no knockback/stagger/stun, no block/dodge/
-  parry** exist yet -- avoidance (dodge/block/parry) isn't implemented,
-  so every `resolve_damage()` call is treated as an already-successful,
-  non-immune hit.
+* ~~No status-effect system~~ **Done.** `data/status_effects.json` has
+  all ~39 named effects from the Status effects table (DoT/Control/
+  Debuff/Buff/Cleanse), each as a static shape (category, damage_type/
+  tick_interval for a DoT, which control verb a Control effect enforces,
+  which stat a Debuff/Buff moves and its sign, stacking mode,
+  cleanse_eligible). `Combatant.apply_status()`/`has_status()`/
+  `status_magnitude()`/`remove_status()`/`cleanse()`/`is_controlled()`/
+  `tick_statuses()` implement per-source independent tracking (default
+  "refresh" stacking replaces magnitude and resets duration per source;
+  "intensity" stacking, currently just Barrier, pools across every
+  source up to its `stack_cap`; a non-stacking duplicate's effective
+  value is whichever active instance is strongest). DoT ticks
+  (`CombatMath.resolve_dot_tick()`) scale from the *source's stats
+  snapshotted at apply time*, go through the same mitigation/crit math
+  as a normal hit, and never trigger knockback/invincibility (they don't
+  go through `CombatBody2D`'s hit-reaction pipeline at all).
+  Stat-affecting Debuffs/Buffs fold into `_stat_bonus()` alongside gear/
+  talents; Vulnerability/Mortal Wound/Exposed/Blind are wired into
+  `CombatMath.resolve_damage()`/`resolve_heal()`; Barrier absorbs in
+  `take_damage()` before HP loss, which also breaks Sleep on any hit
+  that reaches HP. `CombatBody2D` ticks statuses every frame and gates
+  on the control verbs that exist today (Stun/Sleep block all actions,
+  Root blocks movement only, Silence blocks magic/heal/buff skills,
+  Disarm blocks melee/ranged skills). Still open, and deliberately not
+  built yet since nothing in `data/classes.json` grants a status effect
+  (assigning which skill applies which effect at what magnitude/
+  duration is content/balance work, not a code decision): Taunt forcing
+  enemy AI targeting toward the taunter and Fear forcing movement away
+  from the source both need a combat body to expose itself as a
+  status's source, which the current source-key/snapshot design doesn't
+  carry; exact Blind miss chance is a placeholder (50%) like the
+  mitigation K; no status icon/duration/stack UI exists; elite/boss
+  resistance and immunity lists plus any diminishing-returns formula are
+  still TBD per the table's own notes.
+* **No knockback/stagger, no block/dodge/parry** exist yet -- avoidance
+  (dodge/block/parry) isn't implemented, so every `resolve_damage()`
+  call is treated as an already-successful, non-immune hit.
 * **No threat system, no "5 seconds without a hit" combat-state tracker**
   exist -- the existing character-swap lock just checks raw distance to
   any living enemy (see `game_world.gd`'s `_is_in_combat()`), which the

@@ -26,7 +26,14 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity.y += GRAVITY * delta
 	combatant.tick_cooldowns(delta)
+	combatant.tick_statuses(delta)
 	_update_behavior(delta)
+	## Stun/Sleep lock out everything; Root just denies movement (DESIGN.md's
+	## Status effects). Checked after _update_behavior() rather than gating
+	## every input/AI branch individually, so it applies uniformly to both
+	## the player and every AI-driven body.
+	if combatant.is_controlled("stun") or combatant.is_controlled("sleep") or combatant.is_controlled("root"):
+		velocity.x = 0
 	move_and_slide()
 	queue_redraw()
 
@@ -45,10 +52,21 @@ func _update_behavior(_delta: float) -> void:
 ## mechanical effect is designed yet, see DESIGN.md's Open Questions. Call
 ## from a subclass once it's decided a cast is both desired and legal
 ## (combatant.can_use_skill(skill)).
+##
+## No-ops (keeping the skill off cooldown so it can still be tried again
+## once the control expires) if Stun/Sleep block all actions, Silence
+## blocks this skill's magic/heal/buff kind, or Disarm blocks its melee/
+## ranged kind -- DESIGN.md's Status effects control table.
 func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
+	if combatant.is_controlled("stun") or combatant.is_controlled("sleep"):
+		return
+	var kind: String = skill.get("kind", "melee")
+	if combatant.is_controlled("silence") and kind in ["magic", "heal", "buff"]:
+		return
+	if combatant.is_controlled("disarm") and kind in ["melee", "ranged"]:
+		return
 	combatant.spend_mp(int(skill["mp_cost"]))
 	combatant.start_cooldown(skill["id"], float(skill["cooldown"]))
-	var kind: String = skill.get("kind", "melee")
 	if kind == "buff":
 		return
 

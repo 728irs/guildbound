@@ -1,0 +1,47 @@
+{
+  "status_effects": [
+    {"id": "bleeding", "name": "Bleeding", "category": "dot", "damage_type": "physical", "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "burning", "name": "Burning", "category": "dot", "damage_type": "magical", "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "poison", "name": "Poison", "category": "dot", "damage_type": "physical", "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "disease", "name": "Disease", "category": "dot", "damage_type": "physical", "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "curse", "name": "Curse", "category": "dot", "damage_type": "magical", "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "shock", "name": "Shock", "category": "dot", "damage_type": "magical", "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": true},
+
+    {"id": "freeze", "name": "Freeze", "category": "control", "control": "stun", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "stun", "name": "Stun", "category": "control", "control": "stun", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "root", "name": "Root", "category": "control", "control": "root", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "slow", "name": "Slow", "category": "control", "control": "slow", "stat": "move_speed", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "silence", "name": "Silence", "category": "control", "control": "silence", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "disarm", "name": "Disarm", "category": "control", "control": "disarm", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "fear", "name": "Fear", "category": "control", "control": "fear", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "blind", "name": "Blind", "category": "control", "control": "blind", "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "taunt", "name": "Taunt", "category": "control", "control": "taunt", "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "sleep", "name": "Sleep", "category": "control", "control": "sleep", "stacking": "refresh", "cleanse_eligible": true},
+
+    {"id": "armor_break", "name": "Armor Break", "category": "debuff", "stat": "def", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "magic_break", "name": "Magic Break", "category": "debuff", "stat": "mdf", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "weaken", "name": "Weaken", "category": "debuff", "stat": "atk", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "suppression", "name": "Suppression", "category": "debuff", "stat": "mag", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "vulnerability", "name": "Vulnerability", "category": "debuff", "stat": "damage_taken", "sign": 1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "fatigue", "name": "Fatigue", "category": "debuff", "stat": "atk_speed", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "mortal_wound", "name": "Mortal Wound", "category": "debuff", "stat": "healing_received", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "exhaustion", "name": "Exhaustion", "category": "debuff", "stat": "mp_regen", "sign": -1, "stacking": "refresh", "cleanse_eligible": true},
+    {"id": "exposed", "name": "Exposed", "category": "debuff", "stat": "crit_chance_taken", "sign": 1, "stacking": "refresh", "cleanse_eligible": true},
+
+    {"id": "might", "name": "Might", "category": "buff", "stat": "atk", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "empowerment", "name": "Empowerment", "category": "buff", "stat": "mag", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "fortify", "name": "Fortify", "category": "buff", "stat": "def", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "ward", "name": "Ward", "category": "buff", "stat": "mdf", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "haste", "name": "Haste", "category": "buff", "stat": "atk_speed", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "precision", "name": "Precision", "category": "buff", "stat": "crit_chance", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "ferocity", "name": "Ferocity", "category": "buff", "stat": "crit_damage", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "regeneration", "name": "Regeneration", "category": "buff", "stat": "hp_regen_flat", "sign": 1, "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "replenishment", "name": "Replenishment", "category": "buff", "stat": "mp_regen_flat", "sign": 1, "tick_interval": 1.0, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "barrier", "name": "Barrier", "category": "buff", "stat": "barrier", "sign": 1, "stacking": "intensity", "stack_cap": 999999, "cleanse_eligible": false},
+    {"id": "evasion", "name": "Evasion", "category": "buff", "stat": "dodge_chance", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "stability", "name": "Stability", "category": "buff", "stat": "knockback_resistance", "sign": 1, "stacking": "refresh", "cleanse_eligible": false},
+    {"id": "immunity", "name": "Immunity", "category": "buff", "control": "immunity", "stacking": "refresh", "cleanse_eligible": false},
+
+    {"id": "purification", "name": "Purification", "category": "cleanse", "cleanse_eligible": false}
+  ]
+}

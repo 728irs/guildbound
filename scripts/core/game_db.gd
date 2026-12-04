@@ -14,6 +14,29 @@ const DUMP_STAT_KEYS: Array[String] = [
 	"atk_speed", "crit_chance", "crit_damage",
 ]
 const SKILL_KINDS: Array[String] = ["melee", "ranged", "magic", "heal", "buff"]
+const STATUS_CATEGORIES: Array[String] = ["dot", "control", "debuff", "buff", "cleanse"]
+const STATUS_DAMAGE_TYPES: Array[String] = ["physical", "magical"]
+const STATUS_STACKING: Array[String] = ["refresh", "intensity"]
+## DESIGN.md's Status effects table: what a "control"-category effect
+## actually prevents/forces. Not exhaustive of every verb in the table
+## (e.g. Blind/Taunt are handled directly by their own id elsewhere), just
+## the ids CombatBody2D-level code checks against.
+const STATUS_CONTROLS: Array[String] = [
+	"stun", "root", "slow", "silence", "disarm", "fear", "blind", "taunt", "sleep", "immunity",
+]
+## Stats a Debuff/Buff-category status effect's "stat" field may name.
+## Deliberately a *separate* vocabulary from DUMP_STAT_KEYS: items and
+## talent-tree nodes only ever grant the six core/derived combat stats, so
+## keeping these apart means no item/talent can accidentally grant
+## "barrier" or "dodge_chance" just because a stat-key list it happens to
+## share got extended for status effects. Combatant._stat_bonus() is the
+## only place both vocabularies get folded together, per-stat, at read time.
+const STATUS_STAT_KEYS: Array[String] = [
+	"atk", "def", "mag", "mdf", "atk_speed", "crit_chance", "crit_damage",
+	"damage_taken", "healing_received", "crit_chance_taken", "move_speed",
+	"mp_regen", "hp_regen_flat", "mp_regen_flat", "barrier", "dodge_chance",
+	"knockback_resistance",
+]
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
 ## The slot *type* an item's own "slot" field may declare -- DESIGN.md's
 ## Equipment & Appearance slot table (13 standard types; "ring" covers
@@ -37,6 +60,7 @@ static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
 static var items: Dictionary = {}         # id -> item dict
 static var weapon_categories: Dictionary = {}   # id -> weapon category dict
+static var status_effects: Dictionary = {}      # id -> status effect dict
 static var progression: Dictionary = {}
 static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
 
@@ -53,6 +77,8 @@ static func ensure_loaded() -> void:
 		items[i["id"]] = i
 	for w in _load("weapons.json")["weapon_categories"]:
 		weapon_categories[w["id"]] = w
+	for s in _load("status_effects.json")["status_effects"]:
+		status_effects[s["id"]] = s
 	progression = _load("progression.json")
 	appearance = _load("appearance.json")
 
@@ -96,6 +122,20 @@ static func weapon_category_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(weapon_categories.has(id), "Unknown weapon category: " + id)
 	return weapon_categories[id]
+
+
+## One entry from DESIGN.md's Status effects table -- its static *shape*
+## (category, tick_interval/damage_type for a DoT, which "control" verb a
+## Control-category effect enforces, which stat a Debuff/Buff modifies
+## and in which direction, stacking behavior, cleanse eligibility). The
+## per-application specifics DESIGN.md also calls out (source, target,
+## duration, magnitude) aren't part of this static def -- they're
+## whatever ability applies the effect passes to
+## Combatant.apply_status().
+static func status_effect_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(status_effects.has(id), "Unknown status effect: " + id)
+	return status_effects[id]
 
 
 ## Which item (if any) `monster_id` actually drops this time -- each loot
@@ -220,6 +260,8 @@ static func validate() -> Array[String]:
 	_validate_weapon_categories(errors)
 	for id in items:
 		_validate_item(errors, id, items[id])
+	for id in status_effects:
+		_validate_status_effect(errors, id, status_effects[id])
 	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
 		errors.append("progression: unlock levels must strictly increase up to the level cap")
 	_validate_appearance(errors)
@@ -272,6 +314,23 @@ static func _validate_item(errors: Array[String], id: String, item: Dictionary) 
 			errors.append("%s: references unknown weapon_category %s" % [id, cat_id])
 		elif int(weapon_categories[cat_id]["hands"]) == 2 and item.get("slot", "") != "main_hand":
 			errors.append("%s: a two-handed weapon_category (%s) must be a main_hand item -- DESIGN.md's Restrictions" % [id, cat_id])
+
+
+static func _validate_status_effect(errors: Array[String], id: String, s: Dictionary) -> void:
+	if not STATUS_CATEGORIES.has(s.get("category", "")):
+		errors.append("status effect %s: unknown category %s" % [id, s.get("category", "<missing>")])
+	if s.get("category", "") == "dot" and not STATUS_DAMAGE_TYPES.has(s.get("damage_type", "")):
+		errors.append("status effect %s: dot needs a known damage_type" % id)
+	if s.get("category", "") != "cleanse" and not STATUS_STACKING.has(s.get("stacking", "")):
+		errors.append("status effect %s: unknown stacking mode %s" % [id, s.get("stacking", "<missing>")])
+	if s.has("control") and not STATUS_CONTROLS.has(s["control"]):
+		errors.append("status effect %s: unknown control verb %s" % [id, s["control"]])
+	if s.has("stat") and not STATUS_STAT_KEYS.has(s["stat"]):
+		errors.append("status effect %s: unknown stat %s" % [id, s["stat"]])
+	if s.has("sign") and not [1, -1].has(int(s["sign"])):
+		errors.append("status effect %s: sign must be 1 or -1" % id)
+	if s.get("stacking", "") == "intensity" and float(s.get("stack_cap", -1.0)) <= 0.0:
+		errors.append("status effect %s: intensity stacking needs a positive stack_cap" % id)
 
 
 static func _validate_loot(errors: Array[String], id: String, monster: Dictionary) -> void:
