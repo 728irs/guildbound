@@ -47,6 +47,20 @@ Economy, Rarity, and Crafting for exactly where those are called out.
 Implementation of this second handoff is likewise phase by phase; see
 "Needs reconciliation with current code" for status.
 
+**2026-12-04 Rendering, Camera & Sprite Standards.** A third handoff the
+same day, scoped narrowly to the art-production pipeline rather than
+gameplay: native resolution/viewport/camera settings, visible equipment
+layers, and the exact sprite canvas/frame/foot-anchor numbers the art
+generator (ChatGPT) needs to produce compatible character art. Per the
+handoff's own framing, these are **initial testing standards, pending
+approval of the actual visual results** -- not locked numbers. It changes
+no approved combat/class/equipment mechanic and does not retroactively
+resize or re-zoom anything already in `scenes/game.tscn` /
+`game_world.gd`; see Rendering, Camera & Sprite Standards for the new
+project settings, the standalone calibration scene that tests them, and
+the conflicts found against existing code (left as-is, flagged for a
+later decision).
+
 ## Pitch
 
 A large, explorable 2D side-scrolling world in the MapleStory mold --
@@ -1228,6 +1242,165 @@ Not a blocker, but worth planning around (simpler/stylized animation, or
 more iteration to get usable sheets). Reboot-specific screen resolution
 and exact sprite dimensions are still unconfirmed.
 
+## Rendering, Camera & Sprite Standards (2026-12-04 handoff, initial testing standards)
+
+Scoped to the art pipeline only -- **Claude is responsible for Godot
+implementation; ChatGPT handles character artwork, equipment sprites,
+environments and other visual assets.** Nothing here is final until the
+project owner approves actual rendered results; treat every number below
+as a testing default, not a locked spec. Nothing here changes an already-
+approved gameplay mechanic.
+
+**Proposed standards (initial testing defaults):**
+
+| Setting | Value |
+|---|---|
+| Engine | Godot 4.5 |
+| Native viewport / default display resolution | 1920x1080, 16:9 |
+| Standing character height | 72px (64px alternative for testing) |
+| Character width | ~32-42px |
+| Standard body animation frame canvas | 96x96 |
+| Environmental tile size | 32x32 |
+| Default camera zoom | 1x |
+| Target game frame rate | 60 FPS |
+| Default sprite animation rate | 12-15 FPS |
+| Texture filtering | Nearest-neighbor (no smoothing) |
+| Sprite transparency | RGBA |
+| UI scaling | Independent of world rendering |
+
+A community-reported (unverified) MapleStory character measurement of
+~39x64px was given as a loose comparison point for the 64px alternative,
+not a locked value.
+
+**Resolution/camera requirements:** support windowed/borderless/
+fullscreen; support 1280x720, 1920x1080, 2560x1440, and 3840x2160;
+preserve crisp pixel art (no unintended smoothing); prefer integer
+scaling where practical; prevent subpixel rendering artifacts/camera
+jitter; keep UI scaling separate from world scaling; avoid auto-enlarging
+characters at higher resolutions; camera must accommodate both party
+members and large combat encounters; keep zoom configurable for testing.
+
+**Godot project settings now in place** (`project.godot`'s `[display]`
+section): `window/size/viewport_width` / `viewport_height` = 1920x1080;
+`window/stretch/mode` = `canvas_items` (scales UI+world together rather
+than only the viewport, keeping crisp pixel art at non-native window
+sizes); `window/stretch/aspect` = `keep` (letterbox rather than distort
+at a mismatched aspect ratio); `window/stretch/scale_mode` = `integer`
+(snaps scaling to whole multiples, avoiding subpixel shimmer); `rendering/
+textures/canvas_textures/default_texture_filter` = 0 (Nearest -- this was
+already correct before this handoff). These satisfy the resolution/camera
+requirements above without needing per-scene camera code to handle
+resizing.
+
+**Visible equipment layers (10, draw order):** Head, Shoulders, Chest,
+Gloves, Legs, Boots, Cape, Belt, Main-hand weapon, Off-hand equipment.
+Rings and necklaces explicitly do **not** appear on the character sprite
+(matches the existing "ring/neck never change the sprite" acceptance
+test under Suggested Godot Implementation).
+
+**Audit of existing code against these standards (conflicts found, left
+unchanged pending a decision):**
+* `game_world.gd`'s real playable camera is `Camera2D.zoom = Vector2(1.3,
+  1.3)`, parented to the controlled player body -- not the new 1x
+  default. Not changed; this is live, previously-approved gameplay
+  camera behavior, not a bug.
+* Existing character/enemy body sizes (`CombatBody2D.DEFAULT_BODY_SIZE`
+  = 28x44, and `data/appearance.json`'s three body types: slim 22x40,
+  athletic 28x44, heavy 34x48) are noticeably smaller than the new 32-
+  42px-wide / 64-72px-tall standard. Not resized; these are the
+  currently-approved placeholder proportions.
+* `game_world.gd`'s hand-placed platforms (widths 400/600/700, at height
+  32) aren't exact multiples of the 32px tile size on the horizontal
+  axis, so they don't land flush on tile-grid boundaries. Cosmetic only
+  -- collision/gameplay is unaffected -- but worth aligning to 32px
+  multiples whenever platform layout is next touched.
+
+None of the above were changed in this pass; resizing real gameplay
+bodies or re-zooming the real camera to match these new standards is a
+separate decision for whenever actual character art is ready to drop in.
+
+**Visual scale test scene** (`scenes/visual_scale_test.tscn` /
+`scripts/world/visual_scale_test.gd`): a standalone calibration scene,
+not `run/main_scene` and not wired into real gameplay -- run it directly
+via `godot --path . scenes/visual_scale_test.tscn` (or F6 in the editor).
+Built entirely in code, same pattern as `debug_browser.gd`. Contains:
+male/female placeholder characters sharing one foot-anchor-at-origin
+convention; live H-key toggle between 64px and 72px with no scene
+reload; a 32x32 tile grid across the whole playable span for scale
+calibration; a ground strip plus two elevated platforms at different
+heights, all sized in whole tiles; three environmental props (tree/rock/
+sign) at differing scales; four placeholder enemies from "weak" (28x40)
+up through a large boss (140x220); movement, gravity, and jumping on the
+controlled character (Tab switches control between the two); a
+translucent 96x96 frame outline + foot-anchor marker drawn over each
+character, showing the proposed animation-frame overhead at a glance;
+configurable camera zoom (-/= adjust, R reset); resolution switching
+(keys 1-4 cycle 1280x720/1920x1080/2560x1440/3840x2160) plus F
+(fullscreen) and B (borderless); and a basic placeholder HUD (resolution/
+zoom/height/control readout, a static HP bar) on its own `CanvasLayer`.
+
+**64px vs 72px comparison screenshots** were captured at both 1280x720
+and 1920x1080 confirming: both heights render crisply with nearest-
+neighbor filtering at both resolutions (no smoothing/shimmer); a 72px
+character reads as a hair over two 32px tiles tall, 64px as almost
+exactly two tiles; the width formula `round(height * 0.5)` keeps both
+within the proposed 32-42px width band (36px at 72px height, 32px at
+64px height).
+
+**Sprite/animation spec for the art pipeline (ChatGPT handoff):**
+* **Canvas:** every animation frame is drawn on a 96x96 transparent
+  (RGBA) tile, regardless of character height (72px or 64px) -- the
+  extra margin is overhead for weapon swings, capes, and vertical
+  motion so frames never clip.
+* **Foot anchor:** the character's feet sit 8px up from the bottom edge
+  of the 96x96 frame (`FRAME_FOOT_MARGIN` in the test scene), leaving an
+  8px margin below the feet for a shadow or ground-overlap. The
+  anchor point itself (where the sprite's origin/pivot should be) is
+  horizontally centered in the frame, at that 8px-above-bottom line.
+* **Character proportions:** ~32-42px wide, 64px or 72px tall, at the
+  canvas's native pixel scale (no scaling-to-fit expected from the art
+  itself -- the engine applies camera zoom, not the sprite).
+* **Equipment attachment:** 10 visible layers drawn in the order listed
+  above (Head through Off-hand equipment); each equipped layer should
+  align to the same 96x96 frame and foot anchor as the base body so
+  layers composite without per-item offset tables. Rings/necklaces are
+  never drawn.
+* **Animation sheets:** one sheet per animation state per weapon-type
+  family (per Suggested Godot Implementation's modular-layer approach --
+  weapon swing animations belong to the weapon *type*, reused across
+  every class that can wield it, not duplicated per class). Default
+  playback rate 12-15 FPS. Required states per the existing animation-
+  set note under Presentation & Art: idle, run, jump, attack (per weapon
+  type), hurt, death, knockback reaction.
+* **Transparency/filtering:** RGBA with a fully transparent background;
+  art should be produced at native pixel resolution with hard pixel
+  edges (no anti-aliased edges) since the engine applies nearest-
+  neighbor filtering -- soft/AA edges from the art generator will look
+  blurred rather than crisp once scaled.
+
+**Technical concerns before finalizing the asset production pipeline:**
+* The three conflicts in the audit above (camera zoom, body sizes,
+  platform tile alignment) are unresolved by design -- they need an
+  explicit decision (migrate existing gameplay to the new standard, or
+  keep the new standard test-scene-only) before real character art
+  actually gets dropped into `game_world.gd`, not before this handoff's
+  own deliverables are satisfied.
+* `canvas_items` stretch mode with `integer` scale mode means the window
+  can only scale to whole-number multiples of some base presentation;
+  at unusual window sizes this can letterbox more aggressively than
+  `fractional` scaling would. Worth revisiting once real art makes
+  letterboxing behavior visible rather than just placeholder rectangles.
+* The 96x96 frame overhead (vs. a 64-72px character) means roughly a
+  third to half of every frame's canvas is transparent padding -- fine
+  for consistency and avoiding clipping, but worth the art generator
+  knowing up front so it doesn't try to fill the whole canvas with the
+  character.
+* This handoff's own resolution/sprite numbers are explicitly provisional
+  ("initial testing standards until we approve the visual results") --
+  the real validation step is generating one actual ChatGPT character
+  sheet against this spec and checking it against the test scene's
+  frame/foot-anchor overlay before committing to a full asset pipeline.
+
 ## Suggested Godot Implementation (handoff notes, not new design)
 
 These are the incoming spec's own suggestions for how this should
@@ -1712,3 +1885,15 @@ this writing -- each item below is its own planned phase:
   `data/monsters.json`'s hand-authored stats were never derived from (or
   checked against) the approved TTK/mitigation-percentage targets, and
   no separate reference-stat generator exists.
+
+The 2026-12-04 Rendering, Camera & Sprite Standards handoff is
+consolidated above (see Rendering, Camera & Sprite Standards) and its own
+pipeline deliverables (project settings, calibration scene, screenshots,
+sprite spec) are done, but it is **not** reconciled against real
+gameplay: `game_world.gd`'s camera is still `zoom = Vector2(1.3, 1.3)`
+(not the new 1x default), and real character/enemy body sizes
+(`CombatBody2D.DEFAULT_BODY_SIZE` and `data/appearance.json`'s body
+types) are still smaller than the new 32-42px/64-72px standard. Neither
+is a bug -- both are deliberately left alone until real character art
+exists and the project owner decides whether to migrate existing
+gameplay to the new standard or keep it test-scene-only.
