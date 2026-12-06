@@ -1671,8 +1671,8 @@ than assuming the doc and code already agree:
 * ~~The raw-damage/defense-mitigation formula is still the old flat
   `power` coefficient.~~ **Done.** `CombatMath.resolve_damage()` now
   implements `raw_damage = relevant_attack * coefficient`, `passive_DR =
-  min(0.80, defense / (defense + K(attacker_level)))` (K is an explicit
-  placeholder per DESIGN.md's own "exact function is TBD"), a crit roll
+  min(0.80, defense / (defense + K(attacker_level)))` (K(L) is now the
+  approved, locked `30 + 4*L + 0.12*L^2` -- see Phase 18 below), a crit roll
   against `Combatant.crit_chance()` (base 5% + gear/talent bonus) that
   multiplies by `crit_multiplier()` (base 1.50x + bonus), and a minimum
   of 1 damage. `resolve_heal()` is `MATK * healing_coefficient` with no
@@ -1713,8 +1713,9 @@ than assuming the doc and code already agree:
   enemy AI targeting toward the taunter and Fear forcing movement away
   from the source both need a combat body to expose itself as a
   status's source, which the current source-key/snapshot design doesn't
-  carry; exact Blind miss chance is a placeholder (50%) like the
-  mitigation K; no status icon/duration/stack UI exists; elite/boss
+  carry; exact Blind miss chance is still a placeholder (50%, unlike
+  the mitigation K, which is now locked -- see Phase 18 below); no
+  status icon/duration/stack UI exists; elite/boss
   resistance and immunity lists plus any diminishing-returns formula are
   still TBD per the table's own notes.
 * ~~No knockback/stagger, no block/dodge/parry~~ **Done, with real
@@ -1995,11 +1996,30 @@ this writing -- each item below is its own planned phase:
   in-game would gate on it yet (no crafting screen exists, unlike how
   RespecZone2D was built alongside TalentScreen's actual gating); build
   it alongside whichever phase adds a real crafting UI.
-* **Enemy balance.** `CombatMath._mitigation_k()` is still the old
-  `40 + 8*level` placeholder, not the approved `30 + 4*L + 0.12*L*L`;
-  `data/monsters.json`'s hand-authored stats were never derived from (or
-  checked against) the approved TTK/mitigation-percentage targets, and
-  no separate reference-stat generator exists.
+* ~~Enemy balance (defense formula + TTK reference).~~ **Partially done
+  (Phase 18).** `CombatMath.mitigation_k()` (promoted from the private
+  `_mitigation_k()` -- it's no longer purely internal, see below) now
+  uses the approved, locked `K(L) = 30 + 4*L + 0.12*L^2`, replacing the
+  old `40 + 8*level` placeholder; both runtime call sites and the test
+  suite's own independent formula check were updated with it. A new
+  `EnemyBalanceGenerator` is the "separate generator step, kept apart
+  from the runtime damage resolver" DESIGN.md calls for --
+  `defense_for_category()`/`defense_for_target_mitigation()` implement
+  `D = K(enemy_level) * r / (1 - r)` exactly against the approved
+  category D/K table, and `raw_hit_for_fraction()`/
+  `attack_stat_for_raw_hit()` implement the `H*f/(1-r)` then `raw/c`
+  attack-stat derivation. **Not done:** actually (re)generating or
+  checking `data/monsters.json`'s hand-authored stats against these
+  targets -- the health-reference `H` ("expected post-mitigation party
+  DPS x target TTK") needs a real player weapon/armor-derived DPS
+  figure, and that's exactly what Phase 16 documented as blocked (the
+  missing per-weapon-category power factor and armor's "full budget"
+  magnitude). Existing monster defense values weren't touched, but note
+  their *effective* mitigation percentage has implicitly shifted now
+  that `mitigation_k()`'s formula changed underneath them -- that's the
+  intended effect of locking in the new approved curve, not a
+  regression to chase per-monster; re-deriving them properly waits on
+  Phase 16's own gap.
 
 The 2026-12-04 Rendering, Camera & Sprite Standards handoff is
 consolidated above (see Rendering, Camera & Sprite Standards) and its own

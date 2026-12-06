@@ -368,12 +368,12 @@ func test_max_hp_bonus_node_adds_on_top_of_leveled_hp() -> void:
 
 # ---------------------------------------------------------------- CombatMath
 
-## passive_DR's K is an explicit DESIGN.md placeholder (see CombatMath's
-## _mitigation_k() comment) -- duplicated literally here, rather than
+## passive_DR's K is now approved and locked (see CombatMath's
+## mitigation_k() comment) -- duplicated literally here, rather than
 ## calling the production helper, so this test still catches an
 ## accidental change to the formula's shape or constants.
 func _expected_mitigation_k(attacker_level: int) -> float:
-	return 40.0 + float(attacker_level) * 8.0
+	return 30.0 + float(attacker_level) * 4.0 + 0.12 * float(attacker_level) * float(attacker_level)
 
 
 func test_resolve_damage_matches_the_power_and_defense_mitigation_formula() -> void:
@@ -416,6 +416,39 @@ func test_passive_mitigation_formula_caps_at_80_percent() -> void:
 	var enormous_defense := 1_000_000_000.0
 	var passive_dr: float = minf(0.80, enormous_defense / (enormous_defense + _expected_mitigation_k(50)))
 	check(is_equal_approx(passive_dr, 0.80), "an absurdly high defense still only mitigates 80%, never more")
+
+
+func test_mitigation_k_matches_the_approved_locked_formula() -> void:
+	check(is_equal_approx(CombatMath.mitigation_k(1), 34.12), "K(1) = 30 + 4 + 0.12 = 34.12")
+	check(is_equal_approx(CombatMath.mitigation_k(10), 82.0), "K(10) = 30 + 40 + 12 = 82")
+	check(is_equal_approx(CombatMath.mitigation_k(50), 530.0), "K(50) = 30 + 200 + 300 = 530")
+	check(is_equal_approx(CombatMath.mitigation_k(100), 1630.0), "K(100) = 30 + 400 + 1200 = 1630, matching the approved reference table")
+	var k := CombatMath.mitigation_k(30)
+	check(is_equal_approx(k / (k + k), 0.5), "defense exactly equal to K(L) always yields exactly 50% mitigation")
+
+
+# ------------------------------------------------------- EnemyBalanceGenerator
+
+func test_enemy_balance_generator_defense_for_target_mitigation() -> void:
+	var k := CombatMath.mitigation_k(40)
+	check(is_equal_approx(EnemyBalanceGenerator.defense_for_target_mitigation(40, 0.5), k), "50% mitigation needs defense exactly equal to K(L)")
+	check(is_equal_approx(EnemyBalanceGenerator.defense_for_target_mitigation(40, 0.8), k * 4.0), "80% mitigation needs defense = K(L) x 4, matching the approved reference table's 'Defense for 80%' column")
+
+
+func test_enemy_balance_generator_defense_for_category_matches_the_approved_d_over_k_table() -> void:
+	var k := CombatMath.mitigation_k(60)
+	check(is_equal_approx(EnemyBalanceGenerator.defense_for_category("elite", 60), k * 0.25), "Elite's D/K is exactly 0.25 per the approved table")
+	check(is_equal_approx(EnemyBalanceGenerator.defense_for_category("standard_boss", 60), k * 0.4286), "Standard boss's D/K is 0.4286")
+	check(EnemyBalanceGenerator.defense_for_category("weak", 1) < EnemyBalanceGenerator.defense_for_category("endgame_boss", 1), "a weak enemy's defense sits far below an endgame boss's at the same level")
+
+
+func test_enemy_balance_generator_derives_an_attack_stat_from_a_ttk_hit_fraction() -> void:
+	# DESIGN.md's worked shape: raw = H*f/(1-r), attack_stat = raw/c.
+	var raw := EnemyBalanceGenerator.raw_hit_for_fraction(1000.0, 0.05, 0.0)
+	check(is_equal_approx(raw, 50.0), "a 5% hit on 1000 reference HP with no mitigation in the way is a flat 50 raw damage")
+	var raw_mitigated := EnemyBalanceGenerator.raw_hit_for_fraction(1000.0, 0.05, 0.5)
+	check(is_equal_approx(raw_mitigated, 100.0), "the same 5% target hit needs double the raw damage once 50% mitigation is accounted for")
+	check(is_equal_approx(EnemyBalanceGenerator.attack_stat_for_raw_hit(100.0, 2.0), 50.0), "a 200% coefficient ability needs only half its raw target as the enemy's attack stat")
 
 
 func test_crit_chance_and_multiplier_read_base_values_plus_stat_bonus() -> void:

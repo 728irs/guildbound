@@ -7,13 +7,16 @@ extends RefCounted
 ## "attacker used this skill on defender" into a number.
 
 ## Diminishing-returns constant in DESIGN.md's `passive_DR = min(0.80,
-## defense / (defense + K(attacker_level)))` -- the design doc is explicit
-## that "K must be positive and level-scaled; the exact function is TBD"
-## (its own K=500 example is illustrative only, not a value to build
-## against). This linear-in-level placeholder just keeps mitigation sane
-## at both low and high levels until real balancing replaces it.
-static func _mitigation_k(attacker_level: int) -> float:
-	return 40.0 + float(attacker_level) * 8.0
+## defense / (defense + K(attacker_level)))`. **Approved and locked**
+## (2026-12-04 Progression & Balance Handoff V1.1): `K(L) = 30 + 4*L +
+## 0.12*L^2`, using the *attacker's* level -- defense equal to `K(L)`
+## yields exactly 50% mitigation. Superseded the earlier `40 + 8*level`
+## placeholder (and the design doc's own now-obsolete K=500 illustrative
+## example). Public (not `_`-prefixed) because EnemyBalanceGenerator's
+## "separate generator step, kept apart from the runtime damage
+## resolver" also needs it, per DESIGN.md's Enemy balance targets.
+static func mitigation_k(attacker_level: int) -> float:
+	return 30.0 + float(attacker_level) * 4.0 + 0.12 * float(attacker_level) * float(attacker_level)
 
 
 ## DESIGN.md's Experience and Leveling: the monster-level-vs-party-level
@@ -83,7 +86,7 @@ static func resolve_damage(attacker: Combatant, skill: Dictionary, defender: Com
 	var atk: int = attacker.stat("mag" if is_magic else "atk")
 	var defense: int = defender.stat("mdf" if is_magic else "def")
 	var raw: float = atk * float(skill.get("power", 1.0))
-	var passive_dr: float = minf(0.80, float(defense) / (float(defense) + _mitigation_k(attacker.level)))
+	var passive_dr: float = minf(0.80, float(defense) / (float(defense) + mitigation_k(attacker.level)))
 	var mitigated: float = raw * (1.0 - passive_dr)
 	var crit_chance: float = clampf(attacker.crit_chance() + defender.status_magnitude("exposed") / 100.0, 0.0, 1.0)
 	if randf() < crit_chance:
@@ -133,7 +136,7 @@ static func resolve_dot_tick(source_atk: int, source_mag: int, source_level: int
 	var atk: int = source_mag if is_magical else source_atk
 	var defense: int = defender.stat("mdf" if is_magical else "def")
 	var raw: float = atk * power
-	var passive_dr: float = minf(0.80, float(defense) / (float(defense) + _mitigation_k(source_level)))
+	var passive_dr: float = minf(0.80, float(defense) / (float(defense) + mitigation_k(source_level)))
 	var mitigated: float = raw * (1.0 - passive_dr)
 	var crit_chance: float = clampf(source_crit_chance + defender.status_magnitude("exposed") / 100.0, 0.0, 1.0)
 	if randf() < crit_chance:
