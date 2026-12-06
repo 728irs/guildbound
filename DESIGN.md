@@ -1867,10 +1867,19 @@ this writing -- each item below is its own planned phase:
   than saying "not charged yet." Gold *income* remains undesigned --
   nothing in the game currently awards any -- so this is purely the
   spending side of the economy.
-* **15 named, saved talent loadouts per character.** No saved-loadout
-  storage/UI exists at all yet; activating one is specified to cost the
-  same switching fee as a full respec (now implemented) and require the
-  same town NPC.
+* ~~15 named, saved talent loadouts per character.~~ **Done (Phase 13).**
+  `Combatant.loadouts` holds up to `MAX_LOADOUTS` (15) saved builds
+  (class/path/full allocation), with save_loadout()/rename_loadout()/
+  duplicate_loadout()/delete_loadout()/find_loadout_index() (case-
+  insensitive, per the handoff) all free and unrestricted, matching
+  respec() itself. `activate_loadout()` replays every stored point
+  through the normal spend_point() path rather than writing `allocated`
+  directly, so it "must still validate point budgets and prerequisites
+  like any other respec" instead of bypassing that validation; any point
+  that's no longer legally spendable (e.g. the data changed since the
+  save) is simply left unspent. `TalentScreen`'s new Loadouts tab gates
+  *activating* one behind the same town/gold-switching-fee check as a
+  full respec, exactly as specified; everything else works anywhere.
 * ~~XP/leveling curve.~~ **Done (Phase 10).** `Combatant._xp_to_reach()`
   now implements the approved milestone table (`_XP_MILESTONES`), with
   `_xp_to_next()` linearly interpolating between milestones for levels

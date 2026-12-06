@@ -19,6 +19,16 @@ var xp: int = 0
 var archetype_id: String = ""
 var allocated: Dictionary = {}      # tier -> {node_id -> rank}
 
+## 15 named, saved talent loadouts (DESIGN.md's Progression & Balance
+## Handoff V1.1) -- each a full build snapshot: {"name", "class_id",
+## "archetype_id", "allocated"}. View/save/rename/duplicate/delete are all
+## free; only activate_loadout() changes the live build, and (like
+## respec()) carries no gold/town gating itself -- that's charged and
+## checked by the caller (TalentScreen), the same switching fee as a full
+## respec. See save_loadout()/activate_loadout().
+var loadouts: Array = []
+const MAX_LOADOUTS := 15
+
 var current_hp: int = 0
 var current_mp: int = 0
 var _cooldowns: Dictionary = {}     # skill_id -> seconds remaining
@@ -148,6 +158,7 @@ func to_save_dict() -> Dictionary:
 		"xp": xp,
 		"archetype_id": archetype_id,
 		"allocated": allocated,
+		"loadouts": loadouts,
 		"current_hp": current_hp,
 		"current_mp": current_mp,
 		"equipped": equipped,
@@ -166,6 +177,7 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.xp = int(d["xp"])
 	c.archetype_id = d.get("archetype_id", "")
 	c.allocated = d.get("allocated", {})
+	c.loadouts = d.get("loadouts", [])
 	c.equipped = d.get("equipped", {})
 	c.hair_id = d.get("hair_id", GameDB.hair_styles()[0]["id"])
 	c.eye_id = d.get("eye_id", GameDB.eye_styles()[0]["id"])
@@ -1007,3 +1019,114 @@ func respec(new_class_id: String = "") -> void:
 	archetype_id = ""
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())
+
+
+# --------------------------------------------------------- Talent loadouts
+
+## Case-insensitive, per DESIGN.md's "search is case-insensitive" --
+## returns -1 if no loadout has this name.
+func find_loadout_index(name: String) -> int:
+	var lower := name.to_lower()
+	for i in loadouts.size():
+		if String(loadouts[i]["name"]).to_lower() == lower:
+			return i
+	return -1
+
+
+## Saves the current build (class/path/every tier's allocation) under
+## `name`. Free and available anywhere -- no gold/town gating, same as
+## respec() itself; that only applies to *activating* one. Fails if the
+## name is blank, if it already exists and `overwrite` is false, or if
+## this would be a 16th loadout (the approved cap is 15 per character).
+func save_loadout(name: String, overwrite: bool = false) -> bool:
+	var trimmed := name.strip_edges()
+	if trimmed == "":
+		return false
+	var snapshot := {
+		"name": trimmed,
+		"class_id": class_id,
+		"archetype_id": archetype_id,
+		"allocated": allocated.duplicate(true),
+	}
+	var existing := find_loadout_index(trimmed)
+	if existing != -1:
+		if not overwrite:
+			return false
+		loadouts[existing] = snapshot
+		return true
+	if loadouts.size() >= MAX_LOADOUTS:
+		return false
+	loadouts.append(snapshot)
+	return true
+
+
+func rename_loadout(old_name: String, new_name: String) -> bool:
+	var trimmed := new_name.strip_edges()
+	if trimmed == "":
+		return false
+	var i := find_loadout_index(old_name)
+	if i == -1:
+		return false
+	var clash := find_loadout_index(trimmed)
+	if clash != -1 and clash != i:
+		return false
+	loadouts[i]["name"] = trimmed
+	return true
+
+
+## Copies `name` under `new_name`, subject to the same cap/blank/clash
+## rules as save_loadout().
+func duplicate_loadout(name: String, new_name: String) -> bool:
+	var trimmed := new_name.strip_edges()
+	if trimmed == "" or loadouts.size() >= MAX_LOADOUTS:
+		return false
+	var i := find_loadout_index(name)
+	if i == -1 or find_loadout_index(trimmed) != -1:
+		return false
+	var copy: Dictionary = loadouts[i].duplicate(true)
+	copy["name"] = trimmed
+	loadouts.append(copy)
+	return true
+
+
+func delete_loadout(name: String) -> bool:
+	var i := find_loadout_index(name)
+	if i == -1:
+		return false
+	loadouts.remove_at(i)
+	return true
+
+
+## Makes `name` the live build -- same mechanical effect as respec(), just
+## rebuilding toward a saved target instead of an empty one. No gold/town
+## gating here either (see TalentScreen, which charges the same switching
+## fee as a full respec and requires the same NPC before calling this).
+## Replays every stored point through the normal spend_point() path rather
+## than writing `allocated` directly, so it "must still validate point
+## budgets and prerequisites like any other respec" -- DESIGN.md's own
+## wording -- instead of being a way around that validation. Any point
+## that can no longer legally be spent (data changed since the save, e.g.)
+## is simply left unspent rather than failing the whole activation.
+func activate_loadout(name: String) -> bool:
+	var i := find_loadout_index(name)
+	if i == -1:
+		return false
+	var loadout: Dictionary = loadouts[i]
+	var target_archetype: String = loadout.get("archetype_id", "")
+	var target_allocated: Dictionary = loadout.get("allocated", {})
+	respec(loadout["class_id"])
+	for tier in TREE_TIERS_WITH_ALLOCATIONS:
+		var target: Dictionary = target_allocated.get(tier, {})
+		if target.is_empty():
+			continue
+		var progress := true
+		while progress:
+			progress = false
+			for node_id in target:
+				var want: int = int(target[node_id])
+				while node_rank(tier, node_id) < want:
+					var branch_id := target_archetype if (tier == "archetype" and archetype_id == "") else ""
+					if not spend_point(tier, node_id, branch_id):
+						break
+					progress = true
+	return true

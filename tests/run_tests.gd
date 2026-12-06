@@ -285,6 +285,73 @@ func test_respec_clears_everything_and_can_change_class() -> void:
 	check(w.level == GameDB.level_cap(), "level is untouched by a respec")
 
 
+func test_loadout_save_and_activate_round_trips_the_full_build() -> void:
+	var w := Combatant.from_class("warrior", GameDB.level_cap())
+	w.spend_point("base", "vanguard_strike")
+	w.spend_point("archetype", "weapon_flurry", "fighter")
+	w.spend_point("specialization", "weaponmasters_edge")
+	w.spend_point("mastery", "battlemasters_reckoning")
+	check(w.save_loadout("Fighter Build"), "a fresh name saves fine")
+	check(not w.save_loadout("Fighter Build"), "saving the same name again without overwrite fails")
+	check(w.save_loadout("fighter build", true), "case-insensitive match lets overwrite succeed")
+
+	w.respec("mage")
+	check(w.class_id == "mage", "respec moved us off warrior entirely")
+
+	check(w.activate_loadout("FIGHTER BUILD"), "activation finds the loadout case-insensitively")
+	check(w.class_id == "warrior" and w.archetype_id == "fighter", "activation restores class and path")
+	check(w.node_rank("base", "vanguard_strike") == 1, "base tier rank restored")
+	check(w.node_rank("archetype", "weapon_flurry") == 1, "archetype tier rank restored")
+	check(w.learned_skills().has("weaponmasters_edge"), "specialization skill restored")
+	check(w.learned_skills().has("battlemasters_reckoning"), "mastery skill restored")
+
+
+func test_loadout_management_rename_duplicate_delete() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.save_loadout("Alpha")
+	check(not w.rename_loadout("Alpha", ""), "can't rename to a blank name")
+	check(w.rename_loadout("Alpha", "Beta"), "rename succeeds")
+	check(w.find_loadout_index("alpha") == -1, "old name is gone (case-insensitive check)")
+	check(w.find_loadout_index("BETA") != -1, "new name is found case-insensitively")
+
+	check(w.duplicate_loadout("Beta", "Gamma"), "duplicate succeeds under a new name")
+	check(not w.duplicate_loadout("Beta", "gamma"), "duplicate refuses a case-insensitive clash")
+	check(w.loadouts.size() == 2, "two distinct loadouts now exist")
+
+	check(w.delete_loadout("GAMMA"), "delete is case-insensitive too")
+	check(w.loadouts.size() == 1, "one loadout remains")
+	check(not w.delete_loadout("nope"), "deleting a name that doesn't exist fails")
+
+
+func test_loadout_cap_is_fifteen_per_character() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	for i in Combatant.MAX_LOADOUTS:
+		check(w.save_loadout("Build %d" % i), "loadout %d saves under the cap" % i)
+	check(not w.save_loadout("One Too Many"), "the 16th distinct loadout is refused")
+	check(w.save_loadout("Build 0", true), "overwriting an existing one at the cap still works")
+
+
+func test_loadout_activation_leaves_now_illegal_points_unspent() -> void:
+	var w := Combatant.from_class("warrior", GameDB.level_cap())
+	w.spend_point("base", "vanguard_strike")
+	w.spend_point("archetype", "weapon_flurry", "fighter")
+	w.spend_point("specialization", "weaponmasters_edge")
+	w.save_loadout("High Level Build")
+	w.respec()
+	w.level = GameDB.archetype_unlock_level() - 1   # now too low to ever have picked a path
+	check(w.activate_loadout("High Level Build"), "activation still succeeds overall")
+	check(w.archetype_id == "", "the archetype pick couldn't legally be replayed at this level, so it's simply skipped")
+	check(w.node_rank("base", "vanguard_strike") == 1, "the base-tier point, still legal at this level, was restored")
+
+
+func test_party_loadouts_round_trip_through_save_dict() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.save_loadout("Saved Build")
+	var loaded := Combatant.from_save_dict(w.to_save_dict())
+	check(loaded.loadouts.size() == 1, "the saved loadout survives the round trip")
+	check(loaded.find_loadout_index("saved build") != -1, "its name is found case-insensitively after loading")
+
+
 func test_stat_bonus_nodes_actually_affect_derived_stats() -> void:
 	var w := Combatant.from_class("warrior", 1)
 	var def_before := w.stat("def")

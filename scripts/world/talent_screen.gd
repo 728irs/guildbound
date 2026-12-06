@@ -9,7 +9,10 @@ extends CanvasLayer
 ## anywhere; a full respec is gated to standing inside one of `town_zones`
 ## -- DESIGN.md's "respec only at select locations, like towns" -- and
 ## costs the approved switching fee (GameDB.respec_cost()), charged
-## against the shared `party` wallet.
+## against the shared `party` wallet. The Loadouts tab manages
+## Combatant.loadouts (view/save/rename/duplicate/delete are all free and
+## work anywhere; only *activating* one is gated/charged the same way as
+## a full respec).
 
 var combatant: Combatant
 var body: CombatBody2D
@@ -25,6 +28,11 @@ var _respec_option: OptionButton
 var _respec_button: Button
 var _respec_cost_label: Label
 var _respec_class_ids: Array = []
+
+var _loadout_list: ItemList
+var _loadout_name_edit: LineEdit
+var _loadout_status_label: Label
+var _activate_loadout_button: Button
 
 
 func _ready() -> void:
@@ -67,6 +75,7 @@ func _ready() -> void:
 		scroll.add_child(content)
 		_tier_tabs.add_child(scroll)
 		_tier_containers[tier] = content
+	_tier_tabs.add_child(_build_loadouts_tab())
 
 	var footer := HBoxContainer.new()
 	root.add_child(footer)
@@ -132,6 +141,7 @@ func refresh() -> void:
 	for tier in GameDB.TREE_TIERS:
 		_populate_tier(tier)
 	_populate_respec()
+	_populate_loadouts()
 
 
 func _populate_tier(tier: String) -> void:
@@ -340,3 +350,168 @@ func _is_in_town() -> bool:
 		if is_instance_valid(zone) and zone.get_overlapping_bodies().has(body):
 			return true
 	return false
+
+
+# --------------------------------------------------------- Talent loadouts
+## DESIGN.md's "15 named, saved talent loadouts per character... search is
+## case-insensitive... view/save/rename/duplicate/overwrite/delete are all
+## free and available anywhere -- it's specifically activating a different
+## loadout... that costs the switching fee above and requires the NPC."
+
+func _build_loadouts_tab() -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Loadouts"
+	var content := VBoxContainer.new()
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(content)
+
+	_loadout_list = ItemList.new()
+	_loadout_list.custom_minimum_size = Vector2(0, 220)
+	_loadout_list.item_selected.connect(func(_i): _populate_loadouts())
+	content.add_child(_loadout_list)
+
+	var name_row := HBoxContainer.new()
+	content.add_child(name_row)
+	var name_label := Label.new()
+	name_label.text = "Name:"
+	name_row.add_child(name_label)
+	_loadout_name_edit = LineEdit.new()
+	_loadout_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_row.add_child(_loadout_name_edit)
+
+	var action_row := HBoxContainer.new()
+	content.add_child(action_row)
+
+	var save_btn := Button.new()
+	save_btn.text = "Save as new"
+	save_btn.pressed.connect(_on_save_loadout_pressed)
+	action_row.add_child(save_btn)
+
+	var overwrite_btn := Button.new()
+	overwrite_btn.text = "Overwrite selected"
+	overwrite_btn.pressed.connect(_on_overwrite_loadout_pressed)
+	action_row.add_child(overwrite_btn)
+
+	var rename_btn := Button.new()
+	rename_btn.text = "Rename selected"
+	rename_btn.pressed.connect(_on_rename_loadout_pressed)
+	action_row.add_child(rename_btn)
+
+	var duplicate_btn := Button.new()
+	duplicate_btn.text = "Duplicate selected"
+	duplicate_btn.pressed.connect(_on_duplicate_loadout_pressed)
+	action_row.add_child(duplicate_btn)
+
+	var delete_btn := Button.new()
+	delete_btn.text = "Delete selected"
+	delete_btn.pressed.connect(_on_delete_loadout_pressed)
+	action_row.add_child(delete_btn)
+
+	var activate_row := HBoxContainer.new()
+	content.add_child(activate_row)
+	_activate_loadout_button = Button.new()
+	_activate_loadout_button.text = "Activate selected"
+	_activate_loadout_button.pressed.connect(_on_activate_loadout_pressed)
+	activate_row.add_child(_activate_loadout_button)
+	_loadout_status_label = Label.new()
+	activate_row.add_child(_loadout_status_label)
+
+	return scroll
+
+
+func _selected_loadout_name() -> String:
+	var selected := _loadout_list.get_selected_items()
+	if selected.is_empty():
+		return ""
+	return _loadout_list.get_item_text(selected[0])
+
+
+func _populate_loadouts() -> void:
+	## Compared against the raw stored name below, not the displayed label
+	## (which has a " (Class)" suffix appended) -- see _raw_selected_loadout_name().
+	var keep_selected := _raw_selected_loadout_name()
+	_loadout_list.clear()
+	for loadout in combatant.loadouts:
+		_loadout_list.add_item("%s (%s)" % [loadout["name"], GameDB.class_def(loadout["class_id"])["name"]])
+	for i in combatant.loadouts.size():
+		if String(combatant.loadouts[i]["name"]) == keep_selected:
+			_loadout_list.select(i)
+			break
+
+	var in_town := _is_in_town()
+	var selected_raw := _raw_selected_loadout_name()
+	if selected_raw == "":
+		_activate_loadout_button.disabled = true
+		_loadout_status_label.text = "%d / %d loadouts saved" % [combatant.loadouts.size(), Combatant.MAX_LOADOUTS]
+		return
+
+	var cost := combatant.respec_cost()
+	var affordable := party != null and party.gold >= cost
+	_activate_loadout_button.disabled = not (in_town and affordable)
+	if not in_town:
+		_loadout_status_label.text = "Activating is only available in town."
+	elif not affordable:
+		_loadout_status_label.text = "Cost: %d gold (party has %d) -- not enough gold" % [cost, party.gold if party != null else 0]
+	else:
+		_loadout_status_label.text = "Cost: %d gold (party has %d)" % [cost, party.gold]
+
+
+## The ItemList label includes the display class name (see
+## _populate_loadouts()); the actual loadout name is a prefix up to the
+## first " (" -- matches the format built above exactly.
+func _raw_selected_loadout_name() -> String:
+	var label := _selected_loadout_name()
+	if label == "":
+		return ""
+	var paren := label.rfind(" (")
+	return label.substr(0, paren) if paren != -1 else label
+
+
+func _on_save_loadout_pressed() -> void:
+	if combatant.save_loadout(_loadout_name_edit.text):
+		_loadout_name_edit.text = ""
+	_populate_loadouts()
+
+
+func _on_overwrite_loadout_pressed() -> void:
+	var target := _raw_selected_loadout_name()
+	if target != "":
+		combatant.save_loadout(target, true)
+	_populate_loadouts()
+
+
+func _on_rename_loadout_pressed() -> void:
+	var target := _raw_selected_loadout_name()
+	if target != "" and combatant.rename_loadout(target, _loadout_name_edit.text):
+		_loadout_name_edit.text = ""
+	_populate_loadouts()
+
+
+func _on_duplicate_loadout_pressed() -> void:
+	var target := _raw_selected_loadout_name()
+	if target != "" and combatant.duplicate_loadout(target, _loadout_name_edit.text):
+		_loadout_name_edit.text = ""
+	_populate_loadouts()
+
+
+func _on_delete_loadout_pressed() -> void:
+	var target := _raw_selected_loadout_name()
+	if target != "":
+		combatant.delete_loadout(target)
+	_populate_loadouts()
+
+
+## Gated exactly like a full respec (_on_respec_pressed()) -- same town
+## requirement, same switching fee charged against the shared party
+## wallet -- since DESIGN.md calls out loadout activation as costing
+## "the same switching fee as a full respec and requir[ing] the same
+## town NPC."
+func _on_activate_loadout_pressed() -> void:
+	var target := _raw_selected_loadout_name()
+	if target == "" or not _is_in_town() or party == null:
+		return
+	var cost := combatant.respec_cost()
+	if not party.spend_gold(cost):
+		return
+	combatant.activate_loadout(target)
+	refresh()
