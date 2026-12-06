@@ -1401,6 +1401,94 @@ within the proposed 32-42px width band (36px at 72px height, 32px at
   sheet against this spec and checking it against the test scene's
   frame/foot-anchor overlay before committing to a full asset pipeline.
 
+**2026-12-06 Base Character Art Integration (preparation only -- no real
+gameplay changed).** ChatGPT has begun production of male and female
+character sprites. This pass prepares the project to receive that art;
+it does **not** touch `game_world.gd`'s real camera zoom, `CombatBody2D`
+collision sizing, `data/appearance.json`, or any combat mechanic --
+those three conflicts from the 2026-12-04 audit above remain open and
+unchanged pending explicit approval of rendered character tests, per
+the project owner's instruction.
+
+* **Asset convention** (`assets/characters/README.md`): base layers
+  (body, face, eyes, hair_front, hair_back, clothing_default) live under
+  `assets/characters/<male|female>/<64|72>/<layer>/<variant>/`, defaulting
+  to a `default` variant folder. Equipment layers live under
+  `assets/characters/equipment/<slot>/<item_id_or_weapon_category>/<height>/`
+  and are shared across genders by default (one art pass, not a 2x
+  gendered duplicate), with an optional `_female`/`_male` suffix folder
+  as a precedence override when a slot genuinely needs gendered art.
+  Weapon slots (`main_hand`/`off_hand`) are keyed by weapon *category*,
+  matching the existing "swing animations belong to the weapon type, not
+  the class" rule above. Frames are named `<state>_<NN>.png` (states:
+  idle/run/jump/attack/hurt/death/knockback), with an optional
+  `<state>_<NN>_facing_left.png` for equipment that can't be mirrored
+  cleanly (see below). Placeholder directories for every combination
+  already exist in the repo (empty, `.gitkeep`-only) so ChatGPT's output
+  has an exact drop-in location per layer/gender/height.
+* **`CharacterVisual` component** (`scripts/world/character_visual.gd`,
+  `class_name CharacterVisual`, extends `Node2D`): a standalone,
+  reusable modular renderer -- one `Sprite2D` child per layer in the
+  locked draw order (hair_back, body, clothing_default, face, eyes, then
+  the 10 equipment layers, then hair_front on top), each offset so the
+  shared foot anchor lands at the approved (48, 88) point in the 96x96
+  frame (horizontally centered, 8px up from the bottom). `configure()`
+  takes gender, height (64/72), a per-base-layer variant dictionary, and
+  a per-equipment-slot visual-id dictionary, and can be called any time
+  (e.g. on gender/height toggle) without recreating the node. A single
+  shared elapsed-time clock drives every layer's frame index, so cross-
+  layer desync (one layer animating out of step with another) is
+  structurally impossible rather than something to avoid by convention.
+  `set_facing()` mirrors the whole node via `scale.x` by default; the two
+  asymmetric layers (`main_hand`, `off_hand`) instead check for a
+  dedicated `_facing_left` frame first and, if present, cancel the
+  parent mirror just for that layer so pre-drawn left-facing weapon art
+  isn't double-flipped. With no art on disk yet, every layer simply
+  renders nothing (null texture, zero frame count) rather than erroring
+  -- the component is safe to wire in immediately, before any real PNGs
+  exist. Frames are loaded via `Image.load()` + `ImageTexture.
+  create_from_image()` rather than `load()`/`ResourceLoader`, since raw
+  PNGs dropped into `res://` at runtime have no `.import` sidecar yet;
+  this means ChatGPT's output is picked up the moment it's saved into
+  the right folder, with no manual editor import step required.
+* **Visual calibration scene updated** (`scripts/world/
+  visual_scale_test.gd`): both placeholder characters now own a
+  `CharacterVisual` child, configured for male/female and the current
+  64/72 height toggle; the old flat-color placeholder box automatically
+  stops drawing the instant a real `body` texture is found, so no code
+  change will be needed when art actually lands. Three independently
+  toggleable debug overlays were added: **O** = 96x96 frame outline +
+  foot-anchor dot (previously always-on, now toggleable); **K** =
+  proportion/attachment guide (character-top line derived from the
+  approved height + foot-margin numbers, plus a vertical center line --
+  deliberately *not* inventing a per-item attachment-offset table, since
+  the spec above is explicit that layers share one foot anchor with no
+  per-item offsets); **L** = the real `CombatBody2D`-style collision
+  rect, drawn from the same size formula used in `game_world.gd`,
+  demonstrating that visual frame size and collision size are already
+  independent values in this component (collision is visibly smaller
+  than and decoupled from the 96x96 frame) without changing real
+  gameplay's current coupling of the two. **M** toggles the controlled
+  character's gender live. Resolution switching (keys 1-4, unchanged)
+  was re-verified at 720p and 1080p with the new overlays and
+  `CharacterVisual` wired in.
+* **Headless tests** (`tests/run_tests.gd`): new `CharacterVisual`
+  coverage -- draw order matches the approved layer list; every layer
+  renders nothing gracefully with zero art on disk; a real frame loads
+  once written; equipment correctly prefers a gendered override folder
+  over the shared one when both exist; asymmetric layers fall back to
+  geometric mirroring with no dedicated left art, and correctly switch
+  to dedicated left-facing art (cancelling the mirror) when it exists.
+  Full suite: 498 checks, 0 failed.
+* **Still open, deliberately deferred:** the 2026-12-04 audit's three
+  conflicts (real camera zoom 1.3x vs. the 1x standard; `CombatBody2D`/
+  `data/appearance.json` body sizes smaller than 64-72px; platform tile
+  alignment) are untouched. `CharacterVisual` is not yet wired into
+  `game_world.gd`'s real combat bodies -- that integration, and any
+  resulting resize of real collision/camera values, is a separate,
+  explicitly-gated decision for once rendered character art has been
+  reviewed and approved.
+
 ## Suggested Godot Implementation (handoff notes, not new design)
 
 These are the incoming spec's own suggestions for how this should

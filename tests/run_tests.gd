@@ -1415,3 +1415,115 @@ func test_battle_resurrection_is_cleric_exclusive() -> void:
 	var target := Combatant.from_class("warrior", 10)
 	target.current_hp = 0
 	check(not p.use_battle_resurrection(warrior_caster, target), "only a Cleric can cast Battle Resurrection")
+
+
+# ----------------------------------------------------------- CharacterVisual
+
+## Writes a throwaway 1x1 transparent PNG at a res:// path, creating any
+## missing parent directories -- stands in for a real art asset so
+## CharacterVisual's frame-discovery/loading path can be exercised end
+## to end without needing real character art yet.
+func _write_test_frame(res_path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(res_path.get_base_dir())
+	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	img.save_png(res_path)
+
+
+## Recursively deletes everything under `res_dir` (inclusive) -- cleans
+## up the throwaway directories _write_test_frame() created, same spirit
+## as the GameDB.items/.erase() synthetic-fixture pattern elsewhere in
+## this file, just on disk instead of in a Dictionary.
+func _rm_rf(res_dir: String) -> void:
+	var dir := DirAccess.open(res_dir)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry := dir.get_next()
+	while entry != "":
+		var child := res_dir + "/" + entry
+		if dir.current_is_dir():
+			_rm_rf(child)
+		else:
+			DirAccess.remove_absolute(child)
+		entry = dir.get_next()
+	dir.list_dir_end()
+	DirAccess.remove_absolute(res_dir)
+
+
+func test_character_visual_builds_every_layer_in_the_approved_draw_order() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("male", 72, {}, {})
+	check(cv.get_child_count() == CharacterVisual.LAYER_ORDER.size(), "one Sprite2D per layer, nothing extra")
+	for i in range(CharacterVisual.LAYER_ORDER.size()):
+		check(cv.get_child(i).name != "", "layer %d has a sprite" % i)
+	# Sibling order is draw order -- off_hand (index -2) must draw after
+	# body (near the start), matching DESIGN.md's equipment layer order.
+	var body_index := CharacterVisual.LAYER_ORDER.find("body")
+	var off_hand_index := CharacterVisual.LAYER_ORDER.find("off_hand")
+	check(off_hand_index > body_index, "off_hand draws on top of body, per the approved layer order")
+	cv.free()
+
+
+func test_character_visual_gracefully_draws_nothing_with_no_art_yet() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("female", 64, {}, {"main_hand": "_test_nonexistent_weapon"})
+	for layer in CharacterVisual.LAYER_ORDER:
+		check(cv.layer_texture(layer) == null, "%s has no texture when no PNG exists yet -- not an error" % layer)
+		check(cv.frame_count(layer, "idle") == 0, "%s discovers zero idle frames with nothing on disk" % layer)
+	cv.free()
+
+
+func test_character_visual_loads_a_real_frame_once_one_exists() -> void:
+	var frame_path := "res://assets/characters/male/72/body/_test_variant/idle_00.png"
+	_write_test_frame(frame_path)
+	var cv := CharacterVisual.new()
+	cv.configure("male", 72, {"body": "_test_variant"}, {})
+	check(cv.frame_count("body", "idle") == 1, "exactly one idle frame was discovered")
+	check(cv.layer_texture("body") != null, "the body layer now actually has a texture")
+	check(cv.layer_texture("face") == null, "an unrelated layer with no art is still untouched")
+	cv.free()
+	_rm_rf("res://assets/characters/male/72/body/_test_variant")
+
+
+func test_character_visual_equipment_prefers_a_gendered_override_when_present() -> void:
+	var shared_path := "res://assets/characters/equipment/chest/_test_armor/64/idle_00.png"
+	var gendered_path := "res://assets/characters/equipment/chest/_test_armor_female/64/idle_00.png"
+	_write_test_frame(shared_path)
+	var shared_cv := CharacterVisual.new()
+	shared_cv.configure("female", 64, {}, {"chest": "_test_armor"})
+	check(shared_cv.layer_texture("chest") != null, "falls back to the shared (non-gendered) folder when no override exists")
+	shared_cv.free()
+
+	_write_test_frame(gendered_path)
+	var gendered_cv := CharacterVisual.new()
+	gendered_cv.configure("female", 64, {}, {"chest": "_test_armor"})
+	check(gendered_cv.layer_texture("chest") != null, "a _female override folder is picked up once it exists")
+	gendered_cv.free()
+
+	_rm_rf("res://assets/characters/equipment/chest/_test_armor")
+	_rm_rf("res://assets/characters/equipment/chest/_test_armor_female")
+
+
+func test_character_visual_mirrors_asymmetric_layers_only_with_dedicated_art() -> void:
+	var right_path := "res://assets/characters/equipment/main_hand/_test_sword/72/idle_00.png"
+	var left_path := "res://assets/characters/equipment/main_hand/_test_sword/72/idle_00_facing_left.png"
+	_write_test_frame(right_path)
+
+	var cv := CharacterVisual.new()
+	cv.configure("male", 72, {}, {"main_hand": "_test_sword"})
+	check(cv.frame_count("main_hand", "idle") == 1, "the dedicated left variant isn't double-counted as a second frame")
+	cv.set_facing(-1)
+	cv._process(0.0)
+	check(cv.layer_scale_x("main_hand") == 1.0, "no dedicated left art yet, so it just inherits the whole node's geometric mirror")
+
+	_write_test_frame(left_path)
+	cv._process(0.0)
+	check(cv.layer_scale_x("main_hand") == -1.0, "once dedicated left art exists, this layer cancels the parent mirror instead of flipping the art itself")
+	check(cv.layer_texture("main_hand") != null, "the dedicated left-facing texture is actually loaded")
+
+	cv.set_facing(1)
+	cv._process(0.0)
+	check(cv.layer_scale_x("main_hand") == 1.0, "facing right again, the dedicated left art is no longer used")
+
+	cv.free()
+	_rm_rf("res://assets/characters/equipment/main_hand/_test_sword")

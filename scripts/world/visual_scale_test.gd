@@ -9,6 +9,16 @@ extends Node2D
 ## entirely in code, same pattern as scripts/ui/debug_browser.gd -- run it
 ## directly (F6 in the editor, or `godot --path . scenes/visual_scale_test.tscn`),
 ## it is not `run/main_scene` and nothing here changes real gameplay data.
+##
+## Character Art Integration pass: each placeholder character now also
+## carries a CharacterVisual (see scripts/world/character_visual.gd),
+## which composites real assets from assets/characters/ the moment they
+## exist there and draws nothing otherwise -- the flat placeholder box
+## below is only drawn while CharacterVisual's own body layer has no
+## texture yet, so this scene needs no code change at all as real art
+## lands. Collision stays sized from `_char_height` exactly as before;
+## CharacterVisual's frame is always 96x96 regardless -- see the new
+## collision overlay (L) for that independence made visible.
 
 const TILE := 32.0
 const GROUND_Y := 0.0
@@ -18,21 +28,23 @@ const JUMP_VELOCITY := -420.0
 ## The animation-frame canvas every character sprite sheet is proposed to
 ## use; see Rendering, Camera & Sprite Standards. Drawn as a translucent
 ## outline around each placeholder so frame overhead is visible at a
-## glance, not just written down.
-const FRAME_SIZE := Vector2(96, 96)
-## Within that 96x96 frame, how far up from the bottom edge the foot
-## anchor sits -- leaves room for a shadow/ground-overlap margin below the
-## feet. See the sprite spec handoff for the full coordinate writeup.
-const FRAME_FOOT_MARGIN := 8.0
+## glance, not just written down. Pulled from CharacterVisual itself so
+## the calibration overlay can never drift from what it actually renders.
+const FRAME_SIZE := CharacterVisual.FRAME_SIZE
+const FRAME_FOOT_MARGIN := CharacterVisual.FRAME_FOOT_MARGIN
 
 const RESOLUTIONS := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 
 var _characters: Array[Node2D] = []
+var _character_genders: Array[String] = ["male", "female"]
 var _controlled_index := 0
 var _char_height := 72.0
 var _camera: Camera2D
 var _grid: Node2D
 var _grid_visible := true
+var _frame_overlay_visible := true
+var _proportion_overlay_visible := false
+var _collision_overlay_visible := false
 var _hud: Label
 var _res_index := 1
 
@@ -61,6 +73,8 @@ func _physics_process(delta: float) -> void:
 	if dir != 0.0:
 		var visual: Node2D = body.get_node("Visual")
 		visual.scale.x = signf(dir)
+		var character_visual: CharacterVisual = body.get_node("CharacterVisual")
+		character_visual.set_facing(int(signf(dir)))
 	if Input.is_action_just_pressed("jump") and body.is_on_floor():
 		body.velocity.y = JUMP_VELOCITY
 	body.move_and_slide()
@@ -78,6 +92,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_G:
 				_grid_visible = not _grid_visible
 				_grid.visible = _grid_visible
+			KEY_O:
+				_frame_overlay_visible = not _frame_overlay_visible
+				_redraw_all_characters()
+			KEY_K:
+				_proportion_overlay_visible = not _proportion_overlay_visible
+				_redraw_all_characters()
+			KEY_L:
+				_collision_overlay_visible = not _collision_overlay_visible
+				_redraw_all_characters()
+			KEY_M:
+				_toggle_controlled_gender()
 			KEY_MINUS:
 				_camera.zoom = (_camera.zoom - Vector2(0.1, 0.1)).clamp(Vector2(0.2, 0.2), Vector2(4, 4))
 			KEY_EQUAL:
@@ -192,18 +217,35 @@ func _build_enemies_and_boss() -> void:
 	_add_placeholder_body(Vector2(650, GROUND_Y), Vector2(140, 220), Color(0.5, 0.1, 0.5), "Boss")
 
 
-## foot anchor marker + the proposed 96x96 animation-frame outline around
-## one placeholder character, so frame overhead relative to the visible
-## body is something you can see, not just read in a spec doc.
-func _add_frame_overlay(parent: Node2D, height_getter: Callable) -> void:
+## Frame boundary (O), foot-anchor + proportion guides (K), and the
+## actual gameplay collision rect (L) -- each independently toggleable,
+## each drawn in local space around one placeholder character.
+func _add_overlay(parent: Node2D, height_getter: Callable, collision_size_getter: Callable) -> void:
 	var draw := func(n: Node2D):
 		var h: float = height_getter.call()
-		var w := roundf(h * 0.5)
-		var frame_top := -(FRAME_SIZE.y - FRAME_FOOT_MARGIN)
-		n.draw_rect(Rect2(Vector2(-FRAME_SIZE.x / 2.0, frame_top), FRAME_SIZE), Color(1, 1, 0, 0.5), false, 1.0)
-		n.draw_circle(Vector2.ZERO, 3.0, Color(1, 0, 1))
+		if _frame_overlay_visible:
+			var frame_top := -(FRAME_SIZE.y - FRAME_FOOT_MARGIN)
+			n.draw_rect(Rect2(Vector2(-FRAME_SIZE.x / 2.0, frame_top), FRAME_SIZE), Color(1, 1, 0, 0.5), false, 1.0)
+			n.draw_circle(Vector2.ZERO, 3.0, Color(1, 0, 1))
+		if _proportion_overlay_visible:
+			# Character-top guide line (foot anchor is local origin, so
+			# the top of a `h`-tall character sits `h` px above it) and
+			# the frame's horizontal center -- both read straight off
+			# the approved numbers, not invented per-layer coordinates
+			# (DESIGN.md: layers composite off the one shared foot
+			# anchor, with no per-item offset table).
+			n.draw_line(Vector2(-FRAME_SIZE.x / 2.0, -h), Vector2(FRAME_SIZE.x / 2.0, -h), Color(0, 1, 1, 0.8), 1.0)
+			n.draw_line(Vector2(0, -FRAME_SIZE.y + FRAME_FOOT_MARGIN), Vector2(0, FRAME_FOOT_MARGIN), Color(0, 1, 1, 0.4), 1.0)
+		if _collision_overlay_visible:
+			var csize: Vector2 = collision_size_getter.call()
+			n.draw_rect(Rect2(Vector2(-csize.x / 2.0, -csize.y), csize), Color(1, 0.3, 0.3, 0.9), false, 2.0)
 	parent.draw.connect(draw.bind(parent))
 	parent.call_deferred("queue_redraw")
+
+
+func _redraw_all_characters() -> void:
+	for body in _characters:
+		(body.get_node("Visual") as Node2D).queue_redraw()
 
 
 ## Male/female placeholder characters, side by side, sharing the same
@@ -213,12 +255,12 @@ func _add_frame_overlay(parent: Node2D, height_getter: Callable) -> void:
 ## the other stands still for a clean side-by-side comparison shot.
 func _build_characters() -> void:
 	_characters = [
-		_make_character(Vector2(-350, GROUND_Y), Color(0.25, 0.4, 0.75), "Male"),
-		_make_character(Vector2(-280, GROUND_Y), Color(0.8, 0.35, 0.55), "Female"),
+		_make_character(Vector2(-350, GROUND_Y), Color(0.25, 0.4, 0.75), "Male", "male"),
+		_make_character(Vector2(-280, GROUND_Y), Color(0.8, 0.35, 0.55), "Female", "female"),
 	]
 
 
-func _make_character(pos: Vector2, color: Color, label: String) -> CharacterBody2D:
+func _make_character(pos: Vector2, color: Color, label: String, gender: String) -> CharacterBody2D:
 	var body := CharacterBody2D.new()
 	body.position = pos
 	var shape := RectangleShape2D.new()
@@ -228,22 +270,36 @@ func _make_character(pos: Vector2, color: Color, label: String) -> CharacterBody
 	collision.position.y = -_char_height / 2.0
 	body.add_child(collision)
 
+	var character_visual := CharacterVisual.new()
+	character_visual.name = "CharacterVisual"
+	character_visual.configure(gender, int(_char_height), {}, {})
+	body.add_child(character_visual)
+
 	var visual := Node2D.new()
 	visual.name = "Visual"
 	var draw := func(n: Node2D):
-		var h: float = n.get_meta("height")
-		var w := roundf(h * 0.5)
-		n.draw_rect(Rect2(Vector2(-w / 2.0, -h), Vector2(w, h)), n.get_meta("color"))
-		n.draw_rect(Rect2(Vector2(-w / 2.0, -h), Vector2(w, h)), Color(0, 0, 0, 0.6), false, 2.0)
-		# Head marker, roughly a fifth of total height, so silhouette reads
-		# as a figure rather than a plain box.
-		n.draw_circle(Vector2(0, -h + h * 0.09), h * 0.09, n.get_meta("color").lightened(0.2))
+		## Only fall back to the flat placeholder box while
+		## CharacterVisual genuinely has no body-layer art for the
+		## current frame yet -- the moment a real body PNG exists this
+		## stops drawing on its own, no code change needed.
+		if character_visual.layer_texture("body") == null:
+			var h: float = n.get_meta("height")
+			var w := roundf(h * 0.5)
+			n.draw_rect(Rect2(Vector2(-w / 2.0, -h), Vector2(w, h)), n.get_meta("color"))
+			n.draw_rect(Rect2(Vector2(-w / 2.0, -h), Vector2(w, h)), Color(0, 0, 0, 0.6), false, 2.0)
+			# Head marker, roughly a fifth of total height, so silhouette
+			# reads as a figure rather than a plain box.
+			n.draw_circle(Vector2(0, -h + h * 0.09), h * 0.09, n.get_meta("color").lightened(0.2))
 	visual.set_meta("height", _char_height)
 	visual.set_meta("color", color)
 	visual.draw.connect(draw.bind(visual))
 	visual.call_deferred("queue_redraw")
 	body.add_child(visual)
-	_add_frame_overlay(visual, func(): return visual.get_meta("height"))
+	_add_overlay(
+		visual,
+		func(): return visual.get_meta("height"),
+		func(): return (body.get_child(0) as CollisionShape2D).shape.size as Vector2,
+	)
 
 	var lbl := Label.new()
 	lbl.name = "NameLabel"
@@ -256,18 +312,37 @@ func _make_character(pos: Vector2, color: Color, label: String) -> CharacterBody
 
 ## Re-sizes both placeholder characters' collision shape and visual when
 ## H toggles 64<->72, so the comparison is live rather than needing a
-## scene reload.
+## scene reload. Also re-configures each CharacterVisual at the new
+## height (the frame itself stays 96x96 regardless -- only which
+## assets/characters/<gender>/<height>/ folder it reads from changes).
 func _apply_character_height() -> void:
-	for body in _characters:
+	for i in range(_characters.size()):
+		var body: CharacterBody2D = _characters[i]
 		var collision: CollisionShape2D = body.get_child(0)
 		(collision.shape as RectangleShape2D).size = Vector2(roundf(_char_height * 0.5), _char_height)
 		collision.position.y = -_char_height / 2.0
 		var visual: Node2D = body.get_node("Visual")
 		visual.set_meta("height", _char_height)
 		visual.call_deferred("queue_redraw")
+		var character_visual: CharacterVisual = body.get_node("CharacterVisual")
+		character_visual.configure(_character_genders[i], int(_char_height), {}, {})
 		var lbl: Label = body.get_node("NameLabel")
 		lbl.text = lbl.text.split(" (")[0] + " (%dpx)" % int(_char_height)
 		lbl.position.y = -_char_height - 22
+
+
+## Swaps the currently-controlled character's gender live (M), proving
+## CharacterVisual's "replace a layer set without moving anything" --
+## the body never shifts, only which assets/characters/<gender>/ folder
+## every base layer reads from.
+func _toggle_controlled_gender() -> void:
+	var i := _controlled_index
+	_character_genders[i] = "female" if _character_genders[i] == "male" else "male"
+	var body: CharacterBody2D = _characters[i]
+	var character_visual: CharacterVisual = body.get_node("CharacterVisual")
+	character_visual.configure(_character_genders[i], int(_char_height), {}, {})
+	var lbl: Label = body.get_node("NameLabel")
+	lbl.text = "%s (%dpx)" % [_character_genders[i].capitalize(), int(_char_height)]
 
 
 func _build_camera() -> void:
@@ -287,17 +362,17 @@ func _build_hud() -> void:
 
 	var hp_bar_bg := ColorRect.new()
 	hp_bar_bg.color = Color(0.1, 0.1, 0.1, 0.8)
-	hp_bar_bg.position = Vector2(12, 160)
+	hp_bar_bg.position = Vector2(12, 220)
 	hp_bar_bg.size = Vector2(200, 18)
 	canvas.add_child(hp_bar_bg)
 	var hp_bar := ColorRect.new()
 	hp_bar.color = Color(0.2, 0.8, 0.3)
-	hp_bar.position = Vector2(14, 162)
+	hp_bar.position = Vector2(14, 222)
 	hp_bar.size = Vector2(196, 14)
 	canvas.add_child(hp_bar)
 	var hp_label := Label.new()
 	hp_label.text = "HP (placeholder HUD)"
-	hp_label.position = Vector2(12, 180)
+	hp_label.position = Vector2(12, 240)
 	canvas.add_child(hp_label)
 
 
@@ -308,6 +383,11 @@ func _refresh_hud() -> void:
 		+ "Resolution: %dx%d (keys 1-4 to switch, F fullscreen, B borderless)\n" % [res.x, res.y]
 		+ "Camera zoom: %.1fx (-/= to adjust, R to reset)\n" % _camera.zoom.x
 		+ "Character height: %dpx (H to toggle 64/72)\n" % int(_char_height)
-		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump)\n" % _characters[_controlled_index].get_node("NameLabel").text
-		+ "Grid: %s (G to toggle)" % ("on" if _grid_visible else "off")
+		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender)\n" % _characters[_controlled_index].get_node("NameLabel").text
+		+ "Grid: %s (G)   Frame/anchor: %s (O)   Proportions: %s (K)   Collision: %s (L)" % [
+			"on" if _grid_visible else "off",
+			"on" if _frame_overlay_visible else "off",
+			"on" if _proportion_overlay_visible else "off",
+			"on" if _collision_overlay_visible else "off",
+		]
 	)
