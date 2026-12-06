@@ -1899,12 +1899,33 @@ this writing -- each item below is its own planned phase:
   `B + G * (min(level-1, 9) + M * F)` formula (`M` = 1.0 with no path
   chosen), recalculating immediately on path switch since nothing is
   cached.
-* **Equipment rarity, sets, enhancement, numerical budgets.**
-  `data/items.json` items have no rarity, no random bonus attributes, no
-  enhancement level, and no set membership; there is no enhancement
-  action anywhere; weapon/armor guaranteed stats aren't derived from the
-  approved `P`-by-level/source-factor/type-factor formulas at all --
-  today's items are just hand-picked flat numbers.
+* ~~Equipment rarity, armor/ring sets.~~ **Done (Phase 14).** Every
+  `data/items.json` item now has a `rarity` (one of the five approved
+  tiers, `GameDB.RARITY_IDS` -- Mythic stays removed) and a `level`
+  (1 or a multiple of 5, validated); `Combatant.equip()` refuses an
+  item above the character's level, and `ItemPickup2D` only consumes a
+  dropped item on a successful equip rather than discarding an
+  under-level drop for nothing. New `data/sets.json` (currently empty --
+  see below) holds armor sets (the six core slots, 2/4/6 cumulative
+  thresholds) and ring sets (their own separate two-piece track, per
+  DESIGN.md), both restricted to Epic/Legendary members by
+  `GameDB.validate()`. `Combatant.active_set_progress()` reports which
+  thresholds are currently met per set -- detection only, since
+  "individual set bonus effects themselves are TBD" and nothing here
+  invents one. **Not done:** `random_bonus_attributes` is stored per
+  rarity (0-4, per the table) but nothing actually rolls one yet -- there's
+  no item-instance/inventory system at all (items are still static
+  templates referenced by id, "swapping gear just discards the old one"),
+  and flat attribute roll ranges are explicitly TBD in DESIGN.md itself,
+  so there's nothing concrete to roll from yet regardless. `data/sets.json`
+  has no real sets in it either, since no Epic/Legendary items exist yet
+  to put in one -- itemization content, not a systems gap (tested via
+  synthetic fixtures instead). Enhancement and the numerical-budget
+  stat-derivation formulas are their own next phases (see below).
+* **Equipment enhancement, numerical budgets.** No enhancement level or
+  action exists anywhere; weapon/armor guaranteed stats aren't derived
+  from the approved `P`-by-level/source-factor/type-factor formulas at
+  all -- today's items are just hand-picked flat numbers.
 * **Crafting and capital services.** No crafter data, ranks, recipes, or
   quest-turn-in system exists; there is no Bazaar location of any kind
   (not even a placeholder zone, unlike the respec/sanctuary pattern used

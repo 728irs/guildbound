@@ -563,6 +563,70 @@ func test_ring_items_fill_both_ring_slots_before_replacing() -> void:
 	check(w.equipped_item("ring_1") == "brute_fang_pendant" and w.equipped_item("ring_2") == "brute_fang_pendant", "a third ring replaces ring_1 once both are full")
 
 
+func test_equip_is_gated_on_the_items_required_level() -> void:
+	GameDB.items["_test_high_level_sword"] = {
+		"id": "_test_high_level_sword", "name": "Test Sword", "rarity": "common", "level": 20,
+		"slot": "main_hand", "weapon_category": "one_handed_sword", "bonuses": {"atk": 100},
+	}
+	var low := Combatant.from_class("warrior", 19)
+	check(not low.equip("_test_high_level_sword"), "equip() refuses an item above the character's level")
+	check(low.equipped_item("main_hand") == "", "a refused equip changes nothing")
+	var high := Combatant.from_class("warrior", 20)
+	check(high.equip("_test_high_level_sword"), "the same item succeeds right at its required level")
+	GameDB.items.erase("_test_high_level_sword")
+
+
+func test_rarity_table_has_the_five_approved_tiers_no_mythic() -> void:
+	check(GameDB.RARITY_IDS.size() == 5, "exactly five rarities -- Mythic is explicitly removed")
+	check(not GameDB.RARITY_IDS.has("mythic"), "Mythic specifically must not be present")
+	check(GameDB.rarity_index("common") < GameDB.rarity_index("legendary"), "rarity_index orders low to high")
+	for id in GameDB.RARITY_IDS:
+		var r := GameDB.rarity_def(id)
+		check(String(r["name"]) != "" and String(r["color"]) != "", "%s has a name and a color" % id)
+
+
+func test_armor_set_progress_tracks_equipped_pieces_and_cumulative_thresholds() -> void:
+	GameDB.items["_test_set_chest"] = {"id": "_test_set_chest", "name": "Test Chest", "rarity": "epic", "level": 1, "slot": "chest", "bonuses": {}}
+	GameDB.items["_test_set_legs"] = {"id": "_test_set_legs", "name": "Test Legs", "rarity": "epic", "level": 1, "slot": "legs", "bonuses": {}}
+	GameDB.items["_test_set_boots"] = {"id": "_test_set_boots", "name": "Test Boots", "rarity": "legendary", "level": 1, "slot": "boots", "bonuses": {}}
+	GameDB.sets["_test_armor_set"] = {
+		"id": "_test_armor_set", "name": "Test Set", "slot_type": "armor",
+		"items": {"chest": "_test_set_chest", "legs": "_test_set_legs", "boots": "_test_set_boots"},
+	}
+
+	var w := Combatant.from_class("warrior", 1)
+	check(w.active_set_progress().is_empty(), "no pieces equipped yet -- nothing to report")
+	w.equip("_test_set_chest")
+	var progress: Dictionary = w.active_set_progress()
+	check(progress["_test_armor_set"]["equipped"] == 1, "one piece equipped so far")
+	check(progress["_test_armor_set"]["thresholds_met"].is_empty(), "1 piece doesn't reach the 2-piece threshold")
+	w.equip("_test_set_legs")
+	check(w.active_set_progress()["_test_armor_set"]["thresholds_met"] == [2], "2 pieces hits the first cumulative threshold")
+	w.equip("_test_set_boots")
+	check(w.active_set_progress()["_test_armor_set"]["thresholds_met"] == [2], "3 pieces still only meets the 2-piece threshold, not 4")
+
+	GameDB.sets.erase("_test_armor_set")
+	GameDB.items.erase("_test_set_chest")
+	GameDB.items.erase("_test_set_legs")
+	GameDB.items.erase("_test_set_boots")
+
+
+func test_ring_set_progress_uses_its_own_two_piece_track() -> void:
+	GameDB.items["_test_ring_a"] = {"id": "_test_ring_a", "name": "Test Ring A", "rarity": "epic", "level": 1, "slot": "ring", "bonuses": {}}
+	GameDB.items["_test_ring_b"] = {"id": "_test_ring_b", "name": "Test Ring B", "rarity": "epic", "level": 1, "slot": "ring", "bonuses": {}}
+	GameDB.sets["_test_ring_set"] = {"id": "_test_ring_set", "name": "Test Ring Set", "slot_type": "ring", "items": ["_test_ring_a", "_test_ring_b"]}
+
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("_test_ring_a")
+	check(w.active_set_progress()["_test_ring_set"]["thresholds_met"].is_empty(), "one ring isn't the pair yet")
+	w.equip("_test_ring_b")
+	check(w.active_set_progress()["_test_ring_set"]["thresholds_met"] == [2], "both rings equipped (either slot) completes the two-piece track")
+
+	GameDB.sets.erase("_test_ring_set")
+	GameDB.items.erase("_test_ring_a")
+	GameDB.items.erase("_test_ring_b")
+
+
 func test_attack_interval_comes_from_the_equipped_weapon_category() -> void:
 	var w := Combatant.from_class("warrior", 1)
 	var unarmed := w.attack_interval("main_hand")

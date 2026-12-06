@@ -94,6 +94,21 @@ const EQUIP_SLOTS: Array[String] = [
 	"head", "shoulders", "chest", "gloves", "legs", "boots", "back", "belt",
 	"main_hand", "off_hand", "neck", "ring_1", "ring_2", "specialty",
 ]
+## DESIGN.md's Equipment Economy, Rarity, and Crafting: five rarities,
+## **Mythic explicitly removed** -- not a lower tier to reintroduce
+## later. Ordered low to high, so index comparisons (e.g. "is this
+## epic-or-above") work directly -- see rarity_index().
+const RARITY_IDS: Array[String] = ["common", "uncommon", "rare", "epic", "legendary"]
+## DESIGN.md's "Only six core armor slots count toward a set... Cape,
+## belt, neck, weapons, off-hands, and specialty items never contribute
+## to a set" -- rings get their own separate two-piece track instead
+## (see sets.json's "ring"-type sets), so they're deliberately not here.
+const ARMOR_SET_SLOTS: Array[String] = ["head", "shoulders", "chest", "gloves", "legs", "boots"]
+## Cumulative set-bonus thresholds -- DESIGN.md's "Thresholds are 2/4/6
+## pieces, cumulative, with no 3/5/7/8 bonuses" for the six-slot armor
+## track, vs. the ring track's own single two-piece threshold.
+const ARMOR_SET_THRESHOLDS: Array[int] = [2, 4, 6]
+const RING_SET_THRESHOLDS: Array[int] = [2]
 
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
@@ -104,6 +119,8 @@ static var status_effects: Dictionary = {}      # id -> status effect dict
 static var knockback_resistance: Dictionary = {}    # path (archetype) id -> fraction, Lv10 value
 static var progression: Dictionary = {}
 static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
+static var rarities: Dictionary = {}      # id -> rarity dict (name/color/random_bonus_attributes)
+static var sets: Dictionary = {}          # id -> armor/ring set dict
 
 
 static func ensure_loaded() -> void:
@@ -123,6 +140,10 @@ static func ensure_loaded() -> void:
 	knockback_resistance = _load("knockback_resistance.json")["knockback_resistance"]
 	progression = _load("progression.json")
 	appearance = _load("appearance.json")
+	for r in _load("rarities.json")["rarities"]:
+		rarities[r["id"]] = r
+	for s in _load("sets.json")["sets"]:
+		sets[s["id"]] = s
 
 
 static func _load(file: String) -> Variant:
@@ -154,6 +175,33 @@ static func item_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(items.has(id), "Unknown item: " + id)
 	return items[id]
+
+
+## DESIGN.md's Rarity and sets table -- name/color/random_bonus_attributes
+## for one of the five approved rarities (RARITY_IDS).
+static func rarity_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(rarities.has(id), "Unknown rarity: " + id)
+	return rarities[id]
+
+
+## `id`'s position in RARITY_IDS (0 = Common ... 4 = Legendary) -- lets
+## callers compare rarities ("is this epic-or-above") without hardcoding
+## the ordering themselves. See sets' epic/legendary-only restriction.
+static func rarity_index(id: String) -> int:
+	ensure_loaded()
+	return RARITY_IDS.find(id)
+
+
+## One armor (six-core-slot) or ring (two-piece) set -- DESIGN.md's
+## "Sets are a rare feature of Epic/Legendary items, not every item."
+## See Combatant.active_set_progress() for which thresholds a character
+## currently has equipped toward it; the bonus *effects* themselves are
+## explicitly TBD per DESIGN.md, so nothing here grants one.
+static func set_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(sets.has(id), "Unknown set: " + id)
+	return sets[id]
 
 
 ## One of DESIGN.md's 24 weapon categories (Equipment & Appearance's
@@ -322,6 +370,7 @@ static func validate() -> Array[String]:
 		_validate_combatant_kit(errors, id, monsters[id])
 		_validate_loot(errors, id, monsters[id])
 	_validate_weapon_categories(errors)
+	_validate_rarities(errors)
 	for id in items:
 		_validate_item(errors, id, items[id])
 	for id in status_effects:
@@ -330,7 +379,30 @@ static func validate() -> Array[String]:
 	if archetype_unlock_level() >= specialization_unlock_level() or specialization_unlock_level() >= mastery_unlock_level() or mastery_unlock_level() >= level_cap():
 		errors.append("progression: unlock levels must strictly increase up to the level cap")
 	_validate_appearance(errors)
+	for id in sets:
+		_validate_set(errors, id, sets[id])
 	return errors
+
+
+## DESIGN.md's "Five rarities only -- Mythic is explicitly removed" --
+## exactly RARITY_IDS, no more, no fewer, each with a name/color and a
+## random_bonus_attributes count (0/1/2/3/4, per the rarity table).
+static func _validate_rarities(errors: Array[String]) -> void:
+	for id in RARITY_IDS:
+		if not rarities.has(id):
+			errors.append("rarities: missing the approved rarity %s" % id)
+	for id in rarities:
+		if not RARITY_IDS.has(id):
+			errors.append("rarities: %s isn't one of the five approved rarities (Mythic is explicitly removed)" % id)
+			continue
+		var r: Dictionary = rarities[id]
+		if String(r.get("name", "")) == "":
+			errors.append("rarities: %s has no name" % id)
+		if String(r.get("color", "")) == "":
+			errors.append("rarities: %s has no color" % id)
+		var count := int(r.get("random_bonus_attributes", -1))
+		if count < 0 or count > 4:
+			errors.append("rarities: %s random_bonus_attributes must be 0-4, got %d" % [id, count])
 
 
 static func _validate_knockback_resistance(errors: Array[String]) -> void:
@@ -379,6 +451,16 @@ static func _validate_item(errors: Array[String], id: String, item: Dictionary) 
 		errors.append("%s: item has an unknown slot %s" % [id, item.get("slot", "<missing>")])
 	if item.has("kind") and not ITEM_KINDS.has(item["kind"]):
 		errors.append("%s: unknown item kind %s" % [id, item["kind"]])
+	if not RARITY_IDS.has(item.get("rarity", "")):
+		errors.append("%s: item has an unknown rarity %s" % [id, item.get("rarity", "<missing>")])
+	## DESIGN.md's "Equipment has a required level at every multiple of 5
+	## from 1 to 100, with exceptions allowed for special items" -- items
+	## opt out with "level_exception": true rather than this just being
+	## silently unenforced for everything.
+	if not item.get("level_exception", false):
+		var lvl := int(item.get("level", -1))
+		if lvl < 1 or lvl > 100 or (lvl != 1 and lvl % 5 != 0):
+			errors.append("%s: item level %d must be 1 or a multiple of 5 up to 100 (or set level_exception)" % [id, lvl])
 	for stat in item.get("bonuses", {}):
 		if not DUMP_STAT_KEYS.has(stat):
 			errors.append("%s: item bonus has an unknown stat %s" % [id, stat])
@@ -390,6 +472,41 @@ static func _validate_item(errors: Array[String], id: String, item: Dictionary) 
 			errors.append("%s: references unknown weapon_category %s" % [id, cat_id])
 		elif int(weapon_categories[cat_id]["hands"]) == 2 and item.get("slot", "") != "main_hand":
 			errors.append("%s: a two-handed weapon_category (%s) must be a main_hand item -- DESIGN.md's Restrictions" % [id, cat_id])
+
+
+## DESIGN.md's "Only six core armor slots count toward a set... Rings
+## have their own, separate two-piece set track... Sets are a rare
+## feature of Epic/Legendary items, not every item."
+static func _validate_set(errors: Array[String], id: String, s: Dictionary) -> void:
+	var slot_type: String = s.get("slot_type", "")
+	if slot_type == "armor":
+		var slot_items: Dictionary = s.get("items", {})
+		if slot_items.size() < 2 or slot_items.size() > ARMOR_SET_SLOTS.size():
+			errors.append("set %s: an armor set needs 2-%d pieces, got %d" % [id, ARMOR_SET_SLOTS.size(), slot_items.size()])
+		for slot in slot_items:
+			if not ARMOR_SET_SLOTS.has(slot):
+				errors.append("set %s: %s isn't one of the six core armor slots a set can use" % [id, slot])
+				continue
+			_validate_set_member(errors, id, slot_items[slot], slot)
+	elif slot_type == "ring":
+		var ring_items: Array = s.get("items", [])
+		if ring_items.size() != 2:
+			errors.append("set %s: a ring set needs exactly 2 items (its own two-piece track), got %d" % [id, ring_items.size()])
+		for item_id in ring_items:
+			_validate_set_member(errors, id, item_id, "ring")
+	else:
+		errors.append("set %s: slot_type must be \"armor\" or \"ring\", got %s" % [id, slot_type])
+
+
+static func _validate_set_member(errors: Array[String], set_id: String, item_id: String, expected_slot: String) -> void:
+	if not items.has(item_id):
+		errors.append("set %s: references unknown item %s" % [set_id, item_id])
+		return
+	var item: Dictionary = items[item_id]
+	if String(item.get("slot", "")) != expected_slot:
+		errors.append("set %s: %s's own slot doesn't match where the set places it" % [set_id, item_id])
+	if rarity_index(item.get("rarity", "")) < rarity_index("epic"):
+		errors.append("set %s: %s must be Epic or Legendary to belong to a set" % [set_id, item_id])
 
 
 static func _validate_status_effect(errors: Array[String], id: String, s: Dictionary) -> void:

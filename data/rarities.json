@@ -1,0 +1,9 @@
+{
+  "rarities": [
+    {"id": "common", "name": "Common", "color": "#9d9d9d", "random_bonus_attributes": 0},
+    {"id": "uncommon", "name": "Uncommon", "color": "#1eff00", "random_bonus_attributes": 1},
+    {"id": "rare", "name": "Rare", "color": "#0070dd", "random_bonus_attributes": 2},
+    {"id": "epic", "name": "Epic", "color": "#a335ee", "random_bonus_attributes": 3},
+    {"id": "legendary", "name": "Legendary", "color": "#ff8000", "random_bonus_attributes": 4}
+  ]
+}

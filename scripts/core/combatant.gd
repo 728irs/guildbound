@@ -929,8 +929,17 @@ func _status_stat_bonus(key: String) -> float:
 ## "compatible secondary weapons" are gated). Equipping a two-handed
 ## weapon into main_hand instead clears off_hand automatically, since
 ## that's always legal to resolve on its own.
-func equip(item_id: String, slot: String = "") -> void:
+##
+## Returns false (and changes nothing) if the equip isn't legal right
+## now -- the three restrictions below, or DESIGN.md's Rarity and sets:
+## "Equipment has a required level at every multiple of 5 from 1 to
+## 100" (ItemPickup2D only consumes a dropped item on a successful
+## equip, so an under-level drop is simply left on the ground rather
+## than vanishing for nothing).
+func equip(item_id: String, slot: String = "") -> bool:
 	var item: Dictionary = GameDB.item_def(item_id)
+	if level < int(item.get("level", 1)):
+		return false
 	var slot_type: String = item["slot"]
 	if slot == "":
 		slot = slot_type
@@ -941,16 +950,17 @@ func equip(item_id: String, slot: String = "") -> void:
 				slot = "ring_1"
 	if slot == "off_hand":
 		if slot_type != "off_hand" and (not item.has("weapon_category") or _is_two_handed(item_id)):
-			return
+			return false
 		if _is_two_handed(equipped_item("main_hand")):
-			return
+			return false
 		if item.has("weapon_category") and not can_dual_wield():
-			return
+			return false
 	equipped[slot] = item_id
 	if slot == "main_hand" and _is_two_handed(item_id):
 		equipped.erase("off_hand")
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())
+	return true
 
 
 func _is_two_handed(item_id: String) -> bool:
@@ -967,6 +977,32 @@ func unequip(slot: String) -> void:
 
 func equipped_item(slot: String) -> String:
 	return String(equipped.get(slot, ""))
+
+
+## DESIGN.md's Rarity and sets: "Thresholds are 2/4/6 pieces, cumulative...
+## Rings have their own, separate two-piece set track... Mixing sets...
+## is allowed." Returns, for every set with at least one piece currently
+## equipped, {"equipped": <piece count>, "thresholds_met": Array[int]} --
+## purely detection, no stat bonus applied, since "individual set bonus
+## effects themselves are TBD -- don't invent them."
+func active_set_progress() -> Dictionary:
+	var result: Dictionary = {}
+	for set_id in GameDB.sets:
+		var set_def: Dictionary = GameDB.sets[set_id]
+		var count := 0
+		if set_def["slot_type"] == "armor":
+			for slot in set_def["items"]:
+				if equipped_item(slot) == String(set_def["items"][slot]):
+					count += 1
+		else:
+			for item_id in set_def["items"]:
+				if equipped_item("ring_1") == String(item_id) or equipped_item("ring_2") == String(item_id):
+					count += 1
+		if count > 0:
+			var thresholds: Array = GameDB.RING_SET_THRESHOLDS if set_def["slot_type"] == "ring" else GameDB.ARMOR_SET_THRESHOLDS
+			var met: Array = thresholds.filter(func(t): return count >= t)
+			result[set_id] = {"equipped": count, "thresholds_met": met}
+	return result
 
 
 ## Every skill this character currently has learned (rank >= 1 in its

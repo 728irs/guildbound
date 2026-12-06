@@ -31,6 +31,9 @@ func _on_body_entered(body: Node) -> void:
 	collect_for(fighter)
 
 
+## Only consumes the pickup on a successful equip -- DESIGN.md's "required
+## level at every multiple of 5" means a drop above the collector's level
+## is legally left on the ground, not discarded for nothing.
 func collect_for(target: CombatBody2D) -> void:
-	target.combatant.equip(item_id)
-	queue_free()
+	if target.combatant.equip(item_id):
+		queue_free()
