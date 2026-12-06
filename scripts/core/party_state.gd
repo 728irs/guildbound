@@ -6,6 +6,13 @@ extends RefCounted
 
 var members: Array[Combatant] = []
 
+## A single shared party wallet, not per-character -- same "no splitting"
+## spirit as the shared XP pool (see Combatant's Experience and Leveling
+## notes). Nothing earns gold yet (DESIGN.md's gold income is still an
+## open economy question); this exists for the switching fee to spend
+## against. See spend_gold()/add_gold().
+var gold: int = 0
+
 ## DESIGN.md's Combat engagement and AI: "both party members share one
 ## combat state". Not persisted (fresh "out of combat" on every load, same
 ## as cooldowns) -- see on_engagement_trigger()/on_hit_taken()/tick_combat_state().
@@ -50,6 +57,19 @@ func set_boss_locked(value: bool) -> void:
 	_boss_locked = value
 	if value:
 		_in_combat = true
+
+
+func add_gold(amount: int) -> void:
+	gold += amount
+
+
+## Deducts `amount` if the party can afford it; returns false (no change)
+## otherwise, same pattern as Combatant.spend_mp().
+func spend_gold(amount: int) -> bool:
+	if gold < amount:
+		return false
+	gold -= amount
+	return true
 
 
 func is_in_combat() -> bool:
@@ -111,11 +131,15 @@ func use_battle_resurrection(caster: Combatant, target: Combatant) -> bool:
 
 
 func to_save_dict() -> Dictionary:
-	return {"members": members.map(func(c: Combatant): return c.to_save_dict())}
+	return {
+		"members": members.map(func(c: Combatant): return c.to_save_dict()),
+		"gold": gold,
+	}
 
 
 static func from_save_dict(d: Dictionary) -> PartyState:
 	var p := PartyState.new()
 	for m in d.get("members", []):
 		p.members.append(Combatant.from_save_dict(m))
+	p.gold = int(d.get("gold", 0))
 	return p

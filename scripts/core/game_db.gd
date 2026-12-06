@@ -234,12 +234,16 @@ static func mastery_unlock_level() -> int:
 	return progression["mastery_unlock_level"]
 
 
-## Gold cost to respec `points_spent` talent points on a character of
-## `level` -- scales with both, so it's a real decision without ever being
-## a hard wall. See DESIGN.md's Progression section.
-static func respec_cost(level: int, points_spent: int) -> int:
-	ensure_loaded()
-	return level * points_spent * int(progression["respec_gold_per_point_per_level"])
+## Gold cost to switch specialization/reset talents/activate a different
+## loadout at `level` -- the approved switching-fee formula (Progression &
+## Balance Handoff V1.1), flat per character level regardless of how many
+## points are actually spent, capped at 100,000. See DESIGN.md's
+## "Full respec, reaching all the way back to the base class itself."
+static func respec_cost(level: int) -> int:
+	var raw := 100 + 100 * maxi(0, mini(level, 40) - 10) \
+		+ 1000 * maxi(0, mini(level, 70) - 40) \
+		+ 10000 * maxi(0, level - 70)
+	return mini(100000, raw)
 
 
 static func companion_leash_distance() -> float:

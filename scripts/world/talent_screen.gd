@@ -7,11 +7,16 @@ extends CanvasLayer
 ## before this enters the tree, and again on every character swap
 ## (game_world.gd does both). Normal per-tier point spending is allowed
 ## anywhere; a full respec is gated to standing inside one of `town_zones`
-## -- DESIGN.md's "respec only at select locations, like towns".
+## -- DESIGN.md's "respec only at select locations, like towns" -- and
+## costs the approved switching fee (GameDB.respec_cost()), charged
+## against the shared `party` wallet.
 
 var combatant: Combatant
 var body: CombatBody2D
 var town_zones: Array[Area2D] = []
+## The shared party wallet the switching fee is charged against -- see
+## PartyState.gold. Set alongside combatant/body/town_zones.
+var party: PartyState
 
 var _tier_tabs: TabContainer
 var _tier_containers: Dictionary = {}   # tier -> VBoxContainer to rebuild on refresh
@@ -301,16 +306,23 @@ func _populate_respec() -> void:
 
 	var in_town := _is_in_town()
 	_respec_option.disabled = not in_town
-	_respec_button.disabled = not in_town
 	if in_town:
-		var cost := GameDB.respec_cost(combatant.level, combatant.total_points_spent())
-		_respec_cost_label.text = "Cost: %d gold (not charged yet -- no currency system wired in)" % cost
+		var cost := combatant.respec_cost()
+		var affordable := party != null and party.gold >= cost
+		_respec_button.disabled = not affordable
+		_respec_cost_label.text = "Cost: %d gold (party has %d)" % [cost, party.gold if party != null else 0]
+		if not affordable:
+			_respec_cost_label.text += " -- not enough gold"
 	else:
+		_respec_button.disabled = true
 		_respec_cost_label.text = "Respec is only available in town."
 
 
 func _on_respec_pressed() -> void:
-	if not _is_in_town():
+	if not _is_in_town() or party == null:
+		return
+	var cost := combatant.respec_cost()
+	if not party.spend_gold(cost):
 		return
 	var new_class_id: String = _respec_class_ids[_respec_option.selected]
 	combatant.respec(new_class_id)

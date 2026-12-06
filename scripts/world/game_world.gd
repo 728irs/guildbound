@@ -78,6 +78,7 @@ func _start_game(party: PartyState) -> void:
 	_talent_screen.combatant = player.combatant
 	_talent_screen.body = player
 	_talent_screen.town_zones = _town_zones
+	_talent_screen.party = _party
 	add_child(_talent_screen)
 
 	## Guarantees has_save() is true from the very start of a session, so

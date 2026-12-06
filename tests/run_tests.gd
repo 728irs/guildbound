@@ -67,10 +67,14 @@ func test_unlock_levels_strictly_increase() -> void:
 	check(GameDB.mastery_unlock_level() < GameDB.level_cap(), "mastery unlocks before the level cap")
 
 
-func test_respec_cost_scales_with_level_and_points() -> void:
-	check(GameDB.respec_cost(10, 5) < GameDB.respec_cost(50, 5), "respeccing the same points costs more at a higher level")
-	check(GameDB.respec_cost(10, 5) < GameDB.respec_cost(10, 20), "respeccing more points costs more at the same level")
-	check(GameDB.respec_cost(1, 0) == 0, "nothing spent, nothing to refund, no cost")
+func test_respec_cost_matches_the_approved_switching_fee_formula() -> void:
+	check(GameDB.respec_cost(1) == 100, "level 1-10 costs the flat 100 gold floor")
+	check(GameDB.respec_cost(10) == 100, "level 10 is still the floor")
+	check(GameDB.respec_cost(40) == 3100, "level 40 matches the handoff's example")
+	check(GameDB.respec_cost(70) == 33100, "level 70 matches the handoff's example")
+	check(GameDB.respec_cost(76) == 93100, "level 76 matches the handoff's example")
+	check(GameDB.respec_cost(77) == 100000, "level 77 already hits the 100,000 cap")
+	check(GameDB.respec_cost(100) == 100000, "level 100 stays at the cap")
 
 
 # ------------------------------------------------------------------- Combatant
@@ -396,6 +400,7 @@ func test_party_state_save_dict_round_trips_both_members() -> void:
 	var p := PartyState.new()
 	p.members.append(Combatant.from_class("warrior", 1))
 	p.members.append(Combatant.from_class("cleric", 1))
+	p.gold = 4200
 
 	var d := p.to_save_dict()
 	check(d["members"].size() == 2, "both permanent members are in the save dict")
@@ -403,6 +408,18 @@ func test_party_state_save_dict_round_trips_both_members() -> void:
 	var loaded := PartyState.from_save_dict(d)
 	check(loaded.members.size() == 2, "loading reconstructs both members")
 	check(loaded.members[0].class_id == "warrior" and loaded.members[1].class_id == "cleric", "member order and class preserved")
+	check(loaded.gold == 4200, "the shared party gold wallet round-trips too")
+
+
+func test_party_gold_is_a_single_shared_wallet_not_per_character() -> void:
+	var p := PartyState.new()
+	check(p.gold == 0, "a fresh party starts with no gold -- income is still an open design question")
+	p.add_gold(500)
+	check(p.gold == 500, "add_gold credits the shared wallet")
+	check(not p.spend_gold(600), "can't spend more than the wallet holds")
+	check(p.gold == 500, "a failed spend leaves the wallet untouched")
+	check(p.spend_gold(500), "spending exactly what's available succeeds")
+	check(p.gold == 0, "the wallet is drained")
 
 
 func test_save_system_writes_and_reads_a_real_file() -> void:

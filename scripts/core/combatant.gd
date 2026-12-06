@@ -988,11 +988,13 @@ func total_points_spent() -> int:
 	return total
 
 
-## Gold cost to respec right now, given current level and spent points.
-## Charge this *before* calling respec() -- it reads allocation state that
-## respec() clears.
+## Gold cost to respec right now -- the approved switching-fee formula,
+## flat per character level (see GameDB.respec_cost()). Charge this
+## *before* calling respec() -- it doesn't depend on allocation state, but
+## staying consistent with the old call-before-clearing pattern costs
+## nothing.
 func respec_cost() -> int:
-	return GameDB.respec_cost(level, total_points_spent())
+	return GameDB.respec_cost(level)
 
 
 ## Clears every spent point and the archetype (path) choice. `new_class_id`,

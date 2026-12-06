@@ -4,7 +4,6 @@
   "archetype_unlock_level": 10,
   "specialization_unlock_level": 40,
   "mastery_unlock_level": 70,
-  "respec_gold_per_point_per_level": 2,
   "companion_leash_distance": 400,
   "companion_teleport_distance": 700
 }

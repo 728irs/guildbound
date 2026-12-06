@@ -1854,13 +1854,23 @@ The 2026-12-04 Progression & Balance Handoff V1.1 is consolidated into
 the sections above, but **none of it is implemented in code yet** as of
 this writing -- each item below is its own planned phase:
 
-* **"Job" terminology, loadouts, switching fee.** `GameDB.respec_cost()`
-  still implements the old `respec_gold_per_point_per_level` formula, not
-  the approved switching-fee formula; `TalentScreen` still says "not
-  charged yet -- no currency system wired in" rather than actually
-  spending gold; no `gold` field exists anywhere on `PartyState`/
-  `Combatant`; there is no saved-loadout storage/UI at all. "Job" still
-  appears in a few player-facing strings.
+* ~~"Job" terminology, switching fee, gold wallet.~~ **Done (Phase 12).**
+  "Job" no longer appears anywhere in player-facing strings (cleaned up
+  in Phase 9). `GameDB.respec_cost(level)` now implements the approved
+  switching-fee formula exactly (no more `respec_gold_per_point_per_level`
+  placeholder, no more dependency on points spent -- the fee is flat per
+  character level). `PartyState.gold` is a single shared wallet, not
+  per-character, matching the shared-XP-pool "no splitting" precedent;
+  `add_gold()`/`spend_gold()` manage it and it round-trips through saves.
+  `TalentScreen` actually charges the fee against the party wallet now
+  (and disables the Respec button when it can't be afforded), rather
+  than saying "not charged yet." Gold *income* remains undesigned --
+  nothing in the game currently awards any -- so this is purely the
+  spending side of the economy.
+* **15 named, saved talent loadouts per character.** No saved-loadout
+  storage/UI exists at all yet; activating one is specified to cost the
+  same switching fee as a full respec (now implemented) and require the
+  same town NPC.
 * ~~XP/leveling curve.~~ **Done (Phase 10).** `Combatant._xp_to_reach()`
   now implements the approved milestone table (`_XP_MILESTONES`), with
   `_xp_to_next()` linearly interpolating between milestones for levels

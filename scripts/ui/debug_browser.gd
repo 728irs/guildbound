@@ -100,7 +100,7 @@ func _build_progression_tab() -> Control:
 	s += "[code]Archetype       lv %d-%d   (%d points)[/code]\n" % [GameDB.archetype_unlock_level(), GameDB.specialization_unlock_level(), GameDB.tree_points("archetype")]
 	s += "[code]Specialization  lv %d-%d   (%d points)[/code]\n" % [GameDB.specialization_unlock_level(), GameDB.mastery_unlock_level(), GameDB.tree_points("specialization")]
 	s += "[code]Mastery         lv %d-%d  (%d points)[/code]\n" % [GameDB.mastery_unlock_level(), GameDB.level_cap(), GameDB.tree_points("mastery")]
-	s += "\n[b]Respec:[/b] %d gold per point per level (e.g. a level 50 character with 20 points spent: %d gold)\n" % [GameDB.progression["respec_gold_per_point_per_level"], GameDB.respec_cost(50, 20)]
+	s += "\n[b]Respec/switching fee:[/b] level 1 = %d gold, level 40 = %d, level 70 = %d, level 100 = %d (capped)\n" % [GameDB.respec_cost(1), GameDB.respec_cost(40), GameDB.respec_cost(70), GameDB.respec_cost(100)]
 	s += "\n[b]Companion leash distance:[/b] %d px -- catches up on foot past this\n" % int(GameDB.companion_leash_distance())
 	s += "[b]Companion teleport distance:[/b] %d px -- teleports to the player past this\n" % int(GameDB.companion_teleport_distance())
 	panel.text = s
