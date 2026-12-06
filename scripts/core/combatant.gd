@@ -401,12 +401,37 @@ func _xp_to_reach(target_level: int) -> int:
 	return int(round(total))
 
 
-## Gentle growth so a level-100 character isn't absurd: +2%/level instead
-## of the old turn-based game's +8%/level (which assumed a level cap of 10).
+## DESIGN.md's Natural stat growth (approved, 2026-12-04 Progression &
+## Balance Handoff V1.1) only covers the six primary stats for *classes*
+## -- monsters have no base-class/path growth tables of their own (that's
+## Phase 18/enemy balance, a separate unfinished item -- see Needs
+## reconciliation) and keep the prior flat +2%/level approximation, which
+## only matters in practice for a monster whose own level ever changed
+## post-spawn (it currently doesn't).
 func stat(key: String) -> int:
-	var base: float = _base_stats()[key]
-	var growth := base * (1.0 + (level - 1) * 0.02)
-	return int(floor(growth)) + _stat_bonus(key)
+	if class_id == "":
+		var base: float = _base_stats()[key]
+		var growth := base * (1.0 + (level - 1) * 0.02)
+		return int(floor(growth)) + _stat_bonus(key)
+	return _natural_class_stat(key) + _stat_bonus(key)
+
+
+## DESIGN.md's Natural stat growth formula: `F = clamp(L-10,0,30)*1.25 +
+## clamp(L-40,0,30)*1.75 + max(0,L-70)*2.5`, `natural = B + G*(min(L-1,9)
+## + M*F)`, where `B`/`G` are the character's base class's per-stat base
+## value and flat per-level growth, and `M` is the current path's
+## per-stat growth modifier (1.0 before any archetype point is spent,
+## same as "no path chosen yet" everywhere else path_id is read).
+## Recalculated fresh every call rather than cached, so switching path
+## takes effect immediately with no leftover bonus from the old one, per
+## the handoff's own "no leftover bonus" requirement.
+func _natural_class_stat(key: String) -> int:
+	var b: float = _base_stats()[key]
+	var g: float = GameDB.class_def(class_id)["growth"][key]
+	var m := 1.0 if archetype_id == "" else float(GameDB.path_def(class_id, archetype_id)["growth_modifiers"][key])
+	var f := clampf(float(level - 10), 0.0, 30.0) * 1.25 + clampf(float(level - 40), 0.0, 30.0) * 1.75 + maxf(0.0, float(level - 70)) * 2.5
+	var natural := b + g * (float(mini(level - 1, 9)) + m * f)
+	return int(floor(natural))
 
 
 func max_hp() -> int:

@@ -1871,10 +1871,15 @@ this writing -- each item below is its own planned phase:
   `CombatMath.xp_level_multiplier()` -- the monster-level-vs-party-level
   table, using either member's level as "party level" since the two are
   always kept in sync.
-* **Natural stat growth.** `Combatant.stat()` is still the flat
-  `base * (1 + (level-1)*0.02)` placeholder; `data/classes.json`'s
-  `base_stats` don't match the approved per-class base/growth tables,
-  and no path growth-modifier table exists at all.
+* ~~Natural stat growth.~~ **Done (Phase 11).** `data/classes.json` now
+  carries the approved per-class `base_stats`/`growth` tables and a
+  `growth_modifiers` table per path. `Combatant.stat()` still uses the
+  old flat `base * (1 + (level-1)*0.02)` formula for monsters (no
+  `class_id`), but class-based Combatants now go through
+  `_natural_class_stat()`, which implements this section's exact
+  `B + G * (min(level-1, 9) + M * F)` formula (`M` = 1.0 with no path
+  chosen), recalculating immediately on path switch since nothing is
+  cached.
 * **Equipment rarity, sets, enhancement, numerical budgets.**
   `data/items.json` items have no rarity, no random bonus attributes, no
   enhancement level, and no set membership; there is no enhancement

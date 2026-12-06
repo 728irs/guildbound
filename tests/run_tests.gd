@@ -107,11 +107,37 @@ func test_from_monster_sets_basic_fields() -> void:
 	check(g.basic_attack()["id"] == "jab", "monster basic attack loaded")
 
 
-func test_stat_growth_scales_gently_with_level() -> void:
+func test_natural_stat_growth_matches_the_approved_formula() -> void:
+	# DESIGN.md's Natural stat growth acceptance check: a level 100
+	# Battlemaster (Fighter line) natural PATK = 15 + 3*(9 + 1.5*165) = 784.5.
+	var w := Combatant.from_class("warrior", 100)
+	w.archetype_id = "fighter"
+	check(w.stat("atk") == 784, "level 100 Fighter-line warrior PATK matches the approved F/natural formula")
+
 	var lvl1 := Combatant.from_class("warrior", 1)
-	var lvl100 := Combatant.from_class("warrior", 100)
-	check(lvl100.stat("atk") > lvl1.stat("atk"), "a higher-level warrior hits harder")
-	check(lvl100.stat("atk") == int(floor(lvl1.stat("atk") * (1.0 + 99 * 0.02))), "stat growth matches the 2%/level formula")
+	var lvl100_no_path := Combatant.from_class("warrior", 100)
+	check(lvl100_no_path.stat("atk") > lvl1.stat("atk"), "a higher-level warrior hits harder even with no path chosen (M=1.0)")
+
+
+func test_natural_stat_growth_recalculates_immediately_on_path_switch() -> void:
+	# "Recalculated fresh from the character's current path and level every
+	# time -- changing path recalculates natural stats immediately, with no
+	# leftover bonus from the old path."
+	var w := Combatant.from_class("warrior", 100)
+	w.archetype_id = "fighter"
+	var fighter_atk := w.stat("atk")
+	w.archetype_id = "knight"
+	var knight_atk := w.stat("atk")
+	check(fighter_atk != knight_atk, "switching path changes natural stats immediately (different growth modifiers)")
+	w.archetype_id = "fighter"
+	check(w.stat("atk") == fighter_atk, "switching back restores the exact same value -- no leftover bonus either way")
+
+
+func test_monster_stat_growth_is_unaffected_by_the_class_rework() -> void:
+	# Monsters have no base-class/path growth tables (Phase 18/enemy balance
+	# is separate, unfinished work) -- still the flat +2%/level approximation.
+	var g := Combatant.from_monster("goblin")
+	check(g.stat("atk") == int(floor(8.0 * (1.0 + (g.level - 1) * 0.02))), "monster stat growth still uses the flat +2%/level formula")
 
 
 func test_gain_xp_levels_up_but_never_past_the_cap() -> void:
