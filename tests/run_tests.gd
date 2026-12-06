@@ -120,6 +120,32 @@ func test_gain_xp_levels_up_but_never_past_the_cap() -> void:
 	check(w.level == GameDB.level_cap(), "enough xp caps out at the level cap, not beyond")
 
 
+func test_xp_milestones_interpolate_linearly_between_approved_points() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.gain_xp(99)
+	check(w.level == 1, "99 xp falls just short of the approved level-1 milestone (100)")
+	w.gain_xp(1)
+	check(w.level == 2, "the 100th xp exactly hits the level-1 milestone")
+
+	# Levels 2-4 aren't approved milestones -- they're linearly interpolated
+	# between level 1 (100) and level 5 (500): 200, 300, 400. Cumulative xp
+	# to reach level 6 is therefore 100+200+300+400+500 = 1500.
+	w = Combatant.from_class("warrior", 1)
+	w.gain_xp(1499)
+	check(w.level == 5, "1499 xp is one short of the interpolated levels 1-5 cumulative total")
+	w.gain_xp(1)
+	check(w.level == 6, "the 1500th xp exactly hits the interpolated cumulative total")
+
+
+func test_xp_level_multiplier_rewards_farming_lower_level_areas() -> void:
+	check(CombatMath.xp_level_multiplier(10, 10) == 1.0, "same level as the party is full XP")
+	check(CombatMath.xp_level_multiplier(9, 10) == 0.90, "1 level below is the -1 to -2 band")
+	check(CombatMath.xp_level_multiplier(5, 20) == 0.10, "15+ levels below floors at 0.10, never zero")
+	check(CombatMath.xp_level_multiplier(12, 10) == 1.10, "a couple levels above is the +1/+2 band")
+	check(CombatMath.xp_level_multiplier(13, 10) == 1.25, "3-5 levels above is the +3/+5 band")
+	check(CombatMath.xp_level_multiplier(20, 10) == 1.50, "6+ levels above caps at 1.50")
+
+
 # ----------------------------------------------------------------- Cooldowns
 
 func test_cooldowns_start_ready_and_tick_down() -> void:

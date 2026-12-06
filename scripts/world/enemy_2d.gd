@@ -132,12 +132,23 @@ func add_heal_threat(caster_body: CombatBody2D, effective_heal: int) -> void:
 	add_threat(caster_body, float(effective_heal) * 0.5)
 
 
+## DESIGN.md's Experience and Leveling: "a single shared party XP pool
+## with no splitting -- whenever XP is earned, both party members gain
+## the full amount". The two members are always the same level (also
+## per that section), so either one's level stands in for "party level"
+## when looking up the monster-level-vs-party-level multiplier.
 func _on_death() -> void:
 	var owner_tree := get_tree()
 	if owner_tree != null:
-		var player := owner_tree.get_first_node_in_group("player")
-		if player != null and player.has_method("award_xp"):
-			player.award_xp(combatant.xp_yield)
+		var members := owner_tree.get_nodes_in_group("party_member")
+		if not members.is_empty():
+			var first_member := members[0] as CombatBody2D
+			var party_level: int = first_member.combatant.level
+			var multiplier := CombatMath.xp_level_multiplier(combatant.level, party_level)
+			var amount := int(round(combatant.xp_yield * multiplier))
+			for member in members:
+				if member.has_method("award_xp"):
+					member.award_xp(amount)
 	_drop_loot()
 	queue_free()
 

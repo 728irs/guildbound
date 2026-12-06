@@ -359,11 +359,46 @@ func gain_xp(amount: int) -> void:
 		level += 1
 
 
-## Simple linear curve for now: level N needs N*(N-1)/2 * 50 total xp.
-## Placeholder -- not tuned, just monotonic and good enough to test
-## leveling/talent-point math against.
+## DESIGN.md's Experience and Leveling: approved XP-to-next-level
+## milestones (2026-12-04 Progression & Balance Handoff V1.1). The
+## handoff only specifies these points and proposes linear interpolation
+## between them as a provisional curve shape, not a final one -- level
+## 100 is the cap and has no "next" entry.
+const _XP_MILESTONES := {
+	1: 100, 5: 500, 10: 2000, 15: 4000, 20: 8000, 25: 15000, 30: 25000,
+	35: 40000, 40: 60000, 45: 90000, 50: 150000, 55: 225000, 60: 350000,
+	65: 500000, 70: 750000, 75: 1100000, 80: 1600000, 85: 2300000,
+	90: 3200000, 95: 4500000, 99: 6000000,
+}
+
+
+## XP required to go from `level` to `level + 1` -- an exact milestone
+## value where one exists, else linearly interpolated between the
+## nearest milestones below and above.
+static func _xp_to_next(level: int) -> float:
+	if _XP_MILESTONES.has(level):
+		return float(_XP_MILESTONES[level])
+	var levels: Array = _XP_MILESTONES.keys()
+	levels.sort()
+	var lower: int = levels[0]
+	var upper: int = levels[-1]
+	for l in levels:
+		if l < level:
+			lower = l
+		elif l > level:
+			upper = l
+			break
+	var t := float(level - lower) / float(upper - lower)
+	return lerpf(float(_XP_MILESTONES[lower]), float(_XP_MILESTONES[upper]), t)
+
+
+## Cumulative XP required to reach `target_level` starting from level 1
+## -- the sum of every intervening level's xp-to-next.
 func _xp_to_reach(target_level: int) -> int:
-	return int((target_level * (target_level - 1)) / 2.0 * 50)
+	var total := 0.0
+	for l in range(1, target_level):
+		total += _xp_to_next(l)
+	return int(round(total))
 
 
 ## Gentle growth so a level-100 character isn't absurd: +2%/level instead

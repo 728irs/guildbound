@@ -1861,11 +1861,16 @@ this writing -- each item below is its own planned phase:
   spending gold; no `gold` field exists anywhere on `PartyState`/
   `Combatant`; there is no saved-loadout storage/UI at all. "Job" still
   appears in a few player-facing strings.
-* **XP/leveling curve.** `Combatant._xp_to_reach()` is still the old
-  `N*(N-1)/2*50` linear placeholder, not the approved milestone table;
-  `gain_xp()` is still called on only the one `Combatant` that landed
-  the kill (`party_member_2d.gd`), not shared across the party; no
-  monster-level-vs-party-level XP multiplier exists.
+* ~~XP/leveling curve.~~ **Done (Phase 10).** `Combatant._xp_to_reach()`
+  now implements the approved milestone table (`_XP_MILESTONES`), with
+  `_xp_to_next()` linearly interpolating between milestones for levels
+  not explicitly listed, same as the handoff's own suggested provisional
+  approach. `Enemy2D._on_death()` now awards XP to every node in the
+  `party_member` group (both party members), not just whichever one
+  landed the kill, and scales the base `xp_yield` by
+  `CombatMath.xp_level_multiplier()` -- the monster-level-vs-party-level
+  table, using either member's level as "party level" since the two are
+  always kept in sync.
 * **Natural stat growth.** `Combatant.stat()` is still the flat
   `base * (1 + (level-1)*0.02)` placeholder; `data/classes.json`'s
   `base_stats` don't match the approved per-class base/growth tables,

@@ -16,6 +16,28 @@ static func _mitigation_k(attacker_level: int) -> float:
 	return 40.0 + float(attacker_level) * 8.0
 
 
+## DESIGN.md's Experience and Leveling: the monster-level-vs-party-level
+## XP multiplier -- lower-level monsters still grant *some* XP, so
+## material-farming low-level areas stays worthwhile.
+static func xp_level_multiplier(monster_level: int, party_level: int) -> float:
+	var diff := monster_level - party_level
+	if diff <= -11:
+		return 0.10
+	if diff <= -6:
+		return 0.50
+	if diff <= -3:
+		return 0.75
+	if diff <= -1:
+		return 0.90
+	if diff == 0:
+		return 1.00
+	if diff <= 2:
+		return 1.10
+	if diff <= 5:
+		return 1.25
+	return 1.50
+
+
 ## DESIGN.md's Damage, defense, and healing: `raw_damage = relevant_attack
 ## * coefficient`, then `passive_DR = min(0.80, defense / (defense + K))`,
 ## `damage_after_defense = raw_damage * (1 - passive_DR)`. A random roll
