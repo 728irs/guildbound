@@ -89,6 +89,14 @@ var _stagger_immunity_remaining: float = 0.0
 ## Appearance table).
 var equipped: Dictionary = {}
 
+## Physical slot -> enhancement level (1-10; a slot absent here is +0).
+## Tracked per slot rather than per item instance since there's no
+## item-instance/inventory system at all yet (see GameDB/equip() docs) --
+## a slot's level resets to +0 whenever a different item (or even a fresh
+## copy of the same item id) is equipped into it, same as the discarded
+## old item itself. See DESIGN.md's "Enhancement (approved)" section.
+var equipment_enhancement: Dictionary = {}
+
 ## Which equipped weapon swings next while dual wielding -- alternates
 ## between "main_hand" and "off_hand" each time a basic attack actually
 ## lands (see start_cooldown()). Meaningless otherwise; not persisted
@@ -162,6 +170,7 @@ func to_save_dict() -> Dictionary:
 		"current_hp": current_hp,
 		"current_mp": current_mp,
 		"equipped": equipped,
+		"equipment_enhancement": equipment_enhancement,
 		"hair_id": hair_id,
 		"eye_id": eye_id,
 		"face_id": face_id,
@@ -179,6 +188,7 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.allocated = d.get("allocated", {})
 	c.loadouts = d.get("loadouts", [])
 	c.equipped = d.get("equipped", {})
+	c.equipment_enhancement = d.get("equipment_enhancement", {})
 	c.hair_id = d.get("hair_id", GameDB.hair_styles()[0]["id"])
 	c.eye_id = d.get("eye_id", GameDB.eye_styles()[0]["id"])
 	c.face_id = d.get("face_id", GameDB.face_styles()[0]["id"])
@@ -880,8 +890,14 @@ func _stat_bonus(key: String) -> int:
 		for node in tree.get("nodes", []):
 			if node.has("effect") and node["effect"]["stat"] == key:
 				total += node_rank(tier, node["id"]) * int(node["effect"]["per_rank"])
-	for item_id in equipped.values():
-		total += int(GameDB.item_def(item_id).get("bonuses", {}).get(key, 0))
+	for slot in equipped:
+		# `bonuses` is 100% guaranteed base stats -- no random-bonus-attribute
+		# roll exists yet to separate out and exempt (Phase 14), so enhancement
+		# scales all of it per DESIGN.md's "Enhancement (approved)": +5%/level,
+		# additive not compounded (+10 = x1.50).
+		var base_bonus: int = int(GameDB.item_def(equipped[slot]).get("bonuses", {}).get(key, 0))
+		var enhance_level := int(equipment_enhancement.get(slot, 0))
+		total += int(round(base_bonus * (1.0 + 0.05 * enhance_level)))
 	total += int(round(_status_stat_bonus(key)))
 	return total
 
@@ -956,8 +972,10 @@ func equip(item_id: String, slot: String = "") -> bool:
 		if item.has("weapon_category") and not can_dual_wield():
 			return false
 	equipped[slot] = item_id
+	equipment_enhancement.erase(slot)
 	if slot == "main_hand" and _is_two_handed(item_id):
 		equipped.erase("off_hand")
+		equipment_enhancement.erase("off_hand")
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())
 	return true
@@ -971,8 +989,32 @@ func _is_two_handed(item_id: String) -> bool:
 
 func unequip(slot: String) -> void:
 	equipped.erase(slot)
+	equipment_enhancement.erase(slot)
 	current_hp = mini(current_hp, max_hp())
 	current_mp = mini(current_mp, max_mp())
+
+
+## +1 through +10, guaranteed success -- no failure/downgrade/destruction
+## risk (DESIGN.md's "Enhancement (approved)"). Returns false if the slot
+## is empty or already at the +10 cap. Gold/material costs are
+## deliberately not charged here: DESIGN.md marks the exact amounts
+## "starting design, TBD" and there's no monster-material currency yet
+## (that's the Phase 17 crafting system's job) -- inventing numbers for
+## either would violate the project's no-guessing-TBD-values rule.
+func enhance(slot: String) -> bool:
+	if equipped_item(slot) == "":
+		return false
+	var current_level := int(equipment_enhancement.get(slot, 0))
+	if current_level >= 10:
+		return false
+	equipment_enhancement[slot] = current_level + 1
+	current_hp = mini(current_hp, max_hp())
+	current_mp = mini(current_mp, max_mp())
+	return true
+
+
+func enhancement_level(slot: String) -> int:
+	return int(equipment_enhancement.get(slot, 0))
 
 
 func equipped_item(slot: String) -> String:

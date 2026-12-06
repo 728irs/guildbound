@@ -627,6 +627,67 @@ func test_ring_set_progress_uses_its_own_two_piece_track() -> void:
 	GameDB.items.erase("_test_ring_b")
 
 
+func test_enhance_raises_level_one_at_a_time_up_to_the_plus_10_cap() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	check(not w.enhance("main_hand"), "can't enhance an empty slot")
+	w.equip("iron_sword")
+	check(w.enhancement_level("main_hand") == 0, "a freshly equipped item starts at +0")
+	for i in range(10):
+		check(w.enhance("main_hand"), "+%d succeeds -- guaranteed success per DESIGN.md" % (i + 1))
+	check(w.enhancement_level("main_hand") == 10, "ten successful enhances reach the +10 cap")
+	check(not w.enhance("main_hand"), "can't enhance past +10")
+
+
+func test_enhancement_scales_guaranteed_base_stats_additively_not_compounded() -> void:
+	GameDB.items["_test_enhance_sword"] = {
+		"id": "_test_enhance_sword", "name": "Test Sword", "rarity": "common", "level": 1,
+		"slot": "main_hand", "weapon_category": "one_handed_sword", "bonuses": {"atk": 100},
+	}
+	var w := Combatant.from_class("warrior", 1)
+	var base_atk := w.stat("atk")
+	w.equip("_test_enhance_sword")
+	check(w.stat("atk") == base_atk + 100, "+0 grants the flat 100 atk with no scaling yet")
+	for i in range(3):
+		w.enhance("main_hand")
+	check(w.stat("atk") == base_atk + 115, "+3 adds 3 x 5%% = 15%% additively (115), not compounded")
+	for i in range(7):
+		w.enhance("main_hand")
+	check(w.stat("atk") == base_atk + 150, "+10 is exactly x1.50 on the guaranteed base stat")
+	GameDB.items.erase("_test_enhance_sword")
+
+
+func test_enhancement_level_is_discarded_with_the_item_on_unequip_or_replace() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("iron_sword")
+	w.enhance("main_hand")
+	w.enhance("main_hand")
+	check(w.enhancement_level("main_hand") == 2, "two enhances landed")
+	w.unequip("main_hand")
+	check(w.enhancement_level("main_hand") == 0, "unequipping discards the enhancement level along with the item")
+	w.equip("iron_sword")
+	check(w.enhancement_level("main_hand") == 0, "re-equipping (even the same item id) starts fresh at +0 -- there's no inventory to remember the old copy's level")
+
+
+func test_enhancement_does_not_affect_other_slots_or_two_handed_offhand_clear() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("wooden_buckler")
+	w.enhance("off_hand")
+	check(w.enhancement_level("off_hand") == 1, "off_hand enhanced independently")
+	w.equip("iron_sword")
+	check(w.enhancement_level("off_hand") == 1, "a one-handed main_hand equip leaves off_hand's enhancement untouched")
+	w.equip("oak_staff")   # two-handed -- clears off_hand entirely
+	check(w.enhancement_level("off_hand") == 0, "equipping a two-hander clears off_hand's enhancement along with the slot itself")
+
+
+func test_enhancement_round_trips_through_save_and_load() -> void:
+	var w := Combatant.from_class("warrior", 1)
+	w.equip("iron_sword")
+	w.enhance("main_hand")
+	w.enhance("main_hand")
+	var loaded := Combatant.from_save_dict(w.to_save_dict())
+	check(loaded.enhancement_level("main_hand") == 2, "enhancement level survives a save/load round trip")
+
+
 func test_attack_interval_comes_from_the_equipped_weapon_category() -> void:
 	var w := Combatant.from_class("warrior", 1)
 	var unarmed := w.attack_interval("main_hand")

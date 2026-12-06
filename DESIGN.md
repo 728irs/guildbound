@@ -1922,10 +1922,30 @@ this writing -- each item below is its own planned phase:
   to put in one -- itemization content, not a systems gap (tested via
   synthetic fixtures instead). Enhancement and the numerical-budget
   stat-derivation formulas are their own next phases (see below).
-* **Equipment enhancement, numerical budgets.** No enhancement level or
-  action exists anywhere; weapon/armor guaranteed stats aren't derived
-  from the approved `P`-by-level/source-factor/type-factor formulas at
-  all -- today's items are just hand-picked flat numbers.
+* ~~Equipment enhancement.~~ **Done (Phase 15).** `+1` through `+10`,
+  guaranteed success, tracked per equipped slot via
+  `Combatant.equipment_enhancement` (slot -> level) rather than per item
+  instance -- there's still no item-instance/inventory system (Phase 14),
+  so a slot's level is simply discarded, same as the old item itself,
+  whenever `equip()`/`unequip()` changes what's in it (including the
+  implicit off-hand clear from equipping a two-hander). `enhance(slot)`
+  is guaranteed-success with no failure/downgrade/destruction path, per
+  DESIGN.md. `_stat_bonus()` now scales each equipped item's `bonuses`
+  entry by `1 + 0.05 * level` -- additive per level, not compounded, so
+  `+10` is exactly `x1.50` -- which is correct to apply to 100% of
+  `bonuses` since (per Phase 14) nothing has rolled a random bonus
+  attribute to separate out yet, and set/legendary-unique effects are
+  never routed through `_stat_bonus()` at all. **Not done:** no gold or
+  monster-material cost is charged anywhere for enhancing -- the exact
+  amounts are explicitly "starting design, TBD" in this doc, and the
+  monster-material currency itself doesn't exist yet (that's crafting,
+  Phase 17), so there's nothing concrete to charge yet. Dismantling
+  (destroy-for-50%-materials-back) is equally un-charged/un-implemented
+  for the same reason, plus its own rounding is separately TBD.
+* **Equipment numerical budgets (weapon/armor).** Weapon/armor
+  guaranteed stats still aren't derived from the approved
+  `P`-by-level/source-factor/type-factor formulas at all -- today's
+  items are just hand-picked flat numbers.
 * **Crafting and capital services.** No crafter data, ranks, recipes, or
   quest-turn-in system exists; there is no Bazaar location of any kind
   (not even a placeholder zone, unlike the respec/sanctuary pattern used
