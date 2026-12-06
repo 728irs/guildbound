@@ -1942,10 +1942,30 @@ this writing -- each item below is its own planned phase:
   Phase 17), so there's nothing concrete to charge yet. Dismantling
   (destroy-for-50%-materials-back) is equally un-charged/un-implemented
   for the same reason, plus its own rounding is separately TBD.
-* **Equipment numerical budgets (weapon/armor).** Weapon/armor
-  guaranteed stats still aren't derived from the approved
-  `P`-by-level/source-factor/type-factor formulas at all -- today's
-  items are just hand-picked flat numbers.
+* ~~Equipment numerical budgets (weapon/armor).~~ **Partially done
+  (Phase 16) -- blocked on a real gap in this document, not a choice.**
+  `GameDB` now has every piece of this section's math that's actually
+  fully specified here: the 21-entry `WEAPON_POWER_BY_LEVEL` reference
+  table (`weapon_power(level)`), the seven `SOURCE_QUALITY_FACTORS`
+  (`source_quality_factor(id)`), the 8-slot `ARMOR_SLOT_SHARES` (sums to
+  1.0, checked in `validate()`), and the cloth/medium/heavy
+  `ARMOR_TYPE_FACTORS` for PDEF/MDEF/PATK/MATK. `weapon_guaranteed_attack()`
+  and `armor_slot_stat_budget()` implement the two approved formulas in
+  full. **Not done, and not invented:** actually replacing any item's
+  flat numbers needs two more multipliers this document references as
+  if already defined but never actually states a value for --
+  (1) each weapon category's own **power factor** (its "share of `P`"):
+  the doc says it "sits alongside the base-interval table already
+  approved," but that table (`data/weapons.json` / the Weapons section)
+  only ever carries hands/base_interval/impact, no power-factor column,
+  for any of the 24 categories; (2) armor's "**full armor budget**" by
+  level -- the slot-share/type-factor tables are given, but the single
+  number they're a percentage *of* (armor's equivalent of weapon `P`) is
+  never defined anywhere in this document, just referred to as if it
+  were. Both formula functions above take these as caller-supplied
+  parameters instead of guessing at either table, so they're ready to
+  use the moment the real numbers are supplied. Until then, items keep
+  their Phase 14 hand-picked flat `bonuses`.
 * **Crafting and capital services.** No crafter data, ranks, recipes, or
   quest-turn-in system exists; there is no Bazaar location of any kind
   (not even a placeholder zone, unlike the respec/sanctuary pattern used

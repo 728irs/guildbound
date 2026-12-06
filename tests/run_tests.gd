@@ -585,6 +585,41 @@ func test_rarity_table_has_the_five_approved_tiers_no_mythic() -> void:
 		check(String(r["name"]) != "" and String(r["color"]) != "", "%s has a name and a color" % id)
 
 
+func test_weapon_power_by_level_matches_the_approved_reference_table() -> void:
+	check(GameDB.weapon_power(1) == 10, "level 1 P = 10")
+	check(GameDB.weapon_power(50) == 265, "level 50 P = 265")
+	check(GameDB.weapon_power(100) == 1350, "level 100 P = 1350")
+	check(GameDB.WEAPON_POWER_BY_LEVEL.size() == 21, "21 entries -- 1, then every multiple of 5 up to 100")
+
+
+func test_source_quality_factors_match_the_approved_table() -> void:
+	check(is_equal_approx(GameDB.source_quality_factor("vendor"), 0.80), "vendor = 0.80")
+	check(is_equal_approx(GameDB.source_quality_factor("regular_monster"), 1.00), "regular monster = 1.00")
+	check(is_equal_approx(GameDB.source_quality_factor("boss_legendary"), 1.50), "boss legendary = 1.50, the highest factor")
+
+
+func test_weapon_guaranteed_attack_applies_power_source_and_enhancement() -> void:
+	var base := GameDB.weapon_guaranteed_attack(100, 1.0, "regular_monster")
+	check(base == 1350, "P(100) x 1.0 power factor x 1.00 source x +0 enhancement = 1350")
+	var enhanced := GameDB.weapon_guaranteed_attack(100, 1.0, "regular_monster", 10)
+	check(enhanced == 2025, "+10 enhancement is x1.50, matching Combatant's own enhancement math (1350 x 1.5 = 2025)")
+	var boss := GameDB.weapon_guaranteed_attack(100, 1.0, "boss")
+	check(boss == 1823, "a boss source's 1.35 factor is applied on top of P (1350 x 1.35 = 1822.5, rounds to 1823)")
+
+
+func test_armor_slot_shares_sum_to_the_full_budget() -> void:
+	var total := 0.0
+	for slot in GameDB.ARMOR_SLOT_SHARES:
+		total += float(GameDB.ARMOR_SLOT_SHARES[slot])
+	check(is_equal_approx(total, 1.0), "chest/legs/head/shoulders/gloves/boots/back/belt shares sum to the full 100% budget")
+
+
+func test_armor_slot_stat_budget_applies_share_and_type_factor() -> void:
+	check(is_equal_approx(GameDB.armor_slot_stat_budget(1000.0, "chest", "heavy", "pdef"), 375.0), "1000 x 25% chest share x 1.50 heavy pdef factor = 375")
+	check(is_equal_approx(GameDB.armor_slot_stat_budget(1000.0, "chest", "cloth", "matk"), 250.0), "1000 x 25% chest share x 1.00 cloth matk factor = 250")
+	check(is_equal_approx(GameDB.armor_slot_stat_budget(1000.0, "legs", "medium", "patk"), 150.0), "1000 x 20% legs share x 0.75 medium patk factor = 150")
+
+
 func test_armor_set_progress_tracks_equipped_pieces_and_cumulative_thresholds() -> void:
 	GameDB.items["_test_set_chest"] = {"id": "_test_set_chest", "name": "Test Chest", "rarity": "epic", "level": 1, "slot": "chest", "bonuses": {}}
 	GameDB.items["_test_set_legs"] = {"id": "_test_set_legs", "name": "Test Legs", "rarity": "epic", "level": 1, "slot": "legs", "bonuses": {}}

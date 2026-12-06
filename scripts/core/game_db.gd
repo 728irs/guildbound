@@ -110,6 +110,43 @@ const ARMOR_SET_SLOTS: Array[String] = ["head", "shoulders", "chest", "gloves", 
 const ARMOR_SET_THRESHOLDS: Array[int] = [2, 4, 6]
 const RING_SET_THRESHOLDS: Array[int] = [2]
 
+## DESIGN.md's "Equipment numerical budgets (approved)": the reference
+## weapon power `P` by level -- "the baseline every weapon's guaranteed
+## attack is built from". Keyed by level since item level is already
+## validated to be 1 or a multiple of 5 up to 100 (_validate_item), which
+## exactly matches this table's granularity -- no interpolation needed.
+const WEAPON_POWER_BY_LEVEL: Dictionary = {
+	1: 10, 5: 20, 10: 35, 15: 50, 20: 70, 25: 90, 30: 115, 35: 145, 40: 180,
+	45: 220, 50: 265, 55: 315, 60: 375, 65: 445, 70: 525, 75: 620, 80: 730,
+	85: 855, 90: 1000, 95: 1165, 100: 1350,
+}
+## DESIGN.md's source quality factors -- multiply into every item's
+## guaranteed stats depending on where it came from.
+const SOURCE_QUALITY_IDS: Array[String] = [
+	"vendor", "regular_monster", "crafted", "elite", "boss",
+	"crafted_legendary", "boss_legendary",
+]
+const SOURCE_QUALITY_FACTORS: Dictionary = {
+	"vendor": 0.80, "regular_monster": 1.00, "crafted": 1.15, "elite": 1.20,
+	"boss": 1.35, "crafted_legendary": 1.40, "boss_legendary": 1.50,
+}
+## DESIGN.md's armor slot shares of "the full armor budget" -- sums to
+## 1.0 across the 8 armor-ish slots it lists (checked in validate()).
+## Note: weapon slots (main_hand/off_hand) and accessories (neck/
+## ring_1/ring_2/specialty) aren't part of this table at all.
+const ARMOR_SLOT_SHARES: Dictionary = {
+	"chest": 0.25, "legs": 0.20, "head": 0.15, "shoulders": 0.10,
+	"gloves": 0.10, "boots": 0.10, "back": 0.05, "belt": 0.05,
+}
+const ARMOR_TYPE_IDS: Array[String] = ["cloth", "medium", "heavy"]
+## Each armor type's attack/defense factors (DESIGN.md: "unchanged from
+## the original spec, reaffirmed here").
+const ARMOR_TYPE_FACTORS: Dictionary = {
+	"cloth": {"pdef": 0.50, "mdef": 1.50, "patk": 0.25, "matk": 1.00},
+	"medium": {"pdef": 1.00, "mdef": 1.00, "patk": 0.75, "matk": 0.75},
+	"heavy": {"pdef": 1.50, "mdef": 0.50, "patk": 1.00, "matk": 0.25},
+}
+
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
 static var monsters: Dictionary = {}      # id -> monster dict
@@ -202,6 +239,48 @@ static func set_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(sets.has(id), "Unknown set: " + id)
 	return sets[id]
+
+
+## DESIGN.md's reference weapon power `P` for `level` (WEAPON_POWER_BY_LEVEL).
+static func weapon_power(level: int) -> int:
+	assert(WEAPON_POWER_BY_LEVEL.has(level), "No reference weapon power defined for level " + str(level))
+	return int(WEAPON_POWER_BY_LEVEL[level])
+
+
+## DESIGN.md's source quality multiplier for one of SOURCE_QUALITY_IDS.
+static func source_quality_factor(id: String) -> float:
+	assert(SOURCE_QUALITY_FACTORS.has(id), "Unknown source quality: " + id)
+	return float(SOURCE_QUALITY_FACTORS[id])
+
+
+## DESIGN.md's approved formula: "Weapon guaranteed attack = P *
+## weapon_power_factor * source_factor * (1 + 0.05*enhancement)".
+## `weapon_power_factor` is each weapon category's own share of P --
+## DESIGN.md says this "sits alongside the base-interval table already
+## approved", but that table (weapons.json/WEAPON_CATEGORIES) only
+## actually carries hands/base_interval/impact; no per-category power
+## factor is written down anywhere in DESIGN.md despite the cross-
+## reference. Rather than invent 24 numbers, this takes the factor as a
+## caller-supplied parameter so the formula is ready to use the moment
+## that table is actually supplied -- see DESIGN.md's reconciliation
+## notes for Phase 16.
+static func weapon_guaranteed_attack(level: int, weapon_power_factor: float, source_id: String, enhancement_level: int = 0) -> int:
+	var value := weapon_power(level) * weapon_power_factor * source_quality_factor(source_id) * (1.0 + 0.05 * enhancement_level)
+	return int(round(value))
+
+
+## DESIGN.md's armor slot-share/type-factor formula, applied against a
+## caller-supplied `total_armor_budget` -- DESIGN.md gives per-slot
+## shares and per-type factors for PDEF/MDEF/PATK/MATK but, unlike
+## weapons' reference power `P`, never actually states what the "full
+## armor budget" magnitude is at a given level, so that total is a
+## parameter here rather than an invented number. See Phase 16 notes.
+static func armor_slot_stat_budget(total_armor_budget: float, slot: String, armor_type: String, stat_key: String) -> float:
+	assert(ARMOR_SLOT_SHARES.has(slot), "Not an armor-budget slot: " + slot)
+	assert(ARMOR_TYPE_FACTORS.has(armor_type), "Unknown armor type: " + armor_type)
+	var type_factors: Dictionary = ARMOR_TYPE_FACTORS[armor_type]
+	assert(type_factors.has(stat_key), "Armor type factors have no entry for stat " + stat_key)
+	return total_armor_budget * float(ARMOR_SLOT_SHARES[slot]) * float(type_factors[stat_key])
 
 
 ## One of DESIGN.md's 24 weapon categories (Equipment & Appearance's
@@ -381,7 +460,18 @@ static func validate() -> Array[String]:
 	_validate_appearance(errors)
 	for id in sets:
 		_validate_set(errors, id, sets[id])
+	_validate_armor_slot_shares(errors)
 	return errors
+
+
+## Sanity check on the ARMOR_SLOT_SHARES const itself (DESIGN.md's
+## 25/20/15/10/10/10/5/5 slot-share table should sum to the full budget).
+static func _validate_armor_slot_shares(errors: Array[String]) -> void:
+	var total := 0.0
+	for slot in ARMOR_SLOT_SHARES:
+		total += float(ARMOR_SLOT_SHARES[slot])
+	if not is_equal_approx(total, 1.0):
+		errors.append("ARMOR_SLOT_SHARES: slot shares sum to %.3f, not 1.0" % total)
 
 
 ## DESIGN.md's "Five rarities only -- Mythic is explicitly removed" --
