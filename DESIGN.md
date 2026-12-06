@@ -1966,10 +1966,35 @@ this writing -- each item below is its own planned phase:
   parameters instead of guessing at either table, so they're ready to
   use the moment the real numbers are supplied. Until then, items keep
   their Phase 14 hand-picked flat `bonuses`.
-* **Crafting and capital services.** No crafter data, ranks, recipes, or
-  quest-turn-in system exists; there is no Bazaar location of any kind
-  (not even a placeholder zone, unlike the respec/sanctuary pattern used
-  elsewhere).
+* ~~Crafting and capital services (data model).~~ **Partially done
+  (Phase 17).** `data/crafters.json` has the four approved crafters
+  (name/scope, `GameDB.CRAFTER_IDS`); `GameDB.CRAFTER_RANK_TITLES` has
+  the ten shared rank titles, and `crafter_rank_for_level()` maps a
+  recipe's equipment level to the rank that unlocks it (the 1-10/
+  11-20/.../91-100 tiers). `data/recipes.json` holds the recipe schema
+  (crafter/output item/equipment level/optional `legendary` flag),
+  validated by `GameDB.validate()`. `PartyState` tracks each crafter's
+  rank and which legendary recipes have been discovered (both shared
+  across the party, per DESIGN.md), with `rank_up_crafter()`/
+  `can_craft()`/`craft()` (craft() equips the output straight onto a
+  target, same as any other equip() -- still no gear inventory to hand
+  it to instead). **Not done, and not all of it invent-able:**
+  `data/recipes.json` has no real recipes in it, same as `sets.json` in
+  Phase 14 -- itemization content, not a systems gap. `rank_up_crafter()`
+  is a bare mechanism call standing in for "completed one of the nine
+  material-collection quests" -- there is no quest system of any kind
+  in this codebase to actually track quest progress, objectives, or
+  turn-ins, and building one is its own (unscoped) feature, not part of
+  a crafting *data model*. Recipe gold/material costs are entirely
+  unimplemented, and unlike enhancement's "TBD exact amounts" this is a
+  harder gap: there's no monster-material currency/inventory of any kind
+  to even assign a TBD cost to (no mining/gathering, and the old
+  Tailoring-era goods registry was fully removed in the platformer
+  pivot). There is still no Bazaar location of any kind, not even a
+  placeholder zone -- deliberately not added this phase since nothing
+  in-game would gate on it yet (no crafting screen exists, unlike how
+  RespecZone2D was built alongside TalentScreen's actual gating); build
+  it alongside whichever phase adds a real crafting UI.
 * **Enemy balance.** `CombatMath._mitigation_k()` is still the old
   `40 + 8*level` placeholder, not the approved `30 + 4*L + 0.12*L*L`;
   `data/monsters.json`'s hand-authored stats were never derived from (or

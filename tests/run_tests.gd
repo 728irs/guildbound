@@ -489,6 +489,63 @@ func test_party_gold_is_a_single_shared_wallet_not_per_character() -> void:
 	check(p.gold == 0, "the wallet is drained")
 
 
+func test_crafter_rank_starts_at_apprentice_and_ranks_up_one_at_a_time() -> void:
+	var p := PartyState.new()
+	check(p.crafter_rank("blacksmith") == 1, "a fresh party starts every crafter at rank 1 (Apprentice)")
+	check(GameDB.crafter_rank_title(p.crafter_rank("blacksmith")) == "Apprentice", "rank 1's title is Apprentice")
+	for i in range(9):
+		check(p.rank_up_crafter("blacksmith"), "rank-up %d of 9 succeeds -- nine quests reach the rank-10 cap" % (i + 1))
+	check(p.crafter_rank("blacksmith") == 10, "nine rank-ups from 1 reach the cap of 10")
+	check(GameDB.crafter_rank_title(10) == "Legendary", "rank 10's title is Legendary")
+	check(not p.rank_up_crafter("blacksmith"), "can't rank up past the cap")
+	check(p.crafter_rank("outfitter") == 1, "crafters rank up independently of each other")
+
+
+func test_crafter_rank_for_level_matches_the_ten_five_level_tiers() -> void:
+	check(GameDB.crafter_rank_for_level(1) == 1, "level 1 needs only rank 1 (1-10)")
+	check(GameDB.crafter_rank_for_level(10) == 1, "level 10 is still within rank 1's range")
+	check(GameDB.crafter_rank_for_level(11) == 2, "level 11 needs rank 2 (11-20)")
+	check(GameDB.crafter_rank_for_level(91) == 10, "level 91 needs the rank-10 cap (91-100)")
+	check(GameDB.crafter_rank_for_level(100) == 10, "level 100 also needs rank 10")
+
+
+func test_can_craft_gates_on_crafter_rank_and_legendary_discovery() -> void:
+	GameDB.items["_test_craft_output"] = {"id": "_test_craft_output", "name": "Test Blade", "rarity": "common", "level": 15, "slot": "main_hand", "weapon_category": "one_handed_sword", "bonuses": {"atk": 5}}
+	GameDB.recipes["_test_recipe"] = {"id": "_test_recipe", "crafter_id": "blacksmith", "output_item_id": "_test_craft_output", "equipment_level": 15}
+	GameDB.recipes["_test_legendary_recipe"] = {"id": "_test_legendary_recipe", "crafter_id": "blacksmith", "output_item_id": "_test_craft_output", "equipment_level": 15, "legendary": true}
+
+	var p := PartyState.new()
+	var w := Combatant.from_class("warrior", 15)
+	check(not p.can_craft("_test_recipe"), "rank 1 (1-10) doesn't cover a level-15 recipe yet")
+	check(not p.craft("_test_recipe", w), "craft() fails the same way can_craft() does")
+	p.rank_up_crafter("blacksmith")
+	check(p.can_craft("_test_recipe"), "rank 2 (11-20) now covers it")
+	check(p.craft("_test_recipe", w), "crafting succeeds once gated open")
+	check(w.equipped_item("main_hand") == "_test_craft_output", "craft() equips the output straight onto the target")
+
+	check(not p.can_craft("_test_legendary_recipe"), "a legendary recipe still needs discovering even at the right rank")
+	check(not p.learn_legendary_recipe("_test_recipe"), "learn_legendary_recipe refuses a non-legendary recipe")
+	check(p.learn_legendary_recipe("_test_legendary_recipe"), "learning the legendary recipe succeeds")
+	check(p.can_craft("_test_legendary_recipe"), "now it's craftable too")
+
+	GameDB.recipes.erase("_test_recipe")
+	GameDB.recipes.erase("_test_legendary_recipe")
+	GameDB.items.erase("_test_craft_output")
+
+
+func test_crafting_state_round_trips_through_save_dict() -> void:
+	var p := PartyState.new()
+	p.rank_up_crafter("outfitter")
+	p.rank_up_crafter("outfitter")
+	GameDB.recipes["_test_legendary_save"] = {"id": "_test_legendary_save", "crafter_id": "artificer", "output_item_id": "iron_sword", "equipment_level": 50, "legendary": true}
+	p.learn_legendary_recipe("_test_legendary_save")
+
+	var loaded := PartyState.from_save_dict(p.to_save_dict())
+	check(loaded.crafter_rank("outfitter") == 3, "crafter rank survives a save/load round trip")
+	check(loaded.knows_legendary_recipe("_test_legendary_save"), "known legendary recipes survive a save/load round trip")
+	GameDB.recipes.erase("_test_legendary_save")
+
+
 func test_save_system_writes_and_reads_a_real_file() -> void:
 	var p := PartyState.new()
 	var w := Combatant.from_class("mage", 12)
@@ -583,6 +640,13 @@ func test_rarity_table_has_the_five_approved_tiers_no_mythic() -> void:
 	for id in GameDB.RARITY_IDS:
 		var r := GameDB.rarity_def(id)
 		check(String(r["name"]) != "" and String(r["color"]) != "", "%s has a name and a color" % id)
+
+
+func test_crafter_table_has_the_four_approved_crafters() -> void:
+	check(GameDB.CRAFTER_IDS.size() == 4, "exactly four crafters -- consolidated down from an earlier eight")
+	for id in GameDB.CRAFTER_IDS:
+		var c := GameDB.crafter_def(id)
+		check(String(c["name"]) != "" and String(c["scope"]) != "", "%s has a name and a scope" % id)
 
 
 func test_weapon_power_by_level_matches_the_approved_reference_table() -> void:

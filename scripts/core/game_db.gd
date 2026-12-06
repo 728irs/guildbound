@@ -146,6 +146,17 @@ const ARMOR_TYPE_FACTORS: Dictionary = {
 	"medium": {"pdef": 1.00, "mdef": 1.00, "patk": 0.75, "matk": 0.75},
 	"heavy": {"pdef": 1.50, "mdef": 0.50, "patk": 1.00, "matk": 0.25},
 }
+## DESIGN.md's Crafting and capital services: exactly these four NPC
+## crafters (consolidated down from an earlier eight) -- see
+## data/crafters.json for each one's scope.
+const CRAFTER_IDS: Array[String] = ["blacksmith", "outfitter", "weapons_engineer", "artificer"]
+## "All four crafters share the same ten rank titles, each unlocking
+## that crafter's next two five-level recipe tiers" -- index 0 is rank 1.
+const CRAFTER_RANK_TITLES: Array[String] = [
+	"Apprentice", "Journeyman", "Adept", "Expert", "Artisan",
+	"Master", "Grandmaster", "Master Artisan", "Highmaster", "Legendary",
+]
+const CRAFTER_MAX_RANK := 10
 
 static var _loaded := false
 static var classes: Dictionary = {}       # id -> class dict
@@ -156,6 +167,8 @@ static var status_effects: Dictionary = {}      # id -> status effect dict
 static var knockback_resistance: Dictionary = {}    # path (archetype) id -> fraction, Lv10 value
 static var progression: Dictionary = {}
 static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
+static var crafters: Dictionary = {}      # id -> crafter dict (name/scope)
+static var recipes: Dictionary = {}       # id -> recipe dict
 static var rarities: Dictionary = {}      # id -> rarity dict (name/color/random_bonus_attributes)
 static var sets: Dictionary = {}          # id -> armor/ring set dict
 
@@ -181,6 +194,10 @@ static func ensure_loaded() -> void:
 		rarities[r["id"]] = r
 	for s in _load("sets.json")["sets"]:
 		sets[s["id"]] = s
+	for c in _load("crafters.json")["crafters"]:
+		crafters[c["id"]] = c
+	for r in _load("recipes.json")["recipes"]:
+		recipes[r["id"]] = r
 
 
 static func _load(file: String) -> Variant:
@@ -281,6 +298,37 @@ static func armor_slot_stat_budget(total_armor_budget: float, slot: String, armo
 	var type_factors: Dictionary = ARMOR_TYPE_FACTORS[armor_type]
 	assert(type_factors.has(stat_key), "Armor type factors have no entry for stat " + stat_key)
 	return total_armor_budget * float(ARMOR_SLOT_SHARES[slot]) * float(type_factors[stat_key])
+
+
+## One of the four approved crafters (CRAFTER_IDS) -- name/scope.
+static func crafter_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(crafters.has(id), "Unknown crafter: " + id)
+	return crafters[id]
+
+
+## CRAFTER_RANK_TITLES[rank - 1] -- `rank` is 1-10.
+static func crafter_rank_title(rank: int) -> String:
+	assert(rank >= 1 and rank <= CRAFTER_MAX_RANK, "Crafter rank out of range: " + str(rank))
+	return CRAFTER_RANK_TITLES[rank - 1]
+
+
+## Which crafter rank's "recipe equipment levels" range (1-10, 11-20, ...,
+## 91-100) covers `level` -- i.e. the minimum rank needed to unlock a
+## recipe for gear of that level. `level` must be 1-100.
+static func crafter_rank_for_level(level: int) -> int:
+	assert(level >= 1 and level <= 100, "Level out of range: " + str(level))
+	return clampi(int(ceil(level / 10.0)), 1, CRAFTER_MAX_RANK)
+
+
+## One recipe: {"id", "crafter_id", "output_item_id", "equipment_level",
+## "legendary" (optional, default false)}. See PartyState.can_craft()/
+## craft() for the rank/discovery gating, and DESIGN.md's reconciliation
+## notes for why this table has no real entries yet.
+static func recipe_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(recipes.has(id), "Unknown recipe: " + id)
+	return recipes[id]
 
 
 ## One of DESIGN.md's 24 weapon categories (Equipment & Appearance's
@@ -461,6 +509,9 @@ static func validate() -> Array[String]:
 	for id in sets:
 		_validate_set(errors, id, sets[id])
 	_validate_armor_slot_shares(errors)
+	_validate_crafters(errors)
+	for id in recipes:
+		_validate_recipe(errors, id, recipes[id])
 	return errors
 
 
@@ -472,6 +523,41 @@ static func _validate_armor_slot_shares(errors: Array[String]) -> void:
 		total += float(ARMOR_SLOT_SHARES[slot])
 	if not is_equal_approx(total, 1.0):
 		errors.append("ARMOR_SLOT_SHARES: slot shares sum to %.3f, not 1.0" % total)
+
+
+## DESIGN.md's "Four NPC crafters (consolidated down from an earlier
+## eight)" -- exactly CRAFTER_IDS, no more, no fewer, each with a
+## name/scope.
+static func _validate_crafters(errors: Array[String]) -> void:
+	for id in CRAFTER_IDS:
+		if not crafters.has(id):
+			errors.append("crafters: missing the approved crafter %s" % id)
+	for id in crafters:
+		if not CRAFTER_IDS.has(id):
+			errors.append("crafters: %s isn't one of the four approved crafters" % id)
+			continue
+		var c: Dictionary = crafters[id]
+		if String(c.get("name", "")) == "":
+			errors.append("crafters: %s has no name" % id)
+		if String(c.get("scope", "")) == "":
+			errors.append("crafters: %s has no scope" % id)
+
+
+## One recipe's crafter_id/output_item_id/equipment_level all resolve to
+## something real. `legendary` recipes still need a real equipment_level
+## (DESIGN.md's "requiring both the appropriate rank and difficult
+## materials" -- the rank half of that is this recipe's own
+## equipment_level via crafter_rank_for_level()).
+static func _validate_recipe(errors: Array[String], id: String, r: Dictionary) -> void:
+	var crafter_id: String = String(r.get("crafter_id", ""))
+	if not CRAFTER_IDS.has(crafter_id):
+		errors.append("recipes: %s has no valid crafter_id" % id)
+	var output_item_id: String = String(r.get("output_item_id", ""))
+	if not items.has(output_item_id):
+		errors.append("recipes: %s's output_item_id %s isn't a real item" % [id, output_item_id])
+	var level: int = int(r.get("equipment_level", -1))
+	if level < 1 or level > 100:
+		errors.append("recipes: %s has no valid equipment_level (1-100)" % id)
 
 
 ## DESIGN.md's "Five rarities only -- Mythic is explicitly removed" --

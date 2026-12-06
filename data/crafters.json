@@ -1,0 +1,8 @@
+{
+  "crafters": [
+    {"id": "blacksmith", "name": "Blacksmith", "scope": "Melee weapons, heavy armor, shields/bucklers"},
+    {"id": "outfitter", "name": "Outfitter", "scope": "Cloth/medium armor, capes, belts, whips"},
+    {"id": "weapons_engineer", "name": "Weapons Engineer", "scope": "Bows, crossbows, guns, throwing weapons, ammunition"},
+    {"id": "artificer", "name": "Artificer", "scope": "Magical weapons/off-hands, relics, rings, necklaces"}
+  ]
+}

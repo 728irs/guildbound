@@ -13,6 +13,22 @@ var members: Array[Combatant] = []
 ## against. See spend_gold()/add_gold().
 var gold: int = 0
 
+## DESIGN.md's Crafting and capital services: each of the four crafters
+## (GameDB.CRAFTER_IDS) progresses independently, shared across the
+## whole party -- absent here means rank 1 (Apprentice). "Nine
+## material-collection quests" take a crafter from rank 1 to the
+## rank-10 cap, one quest per rank-up; no quest-content/material-
+## tracking system exists yet to drive that automatically, so
+## rank_up_crafter() is a direct mechanism call standing in for
+## "completed one of this crafter's quests", same spirit as Combatant's
+## cost-less enhance().
+var crafter_ranks: Dictionary = {}
+
+## Legendary recipes "are discovered separately and handed to the
+## relevant crafter" -- i.e. not unlocked by rank alone like ordinary
+## tiers. Shared across the party, same as crafter_ranks.
+var known_legendary_recipes: Array[String] = []
+
 ## DESIGN.md's Combat engagement and AI: "both party members share one
 ## combat state". Not persisted (fresh "out of combat" on every load, same
 ## as cooldowns) -- see on_engagement_trigger()/on_hit_taken()/tick_combat_state().
@@ -70,6 +86,56 @@ func spend_gold(amount: int) -> bool:
 		return false
 	gold -= amount
 	return true
+
+
+func crafter_rank(crafter_id: String) -> int:
+	return int(crafter_ranks.get(crafter_id, 1))
+
+
+## Stands in for completing one of that crafter's nine material-
+## collection quests -- see crafter_ranks' doc comment. Returns false if
+## already at the rank-10 cap.
+func rank_up_crafter(crafter_id: String) -> bool:
+	var current := crafter_rank(crafter_id)
+	if current >= GameDB.CRAFTER_MAX_RANK:
+		return false
+	crafter_ranks[crafter_id] = current + 1
+	return true
+
+
+func knows_legendary_recipe(recipe_id: String) -> bool:
+	return known_legendary_recipes.has(recipe_id)
+
+
+## "Discovered separately and handed to the relevant crafter" -- false
+## if `recipe_id` isn't actually a legendary recipe, or is already known.
+func learn_legendary_recipe(recipe_id: String) -> bool:
+	if not bool(GameDB.recipe_def(recipe_id).get("legendary", false)) or knows_legendary_recipe(recipe_id):
+		return false
+	known_legendary_recipes.append(recipe_id)
+	return true
+
+
+## Whether `recipe_id` could be crafted right now: the relevant crafter's
+## rank covers the recipe's equipment level, and -- for a legendary
+## recipe -- it's actually been discovered first.
+func can_craft(recipe_id: String) -> bool:
+	var recipe: Dictionary = GameDB.recipe_def(recipe_id)
+	if bool(recipe.get("legendary", false)) and not knows_legendary_recipe(recipe_id):
+		return false
+	return crafter_rank(String(recipe["crafter_id"])) >= GameDB.crafter_rank_for_level(int(recipe["equipment_level"]))
+
+
+## Crafts `recipe_id` straight onto `target` -- DESIGN.md's "crafting
+## only ever produces gear for the two party members", and there's still
+## no gear inventory (Phase 14) to hand the result to instead, so this
+## just equips it, same discard-the-old-item behavior as any other
+## equip(). No gold/material cost is charged: recipes have no cost data
+## at all yet (see DESIGN.md's reconciliation notes).
+func craft(recipe_id: String, target: Combatant) -> bool:
+	if not can_craft(recipe_id):
+		return false
+	return target.equip(String(GameDB.recipe_def(recipe_id)["output_item_id"]))
 
 
 func is_in_combat() -> bool:
@@ -134,6 +200,8 @@ func to_save_dict() -> Dictionary:
 	return {
 		"members": members.map(func(c: Combatant): return c.to_save_dict()),
 		"gold": gold,
+		"crafter_ranks": crafter_ranks,
+		"known_legendary_recipes": known_legendary_recipes,
 	}
 
 
@@ -142,4 +210,6 @@ static func from_save_dict(d: Dictionary) -> PartyState:
 	for m in d.get("members", []):
 		p.members.append(Combatant.from_save_dict(m))
 	p.gold = int(d.get("gold", 0))
+	p.crafter_ranks = d.get("crafter_ranks", {})
+	p.known_legendary_recipes.assign(d.get("known_legendary_recipes", []))
 	return p
