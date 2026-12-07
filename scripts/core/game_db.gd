@@ -171,6 +171,13 @@ static var crafters: Dictionary = {}      # id -> crafter dict (name/scope)
 static var recipes: Dictionary = {}       # id -> recipe dict
 static var rarities: Dictionary = {}      # id -> rarity dict (name/color/random_bonus_attributes)
 static var sets: Dictionary = {}          # id -> armor/ring set dict
+## Phase 19: quest tracking. v1 objective types are "kill" (monster_id +
+## count, driven by Enemy2D._on_death()) and "reach_level" (party level,
+## needs no new tracking system at all) -- a "collect N material" type is
+## deliberately NOT supported yet: there's no inventory/materials system
+## for a collected item to live in (see PartyState.craft()'s own "no gear
+## inventory" note), so collect-style quests wait on that.
+static var quests: Dictionary = {}        # id -> quest dict
 
 
 static func ensure_loaded() -> void:
@@ -198,6 +205,8 @@ static func ensure_loaded() -> void:
 		crafters[c["id"]] = c
 	for r in _load("recipes.json")["recipes"]:
 		recipes[r["id"]] = r
+	for q in _load("quests.json")["quests"]:
+		quests[q["id"]] = q
 
 
 static func _load(file: String) -> Variant:
@@ -329,6 +338,17 @@ static func recipe_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(recipes.has(id), "Unknown recipe: " + id)
 	return recipes[id]
+
+
+## One quest: {"id", "name", "description", "level_min", "requires"
+## (Array[String] of prerequisite quest ids), "objective"
+## ({"type":"kill","monster_id","count"} or {"type":"reach_level","level"}),
+## "rewards" ({"xp"?, "gold"?}, either optional)}. See QuestState for the
+## runtime unlock/progress/turn-in logic.
+static func quest_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(quests.has(id), "Unknown quest: " + id)
+	return quests[id]
 
 
 ## One of DESIGN.md's 24 weapon categories (Equipment & Appearance's
@@ -512,6 +532,8 @@ static func validate() -> Array[String]:
 	_validate_crafters(errors)
 	for id in recipes:
 		_validate_recipe(errors, id, recipes[id])
+	for id in quests:
+		_validate_quest(errors, id, quests[id])
 	return errors
 
 
@@ -558,6 +580,29 @@ static func _validate_recipe(errors: Array[String], id: String, r: Dictionary) -
 	var level: int = int(r.get("equipment_level", -1))
 	if level < 1 or level > 100:
 		errors.append("recipes: %s has no valid equipment_level (1-100)" % id)
+
+
+## A quest's "requires" ids all point at other real quests (and never at
+## itself -- a self-requirement could never unlock), and its objective is
+## one of the two v1-supported types with the fields that type needs.
+static func _validate_quest(errors: Array[String], id: String, q: Dictionary) -> void:
+	for req in q.get("requires", []):
+		if req == id:
+			errors.append("quests: %s requires itself" % id)
+		elif not quests.has(req):
+			errors.append("quests: %s requires unknown quest %s" % [id, req])
+	var objective: Dictionary = q.get("objective", {})
+	match String(objective.get("type", "")):
+		"kill":
+			if not monsters.has(String(objective.get("monster_id", ""))):
+				errors.append("quests: %s's kill objective references unknown monster %s" % [id, objective.get("monster_id", "<missing>")])
+			if int(objective.get("count", 0)) < 1:
+				errors.append("quests: %s's kill objective needs count >= 1" % id)
+		"reach_level":
+			if int(objective.get("level", 0)) < 1:
+				errors.append("quests: %s's reach_level objective needs level >= 1" % id)
+		_:
+			errors.append("quests: %s has no valid objective type (kill/reach_level)" % id)
 
 
 ## DESIGN.md's "Five rarities only -- Mythic is explicitly removed" --

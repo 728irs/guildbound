@@ -2074,7 +2074,10 @@ this writing -- each item below is its own planned phase:
   material-collection quests" -- there is no quest system of any kind
   in this codebase to actually track quest progress, objectives, or
   turn-ins, and building one is its own (unscoped) feature, not part of
-  a crafting *data model*. Recipe gold/material costs are entirely
+  a crafting *data model*. (A basic quest system now exists -- see Phase
+  19 below -- but `rank_up_crafter()` isn't wired to it yet: that needs
+  nine real material-collection quests authored, which still waits on
+  the material-currency/inventory gap two sentences down.) Recipe gold/material costs are entirely
   unimplemented, and unlike enhancement's "TBD exact amounts" this is a
   harder gap: there's no monster-material currency/inventory of any kind
   to even assign a TBD cost to (no mining/gathering, and the old
@@ -2108,6 +2111,33 @@ this writing -- each item below is its own planned phase:
   intended effect of locking in the new approved curve, not a
   regression to chase per-monster; re-deriving them properly waits on
   Phase 16's own gap.
+* **Quest system, v1 (Phase 19).** `data/quests.json` (schema: id/name/
+  description/`level_min`/`requires` (prerequisite quest ids)/
+  `objective`/`rewards`), validated by `GameDB.validate()` (an
+  objective's `monster_id` must be real, `requires` must point at real,
+  non-self quest ids). `QuestState` (party-shared, same spirit as
+  `PartyState.crafter_ranks`) tracks `active` (quest id -> kill-count
+  progress) and `completed`; `is_unlocked()` checks `level_min` and every
+  prerequisite's completion, `start()`/`turn_in()` move a quest between
+  active and completed, and `turn_in()` hands back the quest's reward
+  dict rather than applying it itself (same division of labor as
+  `PartyState.craft()`). `Enemy2D._on_death()` credits a kill against
+  every active quest with a matching `objective.monster_id`, the same
+  ambient `CombatBody2D.active_party_state` pointer
+  `on_engagement_trigger()`/`on_hit_taken()` already use. Three example
+  quests are seeded in `data/quests.json` (a 3-kill, a 2-kill gated
+  behind it, and a reach-level-5 capstone gated behind that) proving the
+  unlock-chain/kill-tracking/turn-in loop end to end -- they're
+  placeholder content against the existing `goblin`/`forest_wolf`
+  monsters, not the jungle-region roster discussed separately, and
+  `PartyState.to_save_dict()`/`from_save_dict()` now carry `QuestState`
+  along. **v1 objective types are `kill` and `reach_level` only -- there
+  is deliberately no `collect` (gather N of an item) type yet**: there's
+  still no inventory/materials system of any kind (`ItemPickup2D` still
+  just auto-equips gear on contact, per its own doc comment), so a
+  collected item would have nowhere to live. No quest-log UI exists
+  either -- this phase is the tracking mechanism only, same "mechanics
+  before UI" order as the talent system before `TalentScreen`.
 
 The 2026-12-04 Rendering, Camera & Sprite Standards handoff is
 consolidated above (see Rendering, Camera & Sprite Standards) and its own

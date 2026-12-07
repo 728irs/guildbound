@@ -1527,3 +1527,82 @@ func test_character_visual_mirrors_asymmetric_layers_only_with_dedicated_art() -
 
 	cv.free()
 	_rm_rf("res://assets/characters/equipment/main_hand/_test_sword")
+
+
+# --------------------------------------------------------------------- QuestState
+
+func test_quest_is_unlocked_respects_level_floor_and_prerequisites() -> void:
+	var q := QuestState.new()
+	check(q.is_unlocked("goblin_cleanup", 1), "no prerequisites and level_min 1 -- unlocked from the start")
+	check(not q.is_unlocked("wolf_pack", 1), "wolf_pack requires goblin_cleanup, which isn't completed yet")
+	q.completed.append("goblin_cleanup")
+	check(q.is_unlocked("wolf_pack", 1), "once its prerequisite is completed, it unlocks")
+
+
+func test_quest_already_active_or_completed_is_never_unlocked_again() -> void:
+	var q := QuestState.new()
+	q.start("goblin_cleanup")
+	check(not q.is_unlocked("goblin_cleanup", 1), "already active -- not re-offered")
+	q.active.erase("goblin_cleanup")
+	q.completed.append("goblin_cleanup")
+	check(not q.is_unlocked("goblin_cleanup", 1), "already completed -- not re-offered")
+
+
+func test_record_kill_only_credits_active_quests_with_a_matching_monster_id() -> void:
+	var q := QuestState.new()
+	q.record_kill("goblin")
+	check(q.progress("goblin_cleanup") == 0, "not started yet -- a kill before start() is never credited")
+
+	q.start("goblin_cleanup")
+	q.record_kill("forest_wolf")
+	check(q.progress("goblin_cleanup") == 0, "a kill of the wrong monster_id doesn't credit this quest")
+	q.record_kill("goblin")
+	q.record_kill("goblin")
+	check(q.progress("goblin_cleanup") == 2, "two matching kills credited")
+
+
+func test_is_objective_complete_covers_both_v1_objective_types() -> void:
+	var q := QuestState.new()
+	q.start("goblin_cleanup")
+	for i in 2:
+		q.record_kill("goblin")
+	check(not q.is_objective_complete("goblin_cleanup"), "2 of 3 required kills -- not complete yet")
+	q.record_kill("goblin")
+	check(q.is_objective_complete("goblin_cleanup"), "3rd kill clears the kill-count objective")
+
+	q.start("prove_your_strength")
+	check(not q.is_objective_complete("prove_your_strength", 4), "below the required level")
+	check(q.is_objective_complete("prove_your_strength", 5), "reach_level objective needs no kill tracking at all")
+
+
+func test_turn_in_moves_the_quest_to_completed_and_returns_its_rewards() -> void:
+	var q := QuestState.new()
+	q.start("goblin_cleanup")
+	check(q.turn_in("goblin_cleanup").is_empty(), "can't turn in before the objective is actually complete")
+	check(q.is_active("goblin_cleanup"), "still active -- the failed turn_in didn't change anything")
+
+	for i in 3:
+		q.record_kill("goblin")
+	var rewards := q.turn_in("goblin_cleanup")
+	check(rewards.get("xp") == 40 and rewards.get("gold") == 15, "turn_in hands back this quest's own reward dict")
+	check(not q.is_active("goblin_cleanup") and q.is_completed("goblin_cleanup"), "moved from active to completed")
+
+
+func test_quest_state_save_round_trips_active_and_completed_progress() -> void:
+	var q := QuestState.new()
+	q.start("goblin_cleanup")
+	q.record_kill("goblin")
+	q.completed.append("prove_your_strength")
+
+	var restored := QuestState.from_save_dict(q.to_save_dict())
+	check(restored.progress("goblin_cleanup") == 1, "in-progress kill count survives a save/load round trip")
+	check(restored.is_completed("prove_your_strength"), "completed quests survive a save/load round trip")
+
+
+func test_party_state_save_round_trips_its_quest_state_too() -> void:
+	var p := PartyState.new()
+	p.quests.start("goblin_cleanup")
+	p.quests.record_kill("goblin")
+
+	var restored := PartyState.from_save_dict(p.to_save_dict())
+	check(restored.quests.progress("goblin_cleanup") == 1, "PartyState.to_save_dict()/from_save_dict() carries quest progress along with gold/crafter_ranks")

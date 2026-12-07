@@ -29,6 +29,13 @@ var crafter_ranks: Dictionary = {}
 ## tiers. Shared across the party, same as crafter_ranks.
 var known_legendary_recipes: Array[String] = []
 
+## Phase 19: quest progress, same party-shared spirit as the above --
+## see QuestState for the actual unlock/progress/turn-in logic. Kills are
+## credited here by Enemy2D._on_death() via
+## CombatBody2D.active_party_state, same ambient-pointer pattern as
+## on_engagement_trigger()/on_hit_taken().
+var quests: QuestState = QuestState.new()
+
 ## DESIGN.md's Combat engagement and AI: "both party members share one
 ## combat state". Not persisted (fresh "out of combat" on every load, same
 ## as cooldowns) -- see on_engagement_trigger()/on_hit_taken()/tick_combat_state().
@@ -202,6 +209,7 @@ func to_save_dict() -> Dictionary:
 		"gold": gold,
 		"crafter_ranks": crafter_ranks,
 		"known_legendary_recipes": known_legendary_recipes,
+		"quests": quests.to_save_dict(),
 	}
 
 
@@ -212,4 +220,5 @@ static func from_save_dict(d: Dictionary) -> PartyState:
 	p.gold = int(d.get("gold", 0))
 	p.crafter_ranks = d.get("crafter_ranks", {})
 	p.known_legendary_recipes.assign(d.get("known_legendary_recipes", []))
+	p.quests = QuestState.from_save_dict(d.get("quests", {}))
 	return p

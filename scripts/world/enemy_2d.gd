@@ -149,6 +149,12 @@ func _on_death() -> void:
 			for member in members:
 				if member.has_method("award_xp"):
 					member.award_xp(amount)
+	## Phase 19: credits any active "kill this monster_id" quest -- see
+	## PartyState.quests/QuestState.record_kill(). Same ambient-pointer
+	## pattern as PartyState.on_engagement_trigger()/on_hit_taken() above:
+	## null in any context that never starts a real game (tests).
+	if active_party_state != null:
+		active_party_state.quests.record_kill(monster_id)
 	_drop_loot()
 	queue_free()
 

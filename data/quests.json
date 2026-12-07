@@ -1,0 +1,31 @@
+{
+  "quests": [
+    {
+      "id": "goblin_cleanup",
+      "name": "Goblin Cleanup",
+      "description": "Thin out the goblins camped near the road.",
+      "level_min": 1,
+      "requires": [],
+      "objective": {"type": "kill", "monster_id": "goblin", "count": 3},
+      "rewards": {"xp": 40, "gold": 15}
+    },
+    {
+      "id": "wolf_pack",
+      "name": "Wolf Pack",
+      "description": "The forest wolves have grown bold. Drive them back.",
+      "level_min": 1,
+      "requires": ["goblin_cleanup"],
+      "objective": {"type": "kill", "monster_id": "forest_wolf", "count": 2},
+      "rewards": {"xp": 60, "gold": 25}
+    },
+    {
+      "id": "prove_your_strength",
+      "name": "Prove Your Strength",
+      "description": "Reach level 5 to be trusted with harder work.",
+      "level_min": 1,
+      "requires": ["wolf_pack"],
+      "objective": {"type": "reach_level", "level": 5},
+      "rewards": {"gold": 50}
+    }
+  ]
+}
