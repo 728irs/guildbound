@@ -174,10 +174,14 @@ static var sets: Dictionary = {}          # id -> armor/ring set dict
 ## Phase 19: quest tracking. v1 objective types are "kill" (monster_id +
 ## count, driven by Enemy2D._on_death()) and "reach_level" (party level,
 ## needs no new tracking system at all) -- a "collect N material" type is
-## deliberately NOT supported yet: there's no inventory/materials system
-## for a collected item to live in (see PartyState.craft()'s own "no gear
-## inventory" note), so collect-style quests wait on that.
+## still NOT supported: Phase 20 added real materials/an inventory for a
+## collected item to live in, but no quest references a collect-style
+## objective yet (it's data/content work, not a remaining systems gap).
 static var quests: Dictionary = {}        # id -> quest dict
+## Phase 20: stackable crafting/quest materials (monster drops only --
+## see DESIGN.md's "no mining/gathering" decision) distinct from
+## items.json's equipment-only schema (no slot/rarity/bonuses here).
+static var materials: Dictionary = {}     # id -> material dict
 
 
 static func ensure_loaded() -> void:
@@ -207,6 +211,8 @@ static func ensure_loaded() -> void:
 		recipes[r["id"]] = r
 	for q in _load("quests.json")["quests"]:
 		quests[q["id"]] = q
+	for m in _load("materials.json")["materials"]:
+		materials[m["id"]] = m
 
 
 static func _load(file: String) -> Variant:
@@ -349,6 +355,21 @@ static func quest_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(quests.has(id), "Unknown quest: " + id)
 	return quests[id]
+
+
+static func material_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(materials.has(id), "Unknown material: " + id)
+	return materials[id]
+
+
+## Whether `id` is anything InventoryState can actually hold -- an
+## equipment item_id or a material_id. Used wherever something needs to
+## accept either kind of stack without caring which (loot tables,
+## ItemPickup2D's single pickup-in-the-world type).
+static func is_stack_id(id: String) -> bool:
+	ensure_loaded()
+	return items.has(id) or materials.has(id)
 
 
 ## One of DESIGN.md's 24 weapon categories (Equipment & Appearance's
@@ -749,8 +770,8 @@ static func _validate_status_effect(errors: Array[String], id: String, s: Dictio
 
 static func _validate_loot(errors: Array[String], id: String, monster: Dictionary) -> void:
 	for entry in monster.get("loot", []):
-		if not items.has(entry.get("item_id", "")):
-			errors.append("%s: loot references unknown item %s" % [id, entry.get("item_id", "<missing>")])
+		if not is_stack_id(String(entry.get("item_id", ""))):
+			errors.append("%s: loot references unknown item or material %s" % [id, entry.get("item_id", "<missing>")])
 		var chance: float = float(entry.get("chance", -1))
 		if chance < 0.0 or chance > 1.0:
 			errors.append("%s: loot chance for %s must be between 0 and 1" % [id, entry.get("item_id", "?")])

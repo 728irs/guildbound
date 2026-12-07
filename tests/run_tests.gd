@@ -1606,3 +1606,174 @@ func test_party_state_save_round_trips_its_quest_state_too() -> void:
 
 	var restored := PartyState.from_save_dict(p.to_save_dict())
 	check(restored.quests.progress("goblin_cleanup") == 1, "PartyState.to_save_dict()/from_save_dict() carries quest progress along with gold/crafter_ranks")
+
+
+# ----------------------------------------------------------------- InventoryState
+
+func test_add_to_bag_stacks_without_spending_a_new_slot() -> void:
+	var inv := InventoryState.new()
+	check(inv.add_to_bag("iron_ore", 3), "first add of a new stack succeeds")
+	check(inv.bag_count("iron_ore") == 3, "quantity recorded")
+	check(inv.add_to_bag("iron_ore", 2), "adding more of an already-present stack succeeds")
+	check(inv.bag_count("iron_ore") == 5, "quantity accumulates")
+	check(inv.bag_distinct_count() == 1, "restocking an existing stack never grows the distinct-stack count")
+
+
+func test_add_to_bag_rejects_a_new_stack_once_at_capacity() -> void:
+	var inv := InventoryState.new()
+	inv.bag_capacity = 1
+	check(inv.add_to_bag("iron_ore", 1), "first stack fits under a capacity of 1")
+	check(not inv.add_to_bag("boar_hide", 1), "a second, brand-new stack id is refused at capacity")
+	check(inv.bag_count("boar_hide") == 0, "the refused add made no change at all")
+	check(inv.add_to_bag("iron_ore", 1), "restocking the existing stack is never blocked by capacity")
+	check(inv.bag_count("iron_ore") == 2, "restock actually applied")
+
+
+func test_remove_from_bag_requires_enough_and_erases_empty_stacks() -> void:
+	var inv := InventoryState.new()
+	inv.add_to_bag("iron_ore", 2)
+	check(not inv.remove_from_bag("iron_ore", 3), "can't remove more than is carried")
+	check(inv.bag_count("iron_ore") == 2, "the failed removal changed nothing")
+	check(inv.remove_from_bag("iron_ore", 2), "removing exactly what's carried succeeds")
+	check(inv.bag_count("iron_ore") == 0 and inv.bag_distinct_count() == 0, "an emptied stack is erased outright, not left sitting at 0")
+
+
+func test_upgrade_bag_capacity_raises_the_distinct_stack_ceiling() -> void:
+	var inv := InventoryState.new()
+	inv.bag_capacity = 1
+	inv.add_to_bag("iron_ore", 1)
+	check(not inv.add_to_bag("boar_hide", 1), "a second stack is refused before upgrading")
+	inv.upgrade_bag_capacity(1)
+	check(inv.add_to_bag("boar_hide", 1), "the same add succeeds once capacity is raised")
+
+
+func test_bank_starts_with_one_general_tab_and_supports_adding_and_renaming() -> void:
+	var inv := InventoryState.new()
+	check(inv.bank_tab_names() == ["General"], "starts with exactly one tab named General")
+	inv.create_bank_tab("Caster Gear")
+	check(inv.bank_tab_names() == ["General", "Caster Gear"], "a new tab is appended, no cap on tab count")
+	check(inv.rename_bank_tab(1, "Hunter Gear"), "renaming an existing tab index succeeds")
+	check(inv.bank_tab_names() == ["General", "Hunter Gear"], "the rename actually took")
+	check(not inv.rename_bank_tab(5, "Nope"), "an out-of-range tab index is refused")
+
+
+func test_deposit_and_withdraw_move_stock_between_bag_and_bank() -> void:
+	var inv := InventoryState.new()
+	inv.add_to_bag("iron_ore", 5)
+	check(inv.deposit(0, "iron_ore", 3), "deposit moves stock into the tab")
+	check(inv.bag_count("iron_ore") == 2, "bag side debited")
+	check(inv.bank_tab_count(0, "iron_ore") == 3, "tab side credited")
+
+	check(inv.withdraw(0, "iron_ore", 3), "withdraw moves it back")
+	check(inv.bag_count("iron_ore") == 5, "bag side restored")
+	check(inv.bank_tab_count(0, "iron_ore") == 0, "tab side fully drained, back to carrying none of it")
+
+
+func test_deposit_fails_without_enough_in_the_bag_leaving_both_sides_untouched() -> void:
+	var inv := InventoryState.new()
+	inv.add_to_bag("iron_ore", 1)
+	check(not inv.deposit(0, "iron_ore", 2), "can't deposit more than the bag actually carries")
+	check(inv.bag_count("iron_ore") == 1, "bag side unchanged by the failed deposit")
+	check(inv.bank_tab_count(0, "iron_ore") == 0, "tab side unchanged by the failed deposit")
+
+
+func test_withdraw_fails_without_enough_in_the_tab_or_room_in_the_bag() -> void:
+	var inv := InventoryState.new()
+	check(not inv.withdraw(0, "iron_ore", 1), "can't withdraw what the tab doesn't actually have")
+
+	inv.bag_capacity = 1
+	inv.add_to_bag("iron_ore", 1)
+	check(inv.deposit(0, "iron_ore", 1), "deposit the only stack, freeing the bag's single slot")
+	inv.add_to_bag("boar_hide", 1)   # the bag's one slot is now occupied by something else
+	check(not inv.withdraw(0, "iron_ore", 1), "withdrawing a brand-new stack back is refused if the bag has no room for it")
+	check(inv.bank_tab_count(0, "iron_ore") == 1, "the refused withdraw left the tab untouched")
+
+
+func test_deposit_respects_bank_tab_capacity_for_a_brand_new_stack() -> void:
+	var inv := InventoryState.new()
+	inv.bag_capacity = InventoryState.BANK_TAB_CAPACITY + 1   # the bag itself should never be what blocks this test
+	for i in InventoryState.BANK_TAB_CAPACITY:
+		var id := "material_%d" % i
+		inv.add_to_bag(id, 1)
+		check(inv.deposit(0, id, 1), "tab accepts stacks up to its own capacity")
+	inv.add_to_bag("one_too_many", 1)
+	check(not inv.deposit(0, "one_too_many", 1), "a brand-new stack beyond the tab's capacity is refused")
+	check(inv.bag_count("one_too_many") == 1, "the refused deposit left the bag untouched")
+
+
+func test_inventory_state_save_round_trips_bag_bank_and_capacity() -> void:
+	var inv := InventoryState.new()
+	inv.add_to_bag("iron_ore", 3)
+	inv.upgrade_bag_capacity(5)
+	inv.create_bank_tab("Caster Gear")
+	inv.deposit(0, "iron_ore", 1)
+
+	var restored := InventoryState.from_save_dict(inv.to_save_dict())
+	check(restored.bag_count("iron_ore") == 2, "bag contents survive a save/load round trip")
+	check(restored.bag_capacity == InventoryState.BAG_BASE_CAPACITY + 5, "the upgraded capacity survives too")
+	check(restored.bank_tab_names() == ["General", "Caster Gear"], "bank tabs, including a player-created one, survive")
+	check(restored.bank_tab_count(0, "iron_ore") == 1, "deposited stock in a tab survives")
+
+
+# ----------------------------------------------------- PartyState + InventoryState
+
+func test_equip_from_bag_consumes_on_success_and_refunds_on_equip_failure() -> void:
+	var p := PartyState.new()
+	var w := Combatant.from_class("warrior", 1)
+	p.members.append(w)
+
+	p.inventory.add_to_bag("iron_sword", 1)
+	check(p.equip_from_bag(w, "iron_sword"), "equipping something the bag actually has succeeds")
+	check(w.equipped_item("main_hand") == "iron_sword", "the item actually ends up equipped")
+	check(p.inventory.bag_count("iron_sword") == 0, "the bag is debited by exactly one")
+
+	check(not p.equip_from_bag(w, "iron_sword"), "can't equip from a bag that no longer has it")
+
+	GameDB.items["_test_high_level_sword"] = {
+		"id": "_test_high_level_sword", "name": "Test Sword", "rarity": "common", "level": 20,
+		"slot": "main_hand", "weapon_category": "one_handed_sword", "bonuses": {"atk": 100},
+	}
+	p.inventory.add_to_bag("_test_high_level_sword", 1)
+	check(not p.equip_from_bag(w, "_test_high_level_sword"), "the level-1 character can't actually equip a level-20 item")
+	check(p.inventory.bag_count("_test_high_level_sword") == 1, "a refused equip() refunds the bag -- the item isn't lost")
+	check(w.equipped_item("main_hand") == "iron_sword", "the earlier successful equip is untouched by the failed attempt")
+	GameDB.items.erase("_test_high_level_sword")
+
+
+func test_purchase_bag_upgrade_is_gated_on_gold() -> void:
+	var p := PartyState.new()
+	check(not p.purchase_bag_upgrade(4, 100), "can't afford it with no gold")
+	check(p.inventory.bag_capacity == InventoryState.BAG_BASE_CAPACITY, "the failed purchase changed nothing")
+
+	p.add_gold(100)
+	check(p.purchase_bag_upgrade(4, 100), "affordable purchase succeeds")
+	check(p.gold == 0, "gold actually spent")
+	check(p.inventory.bag_capacity == InventoryState.BAG_BASE_CAPACITY + 4, "bag capacity actually increased")
+
+
+func test_turn_in_quest_applies_xp_gold_and_bag_slot_rewards() -> void:
+	var p := PartyState.new()
+	var w := Combatant.from_class("warrior", 1)
+	var c := Combatant.from_class("cleric", 1)
+	p.members.append(w)
+	p.members.append(c)
+
+	check(not p.turn_in_quest("goblin_cleanup"), "can't turn in a quest that was never started")
+
+	p.quests.start("goblin_cleanup")
+	p.quests.record_kill("goblin")
+	p.quests.record_kill("goblin")
+	check(not p.turn_in_quest("goblin_cleanup"), "2 of 3 required kills isn't complete yet")
+
+	p.quests.record_kill("goblin")
+	check(p.turn_in_quest("goblin_cleanup"), "3rd kill clears it -- turn-in succeeds")
+	check(w.xp == 40 and c.xp == 40, "xp reward applied to every party member, same shared-pool spirit as gold")
+	check(p.gold == 15, "gold reward applied to the party wallet")
+	check(p.quests.is_completed("goblin_cleanup"), "the quest itself is marked completed")
+
+	p.quests.start("prove_your_strength")
+	w.level = 5
+	c.level = 5
+	check(p.turn_in_quest("prove_your_strength"), "reach_level objective met via the party's shared level -- turn-in succeeds")
+	check(p.gold == 15 + 50, "a second quest's gold reward stacks onto the wallet")
+	check(p.inventory.bag_capacity == InventoryState.BAG_BASE_CAPACITY + 4, "bag_slots reward applies via the same upgrade_bag_capacity() lever a purchase uses")

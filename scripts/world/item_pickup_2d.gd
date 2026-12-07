@@ -1,10 +1,14 @@
 class_name ItemPickup2D
 extends Area2D
-## A dropped piece of gear lying in the world. Any party member who walks
-## into it, or the follower pet drifting over it on their behalf
-## (LootPet2D), equips it immediately and it's gone -- no inventory/
-## ground-item list yet, just enough to prove loot drops are reachable
-## and usable. See README's gear-system caveats.
+## A dropped item or material lying in the world -- `item_id` is really
+## any GameDB.is_stack_id() id (an items.json item_id or a
+## materials.json material_id; the field keeps its original name since
+## renaming it isn't worth the churn for a one-word label). Any party
+## member who walks into it, or the follower pet drifting over it on
+## their behalf (LootPet2D), adds it to the party's shared bag
+## (Phase 20's InventoryState) and it's gone -- equipping a dropped item
+## is now a deliberate separate action (PartyState.equip_from_bag()), not
+## automatic on pickup, now that there's somewhere for it to actually go.
 
 @export var item_id: String = ""
 
@@ -25,15 +29,21 @@ func _draw() -> void:
 func _on_body_entered(body: Node) -> void:
 	if not body.is_in_group("party_member"):
 		return
-	var fighter := body as CombatBody2D
-	if fighter == null:
+	if body as CombatBody2D == null:
 		return
-	collect_for(fighter)
+	collect()
 
 
-## Only consumes the pickup on a successful equip -- DESIGN.md's "required
-## level at every multiple of 5" means a drop above the collector's level
-## is legally left on the ground, not discarded for nothing.
-func collect_for(target: CombatBody2D) -> void:
-	if target.combatant.equip(item_id):
+## Only consumes the pickup if the party's shared bag actually had room --
+## same "legally left on the ground, not discarded for nothing" spirit as
+## the old above-your-level case, generalized to "bag full" instead.
+## `target` is no longer needed (the bag is party-shared, not per-
+## character) but collect_for() is kept as an alias since nothing about
+## which body walked into it changes the outcome.
+func collect() -> void:
+	if CombatBody2D.active_party_state != null and CombatBody2D.active_party_state.inventory.add_to_bag(item_id, 1):
 		queue_free()
+
+
+func collect_for(_target: CombatBody2D) -> void:
+	collect()

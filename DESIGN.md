@@ -2132,12 +2132,66 @@ this writing -- each item below is its own planned phase:
   monsters, not the jungle-region roster discussed separately, and
   `PartyState.to_save_dict()`/`from_save_dict()` now carry `QuestState`
   along. **v1 objective types are `kill` and `reach_level` only -- there
-  is deliberately no `collect` (gather N of an item) type yet**: there's
-  still no inventory/materials system of any kind (`ItemPickup2D` still
-  just auto-equips gear on contact, per its own doc comment), so a
-  collected item would have nowhere to live. No quest-log UI exists
-  either -- this phase is the tracking mechanism only, same "mechanics
-  before UI" order as the talent system before `TalentScreen`.
+  is deliberately no `collect` (gather N of an item) type yet**: at the
+  time this landed there was still no inventory/materials system of any
+  kind (`ItemPickup2D` still just auto-equipped gear on contact), so a
+  collected item would have had nowhere to live -- see Phase 20
+  immediately below, which closes that gap, though `collect` objectives
+  themselves are still a future addition, not retrofitted here. No
+  quest-log UI exists either -- this phase is the tracking mechanism
+  only, same "mechanics before UI" order as the talent system before
+  `TalentScreen`.
+
+* **Materials/inventory/bank system, v1 (Phase 20).** Monster drops are
+  "drop-based materials... nothing will be on a gathering node" (no
+  MapleStory-style gathering nodes, ever): `data/materials.json` is a new,
+  deliberately minimal registry (id/name only -- materials have no stats,
+  unlike `data/items.json`'s equipment) for crafting-material drops like
+  `iron_ore`/`boar_hide`. `GameDB.is_stack_id(id)` (`items.has(id) or
+  materials.has(id)`) lets a loot table -- and `GameDB._validate_loot()` --
+  treat equipment and materials identically as "things that can drop",
+  without merging their incompatible schemas into one file.
+  `InventoryState` (party-shared, same "no splitting" spirit as
+  `PartyState.gold`/`crafter_ranks`/`QuestState`) holds a carried `bag`
+  and a `bank` of player-named tabs (always starts with one "General"
+  tab; `create_bank_tab()`/`rename_bank_tab()` are uncapped, so a player
+  can freely split "caster gear" into one tab and "hunter/rogue gear"
+  into another, however they see fit). Both bag and each bank tab store
+  the same shape, stack id -> count, and "capacity" for both means
+  *distinct stack count*, not a fixed grid position -- there's no
+  inventory/bank UI yet to grid-position against (same "mechanics before
+  UI" order as Phase 19), and it's the simplest rule that still makes a
+  capacity upgrade a real, testable lever: restocking an already-present
+  stack never costs a slot, only a genuinely new stack id does.
+  Equipment has no per-instance uniqueness yet (no rolled bonus
+  attributes implemented anywhere -- see `rarities.json`'s own
+  `random_bonus_attributes` note), so two drops of the same item_id are
+  indistinguishable and stacking them loses no real information.
+  "Base bags should be pretty large... maybe upgrade bag size over time
+  through quest rewards or through purchasing upgrades... to feel more
+  like a progression type deal": `InventoryState.BAG_BASE_CAPACITY` is a
+  generous 24 distinct stacks by default, and
+  `InventoryState.upgrade_bag_capacity()` is the single lever behind both
+  `PartyState.purchase_bag_upgrade(extra_slots, cost)` (gold-gated; pricing
+  is caller-supplied, not invented here) and a quest's own
+  `rewards.bag_slots` field, applied by `PartyState.turn_in_quest()`
+  alongside the existing `xp`/`gold` reward handling (`prove_your_strength`
+  now seeds a `bag_slots: 4` reward as a worked example). `ItemPickup2D`
+  no longer auto-equips on contact -- ground drops now call
+  `PartyState.inventory.add_to_bag()` (via the same ambient
+  `CombatBody2D.active_party_state` pointer the quest kill-hook uses) and
+  only disappear once the bag actually accepts them, so a full bag now
+  leaves loot sitting on the ground rather than silently discarding it.
+  `PartyState.equip_from_bag()` is the new deliberate counterpart --
+  consumes one item from the bag and equips it onto a chosen target,
+  refunding the bag if `Combatant.equip()` itself refuses (e.g. below the
+  item's level requirement) -- while `craft()` deliberately keeps its
+  existing direct-equip behavior unchanged: crafting already targets one
+  specific party member by choice, unlike an anonymous ground pickup that
+  doesn't know who (if anyone) should wear it. No bag/bank UI exists yet,
+  same "mechanics before UI" order as everything else this phase.
+  `PartyState.to_save_dict()`/`from_save_dict()` now carry `InventoryState`
+  along too.
 
 The 2026-12-04 Rendering, Camera & Sprite Standards handoff is
 consolidated above (see Rendering, Camera & Sprite Standards) and its own

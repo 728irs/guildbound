@@ -36,6 +36,12 @@ var known_legendary_recipes: Array[String] = []
 ## on_engagement_trigger()/on_hit_taken().
 var quests: QuestState = QuestState.new()
 
+## Phase 20: the party's shared bag/bank -- see InventoryState. Drops are
+## added to the bag by ItemPickup2D (via CombatBody2D.active_party_state,
+## same ambient-pointer pattern as the above); equip_from_bag() is the
+## only way an item actually leaves the bag onto a character.
+var inventory: InventoryState = InventoryState.new()
+
 ## DESIGN.md's Combat engagement and AI: "both party members share one
 ## combat state". Not persisted (fresh "out of combat" on every load, same
 ## as cooldowns) -- see on_engagement_trigger()/on_hit_taken()/tick_combat_state().
@@ -134,15 +140,66 @@ func can_craft(recipe_id: String) -> bool:
 
 
 ## Crafts `recipe_id` straight onto `target` -- DESIGN.md's "crafting
-## only ever produces gear for the two party members", and there's still
-## no gear inventory (Phase 14) to hand the result to instead, so this
-## just equips it, same discard-the-old-item behavior as any other
-## equip(). No gold/material cost is charged: recipes have no cost data
-## at all yet (see DESIGN.md's reconciliation notes).
+## only ever produces gear for the two party members", so this just
+## equips it directly rather than routing through the bag (Phase 20's
+## InventoryState), same discard-the-old-item behavior as any other
+## equip(). A deliberate choice, not a gap: crafting is already a
+## deliberate per-target action, unlike a ground pickup that doesn't know
+## which member (if either) should wear it. No gold/material cost is
+## charged: recipes have no cost data at all yet (see DESIGN.md's
+## reconciliation notes).
 func craft(recipe_id: String, target: Combatant) -> bool:
 	if not can_craft(recipe_id):
 		return false
 	return target.equip(String(GameDB.recipe_def(recipe_id)["output_item_id"]))
+
+
+## The deliberate counterpart to a ground pickup's add_to_bag(): consumes
+## one `item_id` from the bag and equips it onto `target`, same discard-
+## the-old-item behavior as craft()/Combatant.equip(). Fails (bag
+## untouched) if the bag doesn't actually have one.
+func equip_from_bag(target: Combatant, item_id: String, slot: String = "") -> bool:
+	if not inventory.remove_from_bag(item_id, 1):
+		return false
+	if not target.equip(item_id, slot):
+		inventory.add_to_bag(item_id, 1)
+		return false
+	return true
+
+
+## "Purchasing upgrades" to the carried bag's size -- the gold-cost
+## counterpart to a quest's "bag_slots" reward (see turn_in_quest()).
+## Pricing is a content decision nothing here invents; `cost` is caller-
+## supplied rather than guessed at.
+func purchase_bag_upgrade(extra_slots: int, cost: int) -> bool:
+	if not spend_gold(cost):
+		return false
+	inventory.upgrade_bag_capacity(extra_slots)
+	return true
+
+
+## Turns in `quest_id` and actually applies its reward dict (xp to both
+## members' shared pool, gold to the party wallet, bag_slots to the
+## carried bag) -- QuestState.turn_in() itself only ever hands back the
+## reward dict, same division of labor as craft() leaving the actual
+## equip() to itself. `party_level` defaults to the first member's level
+## (DESIGN.md's "both members are always the same level") when the party
+## actually has members; a reach_level objective with no members yet
+## simply can't be satisfied, which is correct, not a special case to
+## work around.
+func turn_in_quest(quest_id: String) -> bool:
+	var party_level := members[0].level if not members.is_empty() else 0
+	if not quests.is_objective_complete(quest_id, party_level):
+		return false
+	var rewards := quests.turn_in(quest_id, party_level)
+	if rewards.has("xp"):
+		for m in members:
+			m.gain_xp(int(rewards["xp"]))
+	if rewards.has("gold"):
+		add_gold(int(rewards["gold"]))
+	if rewards.has("bag_slots"):
+		inventory.upgrade_bag_capacity(int(rewards["bag_slots"]))
+	return true
 
 
 func is_in_combat() -> bool:
@@ -210,6 +267,7 @@ func to_save_dict() -> Dictionary:
 		"crafter_ranks": crafter_ranks,
 		"known_legendary_recipes": known_legendary_recipes,
 		"quests": quests.to_save_dict(),
+		"inventory": inventory.to_save_dict(),
 	}
 
 
@@ -221,4 +279,5 @@ static func from_save_dict(d: Dictionary) -> PartyState:
 	p.crafter_ranks = d.get("crafter_ranks", {})
 	p.known_legendary_recipes.assign(d.get("known_legendary_recipes", []))
 	p.quests = QuestState.from_save_dict(d.get("quests", {}))
+	p.inventory = InventoryState.from_save_dict(d.get("inventory", {}))
 	return p

@@ -1,0 +1,6 @@
+{
+  "materials": [
+    {"id": "boar_hide", "name": "Boar Hide"},
+    {"id": "iron_ore", "name": "Iron Ore"}
+  ]
+}

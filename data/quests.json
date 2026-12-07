@@ -25,7 +25,7 @@
       "level_min": 1,
       "requires": ["wolf_pack"],
       "objective": {"type": "reach_level", "level": 5},
-      "rewards": {"gold": 50}
+      "rewards": {"gold": 50, "bag_slots": 4}
     }
   ]
 }
