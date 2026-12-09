@@ -1494,6 +1494,38 @@ the project owner's instruction.
   explicitly-gated decision for once rendered character art has been
   reviewed and approved.
 
+**2026-12-09 First real sprite art landed (preparation only -- still not
+wired into real gameplay).** ChatGPT delivered Kael and Lyra's base
+layers at `male/72` and `female/72`: `body` (skin/face/eyes, wearing a
+basic default outfit baked in rather than bare skin -- see below),
+`hair_front`, `hair_back`, `clothing_default`, one `idle_00.png` frame
+each (no run/jump/attack/etc. yet, and no 2-4 frame idle loop yet --
+every layer is a single static pose for now). Composited in the approved
+draw order (hair_back, body, clothing_default, hair_front) outside the
+engine to verify alignment before committing to folder placement, since
+the files arrived unlabeled (no "male, hair_front, idle_00"-style names
+as the production prompt asked for) -- hair_front/hair_back identity per
+gender was inferred by trial composition, not read off a filename.
+Confirmed correct: both composites read as a single coherent character
+at the right foot anchor, with hair layering (front strand over the
+forehead, back mass/ponytail behind) looking right. Two spec deviations,
+neither blocking: (1) `body` actually has the default outfit painted
+directly onto it rather than being bare skin with `clothing_default`
+entirely independent -- `clothing_default` was still delivered as a
+genuinely separate cutout of the same outfit, so draw order still works
+today (the two copies of the outfit occupy the same pixels), but a
+future armor layer replacing `clothing_default` would need to also fully
+cover `body`'s baked-in version rather than there being nothing
+underneath to begin with; (2) only one frame per layer, not the
+requested idle loop, so there's no animation yet, just a static pose.
+Placed at `assets/characters/<male|female>/72/<layer>/default/idle_00.png`
+per the existing convention; the `eyes`/`face` placeholder folders left
+over from before Phase 22's layer merge were deleted (stale, no longer
+part of `BASE_LAYERS`). **Still not wired into `game_world.gd`'s real
+combat bodies** -- that integration remains the explicitly-gated decision
+noted above, pending the project owner actually seeing this in the
+calibration scene/game and approving it.
+
 ## Suggested Godot Implementation (handoff notes, not new design)
 
 These are the incoming spec's own suggestions for how this should

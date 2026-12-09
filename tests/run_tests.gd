@@ -1476,7 +1476,7 @@ func test_character_visual_loads_a_real_frame_once_one_exists() -> void:
 	cv.configure("male", 72, {"body": "_test_variant"}, {})
 	check(cv.frame_count("body", "idle") == 1, "exactly one idle frame was discovered")
 	check(cv.layer_texture("body") != null, "the body layer now actually has a texture")
-	check(cv.layer_texture("clothing_default") == null, "an unrelated layer with no art is still untouched")
+	check(cv.layer_texture("head") == null, "an unrelated layer (nothing equipped in that slot) is still untouched")
 	cv.free()
 	_rm_rf("res://assets/characters/male/72/body/_test_variant")
 
