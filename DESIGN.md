@@ -1600,13 +1600,16 @@ guess.
   fee as a full respec and requires the same town NPC.
 * **No guild management.** Themed "Hunter's Guild"-style factions exist
   to join for flavor/story, never to run.
-* **Character creation (your own character only) covers name, starting
-  class, and four purely-cosmetic appearance picks** -- hair, eyes, a
-  single holistic face choice (no separate nose/mouth sliders), and body
-  type. No real art exists yet, so only body type has a visible effect
-  right now (it resizes the placeholder rect); hair/eyes/face are stored
-  choices waiting on art. Shown once, on a fresh game with no save; the
-  fixed companion skips it entirely (see The Cast).
+* **No more character creation.** Your own character is one of two fixed
+  presets (Kael/male, Lyra/female -- `CharacterSelectScreen`, Phase 21),
+  each with a preset name and fixed hair/body-type appearance; you still
+  freely choose a starting class. No real art exists yet, so only body
+  type has a visible effect right now (it resizes the placeholder rect);
+  hair is a stored choice waiting on art. Eye/face appearance was removed
+  entirely (Phase 22) once `CharacterVisual` merged them into one `body`
+  render layer -- nothing ever varied them independently once appearance
+  stopped being customizable. Shown once, on a fresh game with no save;
+  the fixed companion skips it entirely (see The Cast).
 * **Any class can equip any weapon/armor type**, with dual wield as the
   sole universal-access exception (only specific Rogue paths qualify).
   13 visible/invisible equipment slots plus up to one class-specific
@@ -1659,9 +1662,9 @@ guess.
 * World/zone structure beyond "MapleStory-style maps, no portals": how
   many zones, how they're paced, what traversal actually looks like map
   to map.
-* How hair/eyes/face/body-type choices actually render once real art
-  exists (right now they're flat colored rects with body type as the only
-  one that changes anything visible).
+* How hair/body-type choices actually render once real art exists (right
+  now they're flat colored rects with body type as the only one that
+  changes anything visible).
 * Exact skills/talents for all 50 named specializations -- only the names
   and the rough thematic status-effect lean per path are set; none of
   the actual abilities are designed.
@@ -2214,6 +2217,31 @@ this writing -- each item below is its own planned phase:
   change at all. The two preset names/appearance combos are a content
   decision, not an engine one -- swapping either is a one-line edit to
   `PRESETS`, not a code change elsewhere.
+
+* **CharacterVisual layer simplification (Phase 22).** Once Phase 21 made
+  appearance fully fixed per preset, the `body`/`face`/`eyes` three-way
+  split in `CharacterVisual`'s base layers (and in `assets/characters/
+  README.md`'s on-disk convention) no longer served any purpose -- nothing
+  ever swapped face or eyes independently of the rest of the body, not
+  even across the two presets, so compositing them as three separate
+  sprites was pure overhead with no remaining payoff. Merged into a
+  single `body` layer; `CharacterVisual.BASE_LAYERS` is now just `body`/
+  `hair_front`/`hair_back`/`clothing_default`. Hair stays split front/back
+  regardless -- that split exists for equipment z-ordering (a helmet
+  needs to draw between the two, with hair_back/a ponytail still visible
+  behind or below it), which is an equipment concern, not a customization
+  one, so it's unaffected by this simplification. `eye_id`/`face_id` are
+  gone from `Combatant` and `eye_styles()`/`face_styles()` are gone from
+  `GameDB`/`data/appearance.json` entirely, since nothing reads them once
+  there's no separate layer for them to select -- only `hair_id` and
+  `body_type_id` remain. This also means a bit less for ChatGPT to
+  produce per character: four layers (body/hair_front/hair_back/
+  clothing_default) instead of six, each still only needed once per
+  gender since the two presets are the only two looks that will ever
+  exist. The one capability knowingly given up: independently-timed eye-
+  blink animation (decoupled from the body's breathing-idle timing) would
+  have wanted eyes as their own layer -- not a currently-requested
+  feature, so not a reason to keep the extra layers around.
 
 The 2026-12-04 Rendering, Camera & Sprite Standards handoff is
 consolidated above (see Rendering, Camera & Sprite Standards) and its own

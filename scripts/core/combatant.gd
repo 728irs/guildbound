@@ -108,13 +108,14 @@ var _dual_wield_next_hand: String = "main_hand"
 ## Purely cosmetic appearance picks -- "" for monsters and anything built
 ## before character creation existed. Of these, only body_type_id has a
 ## visible effect right now (it resizes CombatBody2D's placeholder rect);
-## the rest are stored choices waiting on real art. See GameDB's
-## hair_styles()/eye_styles()/face_styles()/body_types() and
-## CharacterSelectScreen's two fixed presets (Phase 21 -- these are no
-## longer player-chosen, just fixed per preset).
+## hair_id is a stored choice waiting on real art. See GameDB's
+## hair_styles()/body_types() and CharacterSelectScreen's two fixed
+## presets (Phase 21 -- these are no longer player-chosen, just fixed
+## per preset). There used to be an eye_id/face_id here too, but Phase 22
+## dropped them once CharacterVisual merged face/eyes into one `body`
+## render layer -- nothing ever varied them independently of the rest of
+## the body, even across the two fixed presets.
 var hair_id: String = ""
-var eye_id: String = ""
-var face_id: String = ""
 var body_type_id: String = ""
 
 const TREE_TIERS_WITH_ALLOCATIONS := ["base", "archetype", "specialization", "mastery"]
@@ -122,19 +123,17 @@ const TREE_TIERS_WITH_ALLOCATIONS := ["base", "archetype", "specialization", "ma
 var xp_yield: int = 0               # monsters only
 
 
-## `name` and the four appearance ids are optional so every existing call
+## `name` and the two appearance ids are optional so every existing call
 ## site (tests, the fixed companion, monsters-that-aren't-monsters-but-
 ## -still-use-this) keeps working unchanged; any left "" fall back to
 ## that category's first preset -- see GameDB.*_styles().
-static func from_class(class_id: String, level: int, name: String = "", hair_id: String = "", eye_id: String = "", face_id: String = "", body_type_id: String = "") -> Combatant:
+static func from_class(class_id: String, level: int, name: String = "", hair_id: String = "", body_type_id: String = "") -> Combatant:
 	var c := Combatant.new()
 	var def: Dictionary = GameDB.class_def(class_id)
 	c.display_name = name if name != "" else def["name"]
 	c.class_id = class_id
 	c.level = level
 	c.hair_id = hair_id if hair_id != "" else GameDB.hair_styles()[0]["id"]
-	c.eye_id = eye_id if eye_id != "" else GameDB.eye_styles()[0]["id"]
-	c.face_id = face_id if face_id != "" else GameDB.face_styles()[0]["id"]
 	c.body_type_id = body_type_id if body_type_id != "" else GameDB.body_types()[0]["id"]
 	c.current_hp = c.max_hp()
 	c.current_mp = c.max_mp()
@@ -173,8 +172,6 @@ func to_save_dict() -> Dictionary:
 		"equipped": equipped,
 		"equipment_enhancement": equipment_enhancement,
 		"hair_id": hair_id,
-		"eye_id": eye_id,
-		"face_id": face_id,
 		"body_type_id": body_type_id,
 	}
 
@@ -191,8 +188,6 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.equipped = d.get("equipped", {})
 	c.equipment_enhancement = d.get("equipment_enhancement", {})
 	c.hair_id = d.get("hair_id", GameDB.hair_styles()[0]["id"])
-	c.eye_id = d.get("eye_id", GameDB.eye_styles()[0]["id"])
-	c.face_id = d.get("face_id", GameDB.face_styles()[0]["id"])
 	c.body_type_id = d.get("body_type_id", GameDB.body_types()[0]["id"])
 	c.current_hp = int(d.get("current_hp", c.max_hp()))
 	c.current_mp = int(d.get("current_mp", c.max_mp()))

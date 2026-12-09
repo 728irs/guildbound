@@ -1,10 +1,15 @@
 class_name CharacterVisual
 extends Node2D
-## Reusable modular character renderer -- composites body/face/eyes/
-## hair/clothing plus the 10 approved equipment layers onto the shared
-## 96x96 foot-anchored frame (DESIGN.md's Rendering, Camera & Sprite
-## Standards / sprite-animation spec; see assets/characters/README.md
-## for the on-disk convention this reads). Purely cosmetic: no
+## Reusable modular character renderer -- composites body/hair/clothing
+## plus the 10 approved equipment layers onto the shared 96x96 foot-
+## anchored frame (DESIGN.md's Rendering, Camera & Sprite Standards /
+## sprite-animation spec; see assets/characters/README.md for the on-disk
+## convention this reads). `body` includes face and eyes (Phase 22 --
+## merged once Phase 21 made appearance fully fixed per preset, since
+## nothing swaps them independently anymore); hair stays split into
+## hair_front/hair_back regardless, since that split is for equipment
+## z-ordering (a helmet sitting between the two), not customization.
+## Purely cosmetic: no
 ## collision shape of its own, so a parent body's collision dimensions
 ## stay completely independent of whatever this draws (DESIGN.md's
 ## "keep visual sprite dimensions independent from gameplay collision
@@ -29,19 +34,19 @@ const FRAME_FOOT_MARGIN := 8.0
 ## Bottom-to-top draw order -- sibling order IS draw order in 2D, so
 ## building children in exactly this order is the whole mechanism.
 ## DESIGN.md locks the 10 equipment layers' own relative order (Head
-## through Off-hand equipment) and where hair/body/face/eyes/clothing
-## sit relative to each other is this component's own reasonable
-## default, not a locked design -- DESIGN.md itself flags "Cape/hair/
-## helmet/.../layer ordering is pose-dependent" and "hide-helmet/hide-
-## cape options are all still open" as unresolved, so a real per-pose/
-## hide-layer rule is future work, not invented here.
+## through Off-hand equipment) and where hair/body/clothing sit relative
+## to each other is this component's own reasonable default, not a
+## locked design -- DESIGN.md itself flags "Cape/hair/helmet/.../layer
+## ordering is pose-dependent" and "hide-helmet/hide-cape options are
+## all still open" as unresolved, so a real per-pose/hide-layer rule is
+## future work, not invented here.
 const LAYER_ORDER: Array[String] = [
-	"hair_back", "body", "clothing_default", "face", "eyes",
+	"hair_back", "body", "clothing_default",
 	"head", "shoulders", "chest", "gloves", "legs", "boots", "cape", "belt",
 	"main_hand", "off_hand",
 	"hair_front",
 ]
-const BASE_LAYERS: Array[String] = ["body", "face", "eyes", "hair_front", "hair_back", "clothing_default"]
+const BASE_LAYERS: Array[String] = ["body", "hair_front", "hair_back", "clothing_default"]
 const EQUIPMENT_LAYERS: Array[String] = ["head", "shoulders", "chest", "gloves", "legs", "boots", "cape", "belt", "main_hand", "off_hand"]
 ## Layers DESIGN.md's mirroring note calls out as needing care -- a
 ## weapon/off-hand item can look wrong simply flipped (hilt orientation,

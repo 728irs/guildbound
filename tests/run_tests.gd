@@ -39,8 +39,6 @@ func test_data_is_consistent() -> void:
 
 func test_appearance_presets_are_loaded() -> void:
 	check(not GameDB.hair_styles().is_empty(), "hair styles loaded")
-	check(not GameDB.eye_styles().is_empty(), "eye styles loaded")
-	check(not GameDB.face_styles().is_empty(), "face styles loaded")
 	check(not GameDB.body_types().is_empty(), "body types loaded")
 	var slim := GameDB.body_type_def("slim")
 	check(slim["size"][0] == 22 and slim["size"][1] == 40, "body_type_def returns the right preset")
@@ -91,15 +89,13 @@ func test_from_class_sets_basic_fields() -> void:
 func test_from_class_defaults_appearance_when_omitted() -> void:
 	var w := Combatant.from_class("warrior", 1)
 	check(w.hair_id == GameDB.hair_styles()[0]["id"], "hair defaults to the first preset")
-	check(w.eye_id == GameDB.eye_styles()[0]["id"], "eyes default to the first preset")
-	check(w.face_id == GameDB.face_styles()[0]["id"], "face defaults to the first preset")
 	check(w.body_type_id == GameDB.body_types()[0]["id"], "body type defaults to the first preset")
 
 
 func test_from_class_accepts_name_and_appearance_choices() -> void:
-	var c := Combatant.from_class("mage", 1, "Aria", "long", "sharp", "angular", "slim")
+	var c := Combatant.from_class("mage", 1, "Aria", "long", "slim")
 	check(c.display_name == "Aria", "custom name used instead of the class name")
-	check(c.hair_id == "long" and c.eye_id == "sharp" and c.face_id == "angular", "hair/eyes/face choices stored")
+	check(c.hair_id == "long", "hair choice stored")
 	check(c.body_type_id == "slim", "body type choice stored")
 
 
@@ -473,7 +469,7 @@ func test_resolve_heal_restores_hp_scaled_by_magic() -> void:
 # --------------------------------------------------------- Save/load & party
 
 func test_combatant_save_dict_round_trips_through_json() -> void:
-	var w := Combatant.from_class("warrior", GameDB.archetype_unlock_level() + 5, "Bram", "long", "sharp", "angular", "heavy")
+	var w := Combatant.from_class("warrior", GameDB.archetype_unlock_level() + 5, "Bram", "long", "heavy")
 	w.spend_point("base", "vanguard_strike")
 	w.spend_point("archetype", "weapon_flurry", "fighter")
 	w.current_hp = 7
@@ -492,7 +488,7 @@ func test_combatant_save_dict_round_trips_through_json() -> void:
 	check(loaded.current_hp == 7 and loaded.current_mp == 3, "current resources round-trip")
 	check(loaded.node_rank("base", "vanguard_strike") == 1, "spent talent points round-trip")
 	check(loaded.learned_skills().has("weapon_flurry"), "learned skills survive the round trip")
-	check(loaded.hair_id == "long" and loaded.eye_id == "sharp" and loaded.face_id == "angular", "appearance picks round-trip")
+	check(loaded.hair_id == "long", "appearance pick round-trips")
 	check(loaded.body_type_id == "heavy", "body type round-trips")
 
 
@@ -1480,7 +1476,7 @@ func test_character_visual_loads_a_real_frame_once_one_exists() -> void:
 	cv.configure("male", 72, {"body": "_test_variant"}, {})
 	check(cv.frame_count("body", "idle") == 1, "exactly one idle frame was discovered")
 	check(cv.layer_texture("body") != null, "the body layer now actually has a texture")
-	check(cv.layer_texture("face") == null, "an unrelated layer with no art is still untouched")
+	check(cv.layer_texture("clothing_default") == null, "an unrelated layer with no art is still untouched")
 	cv.free()
 	_rm_rf("res://assets/characters/male/72/body/_test_variant")
 

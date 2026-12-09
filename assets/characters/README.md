@@ -28,9 +28,7 @@ blurred rather than crisp once rendered.
 assets/characters/
   male/
     64/                         <- 64px-tall character variant
-      body/<variant>/<state>_<frame>.png
-      face/<variant>/<state>_<frame>.png
-      eyes/<variant>/<state>_<frame>.png
+      body/<variant>/<state>_<frame>.png       (includes face/eyes -- see note below)
       hair_front/<variant>/<state>_<frame>.png
       hair_back/<variant>/<state>_<frame>.png
       clothing_default/<variant>/<state>_<frame>.png
@@ -77,15 +75,26 @@ focus) is keyed by its own item id instead, matching `data/items.json`.
 **Armor slots are keyed by item id**, matching `data/items.json` exactly
 (`head`/`shoulders`/`chest`/`gloves`/`legs`/`boots`/`cape`/`belt`).
 
+**`body` includes face and eyes, drawn as one layer, not three.** There's
+no appearance customization anymore (character creation was replaced by
+two fixed presets, Kael and Lyra -- DESIGN.md's Phase 21/22): nothing
+ever swaps face or eyes independently of the rest of the body, so there's
+no reason to composite them separately. Only hair stays split
+(`hair_front`/`hair_back`), and that's for equipment z-ordering (a
+helmet needs to render between the two, with hair_back/a ponytail still
+visible behind/below it), not customization.
+
 ## `<variant>`
 
-Body/face/eyes/hair/clothing each support style variants (hair has
-short/long/ponytail/bald in `data/appearance.json`, for example), but
-**this first pass only needs one variant per layer**: use the literal
-folder name `default`. The structure is ready to add real style ids
-later (`hair_front/short/`, `hair_front/long/`, ...) without any
-renderer change -- `CharacterVisual` already takes a variant id per
-layer, defaulting to `"default"`.
+Body/hair/clothing each support style variants (hair has short/long/
+ponytail/bald in `data/appearance.json`, for example), but **this first
+pass only needs one variant per layer**: use the literal folder name
+`default`. Since there are only two fixed presets now, `body`'s variant
+in practice is just "whatever Kael/Lyra look like" per gender folder --
+there's no remaining reason to ever add a second `body` variant, unlike
+`hair_front`/`hair_back`, which could still gain real style ids later
+(`hair_front/short/`, `hair_front/long/`, ...) without any renderer
+change if that's ever wanted.
 
 ## `<state>` and `<frame>`
 
@@ -105,8 +114,8 @@ the approved spec.
 ## What to actually draw first
 
 Not every permutation above needs art before anything is useful to test:
-1. `male/72/` and `female/72/` body + face + eyes + hair_front + hair_back
-   + clothing_default, `default` variant, `idle` state only (a handful of
+1. `male/72/` and `female/72/` body + hair_front + hair_back +
+   clothing_default, `default` variant, `idle` state only (a handful of
    frames) -- enough to validate the foot anchor/frame/mirroring pipeline
    end to end in the calibration scene.
 2. Add `run`/`jump`/`hurt`/`death`/`knockback` once idle checks out.

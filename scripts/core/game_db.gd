@@ -166,7 +166,7 @@ static var weapon_categories: Dictionary = {}   # id -> weapon category dict
 static var status_effects: Dictionary = {}      # id -> status effect dict
 static var knockback_resistance: Dictionary = {}    # path (archetype) id -> fraction, Lv10 value
 static var progression: Dictionary = {}
-static var appearance: Dictionary = {}    # hair_styles/eye_styles/face_styles/body_types -> Array of dicts
+static var appearance: Dictionary = {}    # hair_styles/body_types -> Array of dicts
 static var crafters: Dictionary = {}      # id -> crafter dict (name/scope)
 static var recipes: Dictionary = {}       # id -> recipe dict
 static var rarities: Dictionary = {}      # id -> rarity dict (name/color/random_bonus_attributes)
@@ -494,24 +494,18 @@ static func path_def(class_id: String, path_id: String) -> Dictionary:
 
 
 ## The appearance option pools the two CharacterSelectScreen presets pick
-## their fixed values from (Phase 21 -- no longer player-chosen).
-## Hair/eyes/face are purely cosmetic stored choices with no visual effect yet
-## (no real art); body types additionally carry a `size` that actually resizes
-## CombatBody2D's placeholder rect, since that's physically meaningful even
-## without art. See DESIGN.md's Presentation & Art.
+## their fixed values from (Phase 21 -- no longer player-chosen). Only
+## hair and body type remain here -- eye_styles()/face_styles() were
+## removed in Phase 22 once CharacterVisual merged face/eyes into the
+## `body` render layer, since nothing (not even a fixed preset) ever
+## varies them independently of the rest of the body anymore. Hair is
+## purely a cosmetic stored choice with no visual effect yet (no real
+## art); body types additionally carry a `size` that actually resizes
+## CombatBody2D's placeholder rect, since that's physically meaningful
+## even without art. See DESIGN.md's Presentation & Art.
 static func hair_styles() -> Array:
 	ensure_loaded()
 	return appearance["hair_styles"]
-
-
-static func eye_styles() -> Array:
-	ensure_loaded()
-	return appearance["eye_styles"]
-
-
-static func face_styles() -> Array:
-	ensure_loaded()
-	return appearance["face_styles"]
 
 
 static func body_types() -> Array:
@@ -660,7 +654,7 @@ static func _validate_knockback_resistance(errors: Array[String]) -> void:
 ## `size` -- that's what CharacterSelectScreen's presets pick from and
 ## what resizes CombatBody2D's placeholder rect.
 static func _validate_appearance(errors: Array[String]) -> void:
-	for key in ["hair_styles", "eye_styles", "face_styles", "body_types"]:
+	for key in ["hair_styles", "body_types"]:
 		var list: Array = appearance.get(key, [])
 		if list.is_empty():
 			errors.append("appearance: %s has no entries" % key)
