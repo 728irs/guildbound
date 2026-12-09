@@ -1526,6 +1526,82 @@ combat bodies** -- that integration remains the explicitly-gated decision
 noted above, pending the project owner actually seeing this in the
 calibration scene/game and approving it.
 
+**2026-12-09 Skeletal animation proof-of-concept (isolated, unreviewed --
+NOT adopted, NOT wired into anything above).** Evaluating a second,
+parallel character-rendering approach: Godot's native `Skeleton2D`/
+`Bone2D`/`Sprite2D`/`AnimationPlayer`/`AnimationTree`, as an alternative
+to `CharacterVisual`'s per-frame sprite-sheet compositing above. The
+pitch: one static image per body part instead of per-frame art for every
+piece of equipment in every state -- rotating a bone is the animation.
+Built entirely under `scripts/experimental/` and `scenes/skeletal_poc.tscn`,
+touching nothing else -- `CharacterVisual`, `CombatBody2D`, and
+`game_world.gd` are completely untouched, per explicit instruction not to
+replace the real renderer before this is reviewed.
+
+`SkeletalCharacterPOC` (`scripts/experimental/skeletal_character_poc.gd`):
+a 17-bone humanoid rig (hip root; spine->chest->neck->head; front/back
+leg chains hip->upper_leg->lower_leg->foot; front/back arm chains
+chest->upper_arm->lower_arm->hand), bones named by front/back (nearer/
+farther from camera in this side view) rather than left/right so draw
+order falls out of the name and survives mirroring for free. Bone
+lengths sum to the project's established 72px character height, and the
+root's origin is the foot/ground-contact point -- matching
+`CharacterVisual`'s foot-anchor convention, not `CombatBody2D`'s own
+collision-centered origin (those differ today; wiring this onto a real
+`CombatBody2D` later would need the same offset `CharacterVisual` itself
+would). Flat-color placeholder textures stand in for real art (none
+exists for this pipeline yet). Equipment: `equip_weapon()`/
+`equip_armor()` attach sprites to the right bones with z_index-driven
+draw order (back limbs behind the torso, front limbs in front, main-hand
+weapon frontmost); two-handed weapons clear the off-hand exactly like
+`Combatant.equip()` already does (mirrored, not imported, to keep the
+POC isolated); two one-handed weapons at once is dual wielding.
+`set_facing()` mirrors the whole rig via `scale.x`, matching
+`CharacterVisual`'s convention (and its same caveat: an asymmetric
+weapon can look wrong geometrically mirrored). `AnimationPlayer` holds
+idle/walk/run clips (hip bob, chest lean, leg/arm swing -- arms swing at
+much smaller amplitude than legs, per "restrained" arm movement), blended
+by an `AnimationTree` `AnimationNodeBlendSpace1D` on a single 0-2 speed
+parameter. `scripts/experimental/skeletal_poc_demo.gd` +
+`scenes/skeletal_poc.tscn` is an interactive demo (two rigs tinted to
+stand in for Kael/Lyra, side by side, sharing the identical rig --
+proving "one shared skeleton for both characters" directly): auto-cycles
+idle->walk->run on its own, or A/D + Shift to walk/run manually, Tab to
+switch which rig you're driving, number keys to toggle main-hand/off-hand/
+two-handed weapons and chest/head armor on the controlled rig.
+
+Verification done from this session: `tests/run_tests.gd` has non-visual
+logic tests (bone hierarchy and lengths, equip/two-handed/dual-wield
+rules, front/back z-ordering, facing mirror, speed clamping, animations
+existing with real tracks) -- 696 checks, 0 failed. The demo scene was
+also booted headlessly end to end (`godot --headless --path .
+scenes/skeletal_poc.tscn --quit`) and exits cleanly. **What could not be
+verified here: how it actually looks or animates.** This container has
+no GPU/display, so no screenshot of this exists from this session --
+unlike the static sprite-art integration above, which could be checked
+with an off-engine Python/PIL composite, bone-driven animation is runtime
+engine behavior that can't be faked that way. The project owner needs to
+open `scenes/skeletal_poc.tscn` in the real editor (F6) to judge it.
+One piece of headless-only noise, explained rather than hidden: running
+under `--headless` prints repeated `ERROR: Condition "det == 0" is
+true." (affine_invert)` once `Skeleton2D` nodes exist, reproduced down to
+a two-line, art-free `Skeleton2D` + one `Bone2D` with nothing else in the
+scene -- it's a known limitation of Godot's headless/no-GPU rendering
+driver trying to allocate `Skeleton2D`'s internal bone-transform texture,
+not a bug in this rig's construction or logic (the scene still builds,
+runs a full frame, and exits 0; `scenes/game.tscn` and
+`scenes/visual_scale_test.tscn`, which have no `Skeleton2D`, print none of
+this). Expected to not appear under the real editor's GPU-backed
+rendering driver, but that too is for the project owner to confirm.
+
+A detailed art asset spec for this pipeline (10 static parts per
+character instead of per-frame art, pixel dimensions, pivot coordinates,
+overlap-at-joints requirements, equipment attachment points, and a
+`assets/characters_skeletal/` folder structure kept separate from the
+existing sprite-sheet convention) was written for ChatGPT but is **not
+requested yet** -- no art should be commissioned for this until the
+prototype itself is reviewed and approved.
+
 ## Suggested Godot Implementation (handoff notes, not new design)
 
 These are the incoming spec's own suggestions for how this should
