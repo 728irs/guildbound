@@ -25,12 +25,12 @@ data/weapons.json          DESIGN.md's 24 approved weapon categories (hands, bas
 data/status_effects.json  DESIGN.md's full Status effects table (~39 DoT/Control/Debuff/Buff/Cleanse effects) as static shapes (category, damage_type/tick_interval, control verb, stat+sign, stacking mode, cleanse_eligible) -- see GameDB.status_effect_def()/Combatant.apply_status(). No skill in classes.json grants one yet (which skill applies what, at what magnitude/duration, is content/balance work, not code).
 data/knockback_resistance.json DESIGN.md's Active defense Lv10/archetype-path knockback-resistance table (e.g. "knight" -> 0.80) -- see GameDB.knockback_resistance_for()/Combatant.knockback_resistance().
 data/progression.json     Level cap (100), points-per-tier (10/30/30/30), the levels each tier unlocks at, respec gold cost, and companion leash/teleport distances.
-data/appearance.json      Preset hair/eye/face/body-type options for character creation -- body types also carry a `size` that resizes CombatBody2D's placeholder rect; hair/eyes/face are stored-only, no visual effect yet (no real art).
+data/appearance.json      Preset hair/eye/face/body-type option pools that CharacterSelectScreen's two fixed presets pick their values from (Phase 21 -- no longer player-chosen) -- body types also carry a `size` that resizes CombatBody2D's placeholder rect; hair/eyes/face are stored-only, no visual effect yet (no real art).
 scripts/core/game_db.gd        Loads/validates the JSON above; the XP curve; class_def()/path_ids()/path_def()/monster() lookups; hair_styles()/eye_styles()/face_styles()/body_types()/body_type_def(); validate() checks tree point-sum invariants, exactly-one-entry-node per tree, and appearance-preset consistency.
-scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them. Also carries hair_id/eye_id/face_id/body_type_id, the four appearance picks from character creation (empty for monsters, defaulted for anything built without going through it). apply_status()/has_status()/status_magnitude()/remove_status()/cleanse()/is_controlled()/tick_statuses() are the status-effect engine -- per-source independent tracking, refresh vs. intensity stacking, DoT/Regeneration/Replenishment ticks, folded into _stat_bonus()/take_damage() where an effect moves a stat or absorbs/breaks on a hit. has_shield()/can_parry()/passive_dodge_chance()/passive_block_chance()/passive_parry_chance()/knockback_resistance()/is_invincible()/is_hitstunned()/is_staggered()/add_stagger() are the active-defense/knockback/stagger system (DESIGN.md's Active defense and Knockback/stagger sections); tier() reports a monster's Enemy-tier bracket, which also gates boss/mini-boss hard-CC immunity in apply_status(). None of this -- cooldowns included -- persists through save/load (combat-only).
+scripts/core/combatant.gd      One fighter's stats/talents/resources, pure data (RefCounted, no physics/input) -- used by the player, companions, and monsters alike. Real-time: skills sit on cooldowns and cost MP, not the old turn-based SP economy. spend_point()/respec() drive the talent trees; a monster (class_id == "") just skips them. Also carries hair_id/eye_id/face_id/body_type_id, the four appearance values fixed per CharacterSelectScreen preset (empty for monsters, defaulted for anything built without going through it). apply_status()/has_status()/status_magnitude()/remove_status()/cleanse()/is_controlled()/tick_statuses() are the status-effect engine -- per-source independent tracking, refresh vs. intensity stacking, DoT/Regeneration/Replenishment ticks, folded into _stat_bonus()/take_damage() where an effect moves a stat or absorbs/breaks on a hit. has_shield()/can_parry()/passive_dodge_chance()/passive_block_chance()/passive_parry_chance()/knockback_resistance()/is_invincible()/is_hitstunned()/is_staggered()/add_stagger() are the active-defense/knockback/stagger system (DESIGN.md's Active defense and Knockback/stagger sections); tier() reports a monster's Enemy-tier bracket, which also gates boss/mini-boss hard-CC immunity in apply_status(). None of this -- cooldowns included -- persists through save/load (combat-only).
 scripts/core/combat_math.gd    Pure damage/heal resolution (CombatMath.resolve_damage()/resolve_heal()/resolve_dot_tick()), shared by every CombatBody2D -- DESIGN.md's raw_damage*passive_DR/crit/min-1-damage formula, folding in Vulnerability/Exposed/Blind/Mortal Wound/stagger's +20% where the target/attacker has them active, plus DESIGN.md's "suggested incoming-hit resolution order" (immunity/invincibility, then dodge, then shield block or parry, then mitigation) and a knockback/hitstun roll on a landed physical hit.
 scripts/world/combat_body_2d.gd Shared CharacterBody2D base for party members and enemies: gravity, cooldown/status-effect ticking, melee hitbox attacks (gated by Stun/Sleep/Silence/Disarm/hitstun/stagger), placeholder _draw() visuals (colored rect sized to the instance's own `body_size` + HP bar + name). A downed (0 HP) body stops acting entirely but still falls under gravity -- checked first, before Stun/Sleep zero movement outright, Root still allows attacks but zeroes movement, and hitstun/stagger instead let a knockback impulse coast to a stop (_apply_pending_knockback() turns Combatant's resisted-or-not knockback roll into an actual velocity impulse, since Combatant itself has no position). Also owns `active_party_state` (the one shared PartyState, set by GameWorld) and fires its combat-engagement hooks: any attack attempt (_perform_attack()) and any party member actually taking a hit (receive_hit()) -- see DESIGN.md's Combat engagement and AI; an enemy taking a hit instead credits threat to the attacker's body on its own Enemy2D.
-scripts/world/character_creation_screen.gd CharacterCreationScreen: the one-time "new game" creator -- name, starting class, and hair/eyes/face/body-type picks. Built entirely in code, same pattern as TalentScreen. Confirming emits a Combatant that GameWorld hands straight to _start_game(); has no purpose once a save exists, since the fixed companion skips creation.
+scripts/world/character_select_screen.gd CharacterSelectScreen: the one-time "new game" hero picker (Phase 21 -- replaces free-form character creation). Exactly two static presets, each with a fixed name and fixed appearance; the only real choices are which preset to play as and which of the 5 classes to start as. Built entirely in code, same pattern as TalentScreen. Confirming emits a Combatant that GameWorld hands straight to _start_game(); has no purpose once a save exists, since the fixed companion skips it too.
 scripts/world/party_member_2d.gd One toggleable party-member body: `controlled` picks between reading player input (movement/jump/mashable basic attack/1-4 skill slots) and autonomous AI governed by one of DESIGN.md's five companion commands (`command`, set via `set_command()`): Engage/Hold Position both degrade to this member's own nearest-enemy default (no target-selection UI exists to pick a specific one), Assist copies the controlled player's own target, Defend prioritizes healing the player over fighting (if a heal skill is known) and keeps a tighter leash, Recall just follows -- plus the pre-existing teleport-if-too-far-behind. Only AI-controlled members take reduced AoE damage (temporary balancing crutch) and revive in place instead of dying. GameWorld toggles `controlled` to swap which member you're piloting. Exactly two of these ever exist (DESIGN.md's Cast).
 scripts/world/enemy_2d.gd      Chase-and-attack monster AI, now threat-based (DESIGN.md's Combat engagement and AI): picks a target by accumulated threat (15%-margin switch threshold), falling back to nearest-in-range before any threat exists; leashed to its own spawn point -- wandering too far abandons the chase, clears threat, and heals to full ("return to territory"). Awards XP and rolls/drops loot (GameDB.roll_loot()) on death.
 scripts/world/item_pickup_2d.gd A dropped item lying in the world; any party member who walks into it, or the follower pet drifting over it (`collect_for()`), equips it immediately.
@@ -64,8 +64,9 @@ godot --headless --path . --script res://tests/run_tests.gd
 Press Play in the editor (or `godot --path .` from the command line) opens
 the real game, `scenes/game.tscn` (that's `project.godot`'s
 `run/main_scene`). On a fresh game (no `user://save.json` yet) this opens
-straight into `CharacterCreationScreen` -- pick a name, starting class, and
-hair/eyes/face/body-type, then "Begin" builds the world from those choices.
+straight into `CharacterSelectScreen` -- pick one of two static presets
+(fixed name and appearance) and a starting class, then "Begin" builds the
+world from those choices.
 With an existing save, it loads straight in. Move with A/D or the Left/Right
 arrows, Space to jump, J
 to attack, 1-4 to cast talent-granted skills in the stable order
@@ -86,8 +87,8 @@ gap and a death zone beneath it, a Goblin and a Goblin Brute to fight, and
 a marked safe zone over the spawn platform standing in for "town") and
 Zone Two (a single platform further out, reached only by walking off Zone
 One's right edge, with a couple of Forest Wolves to fight) -- you directly
-control whichever character you just created (name/class/appearance all
-chosen via `CharacterCreationScreen` on a fresh game), a fixed level-1
+control whichever preset you picked (name/appearance fixed, class chosen
+via `CharacterSelectScreen` on a fresh game), a fixed level-1
 Cleric companion follows and fights on its own; these two are the whole
 party, permanently (DESIGN.md's Cast -- no recruiting, no third slot).
 Real-time movement/jumping, a mashable melee basic attack
@@ -99,16 +100,20 @@ running, not just covered by headless tests. Falling into the death zone
 respawns the controlled party member at the start; an AI-controlled one
 that falls in teleports to the player instead of dying.
 
-Character creation (`CharacterCreationScreen`) runs once, before the world
-is built, whenever there's no save yet: name, starting class, and four
-purely-cosmetic picks -- hair, eyes, a single holistic face choice (no
-separate nose/mouth sliders), and body type. Of those four, only body type
-has a visible effect right now -- it resizes the placeholder rect via
-`GameDB.body_type_def()`'s `size`, so a Heavy character is visibly chunkier
-than an Athletic or Slim one even with no real art; hair/eyes/face are
-just stored on the `Combatant` (`hair_id`/`eye_id`/`face_id`) and saved,
-waiting on real art. The fixed companion skips creation entirely and gets
-a hardcoded class/appearance instead (DESIGN.md's Cast).
+Hero selection (`CharacterSelectScreen`, Phase 21) runs once, before the
+world is built, whenever there's no save yet: pick one of exactly two
+static presets -- Kael (male) or Lyra (female), each with a fixed name
+and four fixed, purely-cosmetic appearance values (hair, eyes, a single
+holistic face choice, and body type) -- then a starting class. Of those
+four appearance values, only body type has a visible effect right now --
+it resizes the placeholder rect via `GameDB.body_type_def()`'s `size`, so
+a preset with an Athletic body is visibly different from a Slim one even
+with no real art; hair/eyes/face are just stored on the `Combatant`
+(`hair_id`/`eye_id`/`face_id`) and saved, waiting on real art. There is no
+longer a free-form name field or any appearance customization -- see
+DESIGN.md's Phase 21 note for why. The fixed companion skips selection
+entirely and gets a hardcoded class/appearance instead (DESIGN.md's
+Cast).
 
 A non-combat follower pet (`LootPet2D`, drawn as a small orange circle)
 hovers just above whichever character you're piloting and automatically

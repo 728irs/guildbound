@@ -110,7 +110,8 @@ var _dual_wield_next_hand: String = "main_hand"
 ## visible effect right now (it resizes CombatBody2D's placeholder rect);
 ## the rest are stored choices waiting on real art. See GameDB's
 ## hair_styles()/eye_styles()/face_styles()/body_types() and
-## CharacterCreationScreen.
+## CharacterSelectScreen's two fixed presets (Phase 21 -- these are no
+## longer player-chosen, just fixed per preset).
 var hair_id: String = ""
 var eye_id: String = ""
 var face_id: String = ""

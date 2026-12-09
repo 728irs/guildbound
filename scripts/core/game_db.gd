@@ -493,7 +493,8 @@ static func path_def(class_id: String, path_id: String) -> Dictionary:
 	return {}
 
 
-## Preset appearance options for character creation -- see CharacterCreationScreen.
+## The appearance option pools the two CharacterSelectScreen presets pick
+## their fixed values from (Phase 21 -- no longer player-chosen).
 ## Hair/eyes/face are purely cosmetic stored choices with no visual effect yet
 ## (no real art); body types additionally carry a `size` that actually resizes
 ## CombatBody2D's placeholder rect, since that's physically meaningful even
@@ -656,8 +657,8 @@ static func _validate_knockback_resistance(errors: Array[String]) -> void:
 
 ## Each appearance category needs at least one entry, no duplicate ids
 ## within it, and body types additionally need a valid 2-element positive
-## `size` -- that's what CharacterCreationScreen picks from and what
-## resizes CombatBody2D's placeholder rect.
+## `size` -- that's what CharacterSelectScreen's presets pick from and
+## what resizes CombatBody2D's placeholder rect.
 static func _validate_appearance(errors: Array[String]) -> void:
 	for key in ["hair_styles", "eye_styles", "face_styles", "body_types"]:
 		var list: Array = appearance.get(key, [])

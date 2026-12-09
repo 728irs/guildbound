@@ -10,7 +10,7 @@ extends Node2D
 ## this project has used throughout.
 ##
 ## On a fresh game (no save yet), the world isn't built until
-## CharacterCreationScreen confirms -- see _ready()/_start_game().
+## CharacterSelectScreen confirms -- see _ready()/_start_game().
 ##
 ## Also owns persistence (quicksave/quickload, F5/F9).
 
@@ -34,9 +34,9 @@ func _ready() -> void:
 	if SaveSystem.has_save():
 		_start_game(SaveSystem.load_party())
 		return
-	var creation := CharacterCreationScreen.new()
-	creation.confirmed.connect(_on_character_created)
-	add_child(creation)
+	var select_screen := CharacterSelectScreen.new()
+	select_screen.confirmed.connect(_on_character_created)
+	add_child(select_screen)
 
 
 func _on_character_created(player_combatant: Combatant) -> void:
@@ -48,7 +48,7 @@ func _on_character_created(player_combatant: Combatant) -> void:
 
 ## Builds the two test zones, the fixed two-person party, the follower
 ## pet, and the enemies -- the actual "start playing" moment, reached
-## either straight from a save or right after CharacterCreationScreen
+## either straight from a save or right after CharacterSelectScreen
 ## confirms.
 func _start_game(party: PartyState) -> void:
 	_party = party

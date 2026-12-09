@@ -96,9 +96,14 @@ locations, not everywhere) means no choice is ever really permanent.
   specific, already-written person who the story is actually about, not
   someone you design. You're helping them along, even though mechanically
   you can pilot either one. No recruit pool, no third slot, ever.
-- **Full character creation applies to your own character only.** The
-  companion has no creation step -- they're just someone that's already
-  in the game, with their own fixed name/identity.
+- **Your own character is now one of two fixed presets, not a free-form
+  creation.** Picked via `CharacterSelectScreen` (Phase 21, replacing the
+  old `CharacterCreationScreen`): Kael (male) or Lyra (female), each with
+  a preset name and fixed appearance -- no name field, no hair/eyes/face/
+  body-type picks. You still freely choose a starting class for whichever
+  preset you pick. The companion still has no selection step at all --
+  they're just someone that's already in the game, with their own fixed
+  name/identity, unaffected by this change.
 - **Both characters get full class/build customization.** Class choice,
   the talent/promotion system, equipment, and full respec all apply
   equally to your own character and the companion -- their build is
@@ -2192,6 +2197,23 @@ this writing -- each item below is its own planned phase:
   same "mechanics before UI" order as everything else this phase.
   `PartyState.to_save_dict()`/`from_save_dict()` now carry `InventoryState`
   along too.
+
+* **Static character presets, v1 (Phase 21).** Free-form character
+  creation is gone (see The Cast). `CharacterSelectScreen` replaces
+  `CharacterCreationScreen`: instead of a name field plus four appearance
+  pickers, there are exactly two hardcoded presets (`PRESETS` -- Kael,
+  male, and Lyra, female), each with a fixed name and a fixed hair/eye/
+  face/body_type combination drawn from the same `data/appearance.json`
+  pools the old screen picked from. The player picks one of the two
+  presets (radio-button-style toggle buttons) and still freely picks a
+  starting class exactly as before -- that part of the flow is
+  unchanged, only the name/appearance side was removed. Confirming still
+  just calls `Combatant.from_class()` with the preset's fixed values
+  instead of player-typed ones, so nothing downstream (save/load,
+  `GameWorld._on_character_created()`, the fixed companion) needed to
+  change at all. The two preset names/appearance combos are a content
+  decision, not an engine one -- swapping either is a one-line edit to
+  `PRESETS`, not a code change elsewhere.
 
 The 2026-12-04 Rendering, Camera & Sprite Standards handoff is
 consolidated above (see Rendering, Camera & Sprite Standards) and its own
