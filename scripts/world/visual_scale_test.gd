@@ -12,13 +12,17 @@ extends Node2D
 ##
 ## Character Art Integration pass: each placeholder character now also
 ## carries a CharacterVisual (see scripts/world/character_visual.gd),
-## which composites real assets from assets/characters/ the moment they
-## exist there and draws nothing otherwise -- the flat placeholder box
-## below is only drawn while CharacterVisual's own body layer has no
-## texture yet, so this scene needs no code change at all as real art
-## lands. Collision stays sized from `_char_height` exactly as before;
-## CharacterVisual's frame is always 96x96 regardless -- see the new
-## collision overlay (L) for that independence made visible.
+## which renders the current skin's real frames from assets/characters/
+## the moment they exist and draws nothing otherwise -- the flat
+## placeholder box below is only drawn while CharacterVisual's current
+## skin has no texture yet, so this scene needs no code change at all as
+## real art lands. Collision/placeholder-box height stays sized from
+## `_char_height` exactly as before -- that's a pure gameplay/overlay
+## sizing knob now, independent of CharacterVisual (DESIGN.md's Skins &
+## Visual Identity dropped the old 64/72-folder asset-height split; a
+## skin's drawn size is whatever its art was drawn at). CharacterVisual's
+## frame is always 96x96 regardless -- see the collision overlay (L) for
+## that independence made visible.
 
 const TILE := 32.0
 const GROUND_Y := 0.0
@@ -272,17 +276,17 @@ func _make_character(pos: Vector2, color: Color, label: String, gender: String) 
 
 	var character_visual := CharacterVisual.new()
 	character_visual.name = "CharacterVisual"
-	character_visual.configure(gender, int(_char_height), {}, {})
+	character_visual.configure(gender)
 	body.add_child(character_visual)
 
 	var visual := Node2D.new()
 	visual.name = "Visual"
 	var draw := func(n: Node2D):
-		## Only fall back to the flat placeholder box while
-		## CharacterVisual genuinely has no body-layer art for the
-		## current frame yet -- the moment a real body PNG exists this
-		## stops drawing on its own, no code change needed.
-		if character_visual.layer_texture("body") == null:
+		## Only fall back to the flat placeholder box while the current
+		## skin genuinely has no art for the current frame yet -- the
+		## moment a real PNG exists this stops drawing on its own, no
+		## code change needed.
+		if character_visual.texture() == null:
 			var h: float = n.get_meta("height")
 			var w := roundf(h * 0.5)
 			n.draw_rect(Rect2(Vector2(-w / 2.0, -h), Vector2(w, h)), n.get_meta("color"))
@@ -310,11 +314,13 @@ func _make_character(pos: Vector2, color: Color, label: String, gender: String) 
 	return body
 
 
-## Re-sizes both placeholder characters' collision shape and visual when
-## H toggles 64<->72, so the comparison is live rather than needing a
-## scene reload. Also re-configures each CharacterVisual at the new
-## height (the frame itself stays 96x96 regardless -- only which
-## assets/characters/<gender>/<height>/ folder it reads from changes).
+## Re-sizes both placeholder characters' collision shape and the flat-box
+## placeholder/overlay visuals when H toggles 64<->72, so the comparison
+## is live rather than needing a scene reload. Doesn't touch
+## CharacterVisual at all anymore -- a skin's drawn size is whatever its
+## art was drawn at (DESIGN.md's Skins & Visual Identity dropped the old
+## per-height asset-folder split), so this is purely a collision/overlay
+## sizing knob now, independent of the renderer.
 func _apply_character_height() -> void:
 	for i in range(_characters.size()):
 		var body: CharacterBody2D = _characters[i]
@@ -324,23 +330,20 @@ func _apply_character_height() -> void:
 		var visual: Node2D = body.get_node("Visual")
 		visual.set_meta("height", _char_height)
 		visual.call_deferred("queue_redraw")
-		var character_visual: CharacterVisual = body.get_node("CharacterVisual")
-		character_visual.configure(_character_genders[i], int(_char_height), {}, {})
 		var lbl: Label = body.get_node("NameLabel")
 		lbl.text = lbl.text.split(" (")[0] + " (%dpx)" % int(_char_height)
 		lbl.position.y = -_char_height - 22
 
 
 ## Swaps the currently-controlled character's gender live (M), proving
-## CharacterVisual's "replace a layer set without moving anything" --
-## the body never shifts, only which assets/characters/<gender>/ folder
-## every base layer reads from.
+## CharacterVisual can re-point at a different gender's default skin
+## without the body moving at all.
 func _toggle_controlled_gender() -> void:
 	var i := _controlled_index
 	_character_genders[i] = "female" if _character_genders[i] == "male" else "male"
 	var body: CharacterBody2D = _characters[i]
 	var character_visual: CharacterVisual = body.get_node("CharacterVisual")
-	character_visual.configure(_character_genders[i], int(_char_height), {}, {})
+	character_visual.configure(_character_genders[i])
 	var lbl: Label = body.get_node("NameLabel")
 	lbl.text = "%s (%dpx)" % [_character_genders[i].capitalize(), int(_char_height)]
 

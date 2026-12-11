@@ -1,0 +1,6 @@
+{
+  "skins": [
+    {"id": "kael_default", "gender": "male", "name": "Kael", "default": true},
+    {"id": "lyra_default", "gender": "female", "name": "Lyra", "default": true}
+  ]
+}

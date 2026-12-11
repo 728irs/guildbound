@@ -78,6 +78,9 @@ const ITEM_KINDS: Array[String] = ["shield"]
 ## Empty until that's a real content decision; see Combatant.threat_multiplier().
 const TANK_PATHS: Array[String] = []
 const TREE_TIERS: Array[String] = ["base", "archetype", "specialization", "mastery"]
+## DESIGN.md's Skins & Visual Identity: the only two genders `CharacterVisual`
+## renders -- matches `assets/characters/<gender>/skins/<skin_id>/...`.
+const SKIN_GENDERS: Array[String] = ["male", "female"]
 ## The slot *type* an item's own "slot" field may declare -- DESIGN.md's
 ## Equipment & Appearance slot table (13 standard types; "ring" covers
 ## both ring slots, resolved to a physical slot by Combatant.equip()) plus
@@ -182,6 +185,11 @@ static var quests: Dictionary = {}        # id -> quest dict
 ## see DESIGN.md's "no mining/gathering" decision) distinct from
 ## items.json's equipment-only schema (no slot/rarity/bonuses here).
 static var materials: Dictionary = {}     # id -> material dict
+## DESIGN.md's Skins & Visual Identity (2026-12-11): a skin is one complete,
+## flattened sprite set (see assets/characters/README.md), purely cosmetic,
+## entirely independent of equipped gear. id -> {"id", "gender", "name",
+## "default"? (bool, exactly one true per gender -- see default_skin_id())}.
+static var skins: Dictionary = {}         # id -> skin dict
 
 
 static func ensure_loaded() -> void:
@@ -213,6 +221,8 @@ static func ensure_loaded() -> void:
 		quests[q["id"]] = q
 	for m in _load("materials.json")["materials"]:
 		materials[m["id"]] = m
+	for s in _load("skins.json")["skins"]:
+		skins[s["id"]] = s
 
 
 static func _load(file: String) -> Variant:
@@ -361,6 +371,40 @@ static func material_def(id: String) -> Dictionary:
 	ensure_loaded()
 	assert(materials.has(id), "Unknown material: " + id)
 	return materials[id]
+
+
+## DESIGN.md's Skins & Visual Identity -- one skin's static def (id/gender/
+## name/default).
+static func skin_def(id: String) -> Dictionary:
+	ensure_loaded()
+	assert(skins.has(id), "Unknown skin: " + id)
+	return skins[id]
+
+
+## Every skin belonging to `gender` ("male"/"female"), in data order -- what
+## a future skin-select UI would list and what Combatant's unlock checks
+## filter against.
+static func skins_for_gender(gender: String) -> Array:
+	ensure_loaded()
+	var result: Array = []
+	for id in skins:
+		if String(skins[id].get("gender", "")) == gender:
+			result.append(skins[id])
+	return result
+
+
+## The one skin per gender marked "default": true -- every character of
+## that gender starts with exactly this skin unlocked, so there's always
+## something to render. Asserts rather than returning "" since a gender
+## with no default skin is a data bug (see _validate_skins()), not a
+## reachable runtime state.
+static func default_skin_id(gender: String) -> String:
+	ensure_loaded()
+	for id in skins:
+		if String(skins[id].get("gender", "")) == gender and bool(skins[id].get("default", false)):
+			return id
+	assert(false, "No default skin defined for gender " + gender)
+	return ""
 
 
 ## Whether `id` is anything InventoryState can actually hold -- an
@@ -550,6 +594,7 @@ static func validate() -> Array[String]:
 		_validate_recipe(errors, id, recipes[id])
 	for id in quests:
 		_validate_quest(errors, id, quests[id])
+	_validate_skins(errors)
 	return errors
 
 
@@ -761,6 +806,27 @@ static func _validate_status_effect(errors: Array[String], id: String, s: Dictio
 		errors.append("status effect %s: sign must be 1 or -1" % id)
 	if s.get("stacking", "") == "intensity" and float(s.get("stack_cap", -1.0)) <= 0.0:
 		errors.append("status effect %s: intensity stacking needs a positive stack_cap" % id)
+
+
+## DESIGN.md's Skins & Visual Identity: every skin has a real id/gender/
+## name, and each gender has exactly one "default": true skin (so there's
+## always something unlocked/rendered -- see default_skin_id()).
+static func _validate_skins(errors: Array[String]) -> void:
+	var default_count: Dictionary = {}
+	for id in skins:
+		var s: Dictionary = skins[id]
+		if String(s.get("id", "")) != id:
+			errors.append("skins: %s's own id field doesn't match its key" % id)
+		if not SKIN_GENDERS.has(s.get("gender", "")):
+			errors.append("skins: %s has an unknown gender %s" % [id, s.get("gender", "<missing>")])
+		if String(s.get("name", "")) == "":
+			errors.append("skins: %s has no name" % id)
+		if bool(s.get("default", false)):
+			var gender: String = String(s.get("gender", ""))
+			default_count[gender] = int(default_count.get(gender, 0)) + 1
+	for gender in SKIN_GENDERS:
+		if int(default_count.get(gender, 0)) != 1:
+			errors.append("skins: %s needs exactly one default skin, found %d" % [gender, int(default_count.get(gender, 0))])
 
 
 static func _validate_loot(errors: Array[String], id: String, monster: Dictionary) -> void:

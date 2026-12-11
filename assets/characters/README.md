@@ -1,108 +1,56 @@
 # Character art asset convention
 
 Directory structure and file naming for the male/female character sprite
-sheets. This is a **preparation pass only** -- see DESIGN.md's Presentation
-& Art / Rendering, Camera & Sprite Standards sections for the full spec
-this convention implements. Nothing in `game_world.gd` or `CombatBody2D`
-reads from this tree yet; `CharacterVisual` (see
-`scripts/world/character_visual.gd`) and the updated
-`scenes/visual_scale_test.tscn` calibration scene are the only consumers
-so far, by design -- real gameplay stays untouched until the rendered
-character tests are approved.
+sheets. See DESIGN.md's **Skins & Visual Identity** section for the full
+decision this convention implements: appearance is driven entirely by
+**skins** -- one complete, flattened sprite set per skin, independent of
+equipped gear (equipping something changes stats only, never how the
+character looks -- see Equipment & Appearance / Equipment Economy, Rarity,
+and Crafting for the stat side, which this doesn't touch at all).
 
 ## Canvas, foot anchor, filtering
 
 Every frame is a 96x96 transparent (RGBA) PNG. The character's foot
-anchor -- the point every layer aligns to, so layers composite with no
-per-item offset table -- sits at pixel **(48, 88)** in that frame:
-horizontally centered, 8px up from the bottom edge (an 8px margin below
-the feet for a shadow/ground-overlap). Draw with hard pixel edges, no
-anti-aliasing -- the project's texture filter is nearest-neighbor
+anchor sits at pixel **(48, 88)** in that frame: horizontally centered,
+8px up from the bottom edge (an 8px margin below the feet for a
+shadow/ground-overlap). Draw with hard pixel edges, no anti-aliasing --
+the project's texture filter is nearest-neighbor
 (`rendering/textures/canvas_textures/default_texture_filter = 0` in
 `project.godot`), so soft edges from the art generator will look
-blurred rather than crisp once rendered.
+blurred rather than crisp once rendered. Since a skin is one flattened
+image rather than several layers composited at runtime, the foot anchor
+is no longer there to keep independently-drawn pieces aligned to each
+other -- it's just a consistent placement convention across skins/states/
+frames, so switching skins or advancing frames doesn't make the
+character jump around on screen.
 
 ## Directory layout
 
 ```
 assets/characters/
   male/
-    64/                         <- 64px-tall character variant
-      body/<variant>/<state>_<frame>.png       (includes face/eyes -- see note below)
-      hair_front/<variant>/<state>_<frame>.png
-      hair_back/<variant>/<state>_<frame>.png
-      clothing_default/<variant>/<state>_<frame>.png
-    72/                         <- 72px-tall character variant (same layout)
+    skins/
+      <skin_id>/
+        <state>_<frame>.png
   female/
-    64/ ...
-    72/ ...
-  equipment/
-    head/<item_id>/<height>/<state>_<frame>.png
-    shoulders/<item_id>/<height>/<state>_<frame>.png
-    chest/<item_id>/<height>/<state>_<frame>.png
-    gloves/<item_id>/<height>/<state>_<frame>.png
-    legs/<item_id>/<height>/<state>_<frame>.png
-    boots/<item_id>/<height>/<state>_<frame>.png
-    cape/<item_id>/<height>/<state>_<frame>.png
-    belt/<item_id>/<height>/<state>_<frame>.png
-    main_hand/<weapon_category_id>/<height>/<state>_<frame>.png
-    off_hand/<weapon_category_id_or_item_id>/<height>/<state>_<frame>.png
+    skins/
+      <skin_id>/ ...
 ```
 
-Rings and necklaces are never drawn on the sprite (DESIGN.md: "ring/neck
-never change the sprite"), so `ring_1`/`ring_2`/`neck`/`specialty` have
-no folders here at all.
-
-**64/72 are two full, separately-drawn art sets, not one scaled to the
-other** -- DESIGN.md's standards keep both as genuine alternatives, not
-a resize.
-
-**Equipment is shared across genders by default**, keyed by item (or
-weapon category), one set per height -- producing a full gendered art
-set per equipped item would be a large multiplier on art volume for no
-approved design reason yet. If a specific item ever needs gender-
-specific art, add a `_female`/`_male` suffix to its folder
-(`chest/goblin_hide_armor_female/64/...`) -- `CharacterVisual` checks
-for that suffix before falling back to the shared one.
-
-**Weapon slots are keyed by weapon *category*, not item id** -- matches
-DESIGN.md's "weapon swing animations belong to the weapon type... reused
-across every class that can wield it, not duplicated per class."
-Category ids match `data/weapons.json` exactly (`one_handed_sword`,
-`bow`, `mage_staff`, ...). A non-weapon off-hand item (shield, buckler,
-focus) is keyed by its own item id instead, matching `data/items.json`.
-
-**Armor slots are keyed by item id**, matching `data/items.json` exactly
-(`head`/`shoulders`/`chest`/`gloves`/`legs`/`boots`/`cape`/`belt`).
-
-**`body` includes face and eyes, drawn as one layer, not three.** There's
-no appearance customization anymore (character creation was replaced by
-two fixed presets, Kael and Lyra -- DESIGN.md's Phase 21/22): nothing
-ever swaps face or eyes independently of the rest of the body, so there's
-no reason to composite them separately. Only hair stays split
-(`hair_front`/`hair_back`), and that's for equipment z-ordering (a
-helmet needs to render between the two, with hair_back/a ponytail still
-visible behind/below it), not customization.
-
-## `<variant>`
-
-Body/hair/clothing each support style variants (hair has short/long/
-ponytail/bald in `data/appearance.json`, for example), but **this first
-pass only needs one variant per layer**: use the literal folder name
-`default`. Since there are only two fixed presets now, `body`'s variant
-in practice is just "whatever Kael/Lyra look like" per gender folder --
-there's no remaining reason to ever add a second `body` variant, unlike
-`hair_front`/`hair_back`, which could still gain real style ids later
-(`hair_front/short/`, `hair_front/long/`, ...) without any renderer
-change if that's ever wanted.
+Each `<skin_id>` is one complete, independently-produced character
+look -- every required state's frames live under it. There is no
+body/hair/clothing/equipment layering and no `64`/`72` height split
+anymore (that was the old modular-equipment-layer convention; see
+DESIGN.md's Skins & Visual Identity for why it was dropped). A given
+character (Kael or Lyra) only ever has one gender's worth of skins --
+`CharacterVisual` doesn't mix genders -- but the skin roster itself can
+still grow over time as more are unlocked/produced.
 
 ## `<state>` and `<frame>`
 
 One sub-folder's worth of frames per animation state, per DESIGN.md's
 required set: `idle`, `run`, `jump`, `attack`, `hurt`, `death`,
-`knockback`. (The weapon-type-specific part of "attack" is already
-captured by which `main_hand`/`off_hand` weapon-category folder it's
-in -- no need to repeat the category in the filename.)
+`knockback`.
 
 Frame files: `<state>_<NN>.png`, zero-padded two-digit index starting at
 `00` (`idle_00.png`, `idle_01.png`, `run_00.png`, ...). Frame *count* per
@@ -111,15 +59,18 @@ state isn't fixed by DESIGN.md -- use however many the animation needs;
 than expecting an exact number. Default playback rate is 12-15 FPS per
 the approved spec.
 
-## What to actually draw first
+## Production notes (from DESIGN.md's Skins & Visual Identity)
 
-Not every permutation above needs art before anything is useful to test:
-1. `male/72/` and `female/72/` body + hair_front + hair_back +
-   clothing_default, `default` variant, `idle` state only (a handful of
-   frames) -- enough to validate the foot anchor/frame/mirroring pipeline
-   end to end in the calibration scene.
-2. Add `run`/`jump`/`hurt`/`death`/`knockback` once idle checks out.
-3. `64/` heights and equipment layers are a separate pass after that.
-
-See the ChatGPT asset-production handoff doc for the full production
-spec (mirroring convention for asymmetric equipment, etc.).
+* **Keep a locked reference image per skin** and hand it back to the art
+  tool on every subsequent frame/state request for that same skin,
+  rather than generating each frame independently -- image generation is
+  good at frame-by-frame animation but drifts (line weight, palette,
+  proportions) across independent generations without a reference to
+  anchor to. This is the fix for the "Frankenstein" problem the old
+  layered approach had, simplified here since there's only one flattened
+  image per frame to keep consistent now, not several.
+* A skin needs its full animation set to be actually usable in game, but
+  nothing requires producing every state before anything can be tested --
+  `idle` first (a handful of frames) is enough to validate a new skin end
+  to end, same as the old pipeline's "what to actually draw first"
+  guidance.

@@ -1446,83 +1446,93 @@ func _rm_rf(res_dir: String) -> void:
 	DirAccess.remove_absolute(res_dir)
 
 
-func test_character_visual_builds_every_layer_in_the_approved_draw_order() -> void:
+func test_character_visual_draws_nothing_with_no_art_yet() -> void:
 	var cv := CharacterVisual.new()
-	cv.configure("male", 72, {}, {})
-	check(cv.get_child_count() == CharacterVisual.LAYER_ORDER.size(), "one Sprite2D per layer, nothing extra")
-	for i in range(CharacterVisual.LAYER_ORDER.size()):
-		check(cv.get_child(i).name != "", "layer %d has a sprite" % i)
-	# Sibling order is draw order -- off_hand (index -2) must draw after
-	# body (near the start), matching DESIGN.md's equipment layer order.
-	var body_index := CharacterVisual.LAYER_ORDER.find("body")
-	var off_hand_index := CharacterVisual.LAYER_ORDER.find("off_hand")
-	check(off_hand_index > body_index, "off_hand draws on top of body, per the approved layer order")
-	cv.free()
-
-
-func test_character_visual_gracefully_draws_nothing_with_no_art_yet() -> void:
-	var cv := CharacterVisual.new()
-	cv.configure("female", 64, {}, {"main_hand": "_test_nonexistent_weapon"})
-	for layer in CharacterVisual.LAYER_ORDER:
-		check(cv.layer_texture(layer) == null, "%s has no texture when no PNG exists yet -- not an error" % layer)
-		check(cv.frame_count(layer, "idle") == 0, "%s discovers zero idle frames with nothing on disk" % layer)
+	cv.configure("male", "_test_nonexistent_skin")
+	check(cv.texture() == null, "no texture when no PNG exists yet -- not an error")
+	check(cv.frame_count("idle") == 0, "discovers zero idle frames with nothing on disk")
 	cv.free()
 
 
 func test_character_visual_loads_a_real_frame_once_one_exists() -> void:
-	var frame_path := "res://assets/characters/male/72/body/_test_variant/idle_00.png"
+	var frame_path := "res://assets/characters/male/skins/_test_skin/idle_00.png"
 	_write_test_frame(frame_path)
 	var cv := CharacterVisual.new()
-	cv.configure("male", 72, {"body": "_test_variant"}, {})
-	check(cv.frame_count("body", "idle") == 1, "exactly one idle frame was discovered")
-	check(cv.layer_texture("body") != null, "the body layer now actually has a texture")
-	check(cv.layer_texture("head") == null, "an unrelated layer (nothing equipped in that slot) is still untouched")
+	cv.configure("male", "_test_skin")
+	check(cv.frame_count("idle") == 1, "exactly one idle frame was discovered")
+	check(cv.texture() != null, "the skin now actually has a texture")
+	check(cv.frame_count("run") == 0, "an unrelated state with nothing on disk is still untouched")
 	cv.free()
-	_rm_rf("res://assets/characters/male/72/body/_test_variant")
+	_rm_rf("res://assets/characters/male/skins/_test_skin")
 
 
-func test_character_visual_equipment_prefers_a_gendered_override_when_present() -> void:
-	var shared_path := "res://assets/characters/equipment/chest/_test_armor/64/idle_00.png"
-	var gendered_path := "res://assets/characters/equipment/chest/_test_armor_female/64/idle_00.png"
-	_write_test_frame(shared_path)
-	var shared_cv := CharacterVisual.new()
-	shared_cv.configure("female", 64, {}, {"chest": "_test_armor"})
-	check(shared_cv.layer_texture("chest") != null, "falls back to the shared (non-gendered) folder when no override exists")
-	shared_cv.free()
+## DESIGN.md's Skins & Visual Identity: a character always has at least
+## one skin unlocked (its default look) -- CharacterVisual resolves ""
+## to GameDB.default_skin_id(gender) rather than drawing nothing. Exercises
+## the real landed art (kael_default/lyra_default), not a synthetic fixture.
+func test_character_visual_resolves_the_genders_default_skin_when_none_given() -> void:
+	var kael := CharacterVisual.new()
+	kael.configure("male", "")
+	check(kael.texture() != null, "male with no explicit skin_id still renders -- falls back to kael_default")
+	kael.free()
 
-	_write_test_frame(gendered_path)
-	var gendered_cv := CharacterVisual.new()
-	gendered_cv.configure("female", 64, {}, {"chest": "_test_armor"})
-	check(gendered_cv.layer_texture("chest") != null, "a _female override folder is picked up once it exists")
-	gendered_cv.free()
-
-	_rm_rf("res://assets/characters/equipment/chest/_test_armor")
-	_rm_rf("res://assets/characters/equipment/chest/_test_armor_female")
+	var lyra := CharacterVisual.new()
+	lyra.configure("female", "")
+	check(lyra.texture() != null, "female with no explicit skin_id still renders -- falls back to lyra_default")
+	lyra.free()
 
 
-func test_character_visual_mirrors_asymmetric_layers_only_with_dedicated_art() -> void:
-	var right_path := "res://assets/characters/equipment/main_hand/_test_sword/72/idle_00.png"
-	var left_path := "res://assets/characters/equipment/main_hand/_test_sword/72/idle_00_facing_left.png"
-	_write_test_frame(right_path)
-
+func test_character_visual_reconfigure_switches_to_a_different_skins_frames() -> void:
+	var skin_a := "res://assets/characters/male/skins/_test_skin_a/idle_00.png"
+	_write_test_frame(skin_a)
 	var cv := CharacterVisual.new()
-	cv.configure("male", 72, {}, {"main_hand": "_test_sword"})
-	check(cv.frame_count("main_hand", "idle") == 1, "the dedicated left variant isn't double-counted as a second frame")
-	cv.set_facing(-1)
-	cv._process(0.0)
-	check(cv.layer_scale_x("main_hand") == 1.0, "no dedicated left art yet, so it just inherits the whole node's geometric mirror")
+	cv.configure("male", "_test_skin_a")
+	check(cv.frame_count("idle") == 1, "skin A's one idle frame is discovered")
 
-	_write_test_frame(left_path)
-	cv._process(0.0)
-	check(cv.layer_scale_x("main_hand") == -1.0, "once dedicated left art exists, this layer cancels the parent mirror instead of flipping the art itself")
-	check(cv.layer_texture("main_hand") != null, "the dedicated left-facing texture is actually loaded")
-
-	cv.set_facing(1)
-	cv._process(0.0)
-	check(cv.layer_scale_x("main_hand") == 1.0, "facing right again, the dedicated left art is no longer used")
+	cv.configure("male", "_test_nonexistent_skin")
+	check(cv.frame_count("idle") == 0, "reconfiguring to a skin with no art drops the old frame count -- nothing carries over between skins")
+	check(cv.texture() == null, "and the old texture is gone too, not left over from skin A")
 
 	cv.free()
-	_rm_rf("res://assets/characters/equipment/main_hand/_test_sword")
+	_rm_rf("res://assets/characters/male/skins/_test_skin_a")
+
+
+func test_character_visual_set_facing_flips_the_whole_node() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("male", "")
+	cv.set_facing(-1)
+	check(cv.scale.x == -1.0, "facing left mirrors the whole node")
+	cv.set_facing(1)
+	check(cv.scale.x == 1.0, "facing right restores it")
+	cv.free()
+
+
+func test_game_db_default_skin_id_and_skins_for_gender() -> void:
+	check(GameDB.default_skin_id("male") == "kael_default", "kael_default is the one skin marked default for male")
+	check(GameDB.default_skin_id("female") == "lyra_default", "lyra_default is the one skin marked default for female")
+	var male_skins: Array = GameDB.skins_for_gender("male")
+	check(male_skins.size() == 1 and String(male_skins[0]["id"]) == "kael_default", "skins_for_gender filters to just that gender's skins")
+
+
+func test_combatant_skins_are_purely_cosmetic_and_gated_on_unlock() -> void:
+	var c := Combatant.from_class("warrior", 10)
+	check(not c.has_unlocked_skin("kael_default"), "nothing is unlocked by default for a bare Combatant")
+	check(not c.select_skin("kael_default"), "can't select a skin that isn't unlocked yet")
+	var atk_before := c.stat("atk")
+	c.unlock_skin("kael_default")
+	check(c.has_unlocked_skin("kael_default"), "unlock_skin() grants it")
+	check(c.select_skin("kael_default"), "now selectable")
+	check(c.active_skin_id == "kael_default", "select_skin() actually sets the active skin")
+	check(c.stat("atk") == atk_before, "skins never touch stats -- purely cosmetic")
+
+
+func test_combatant_skins_round_trip_through_save_load() -> void:
+	var c := Combatant.from_class("warrior", 10)
+	c.unlock_skin("kael_default")
+	c.select_skin("kael_default")
+	var reloaded := Combatant.from_save_dict(c.to_save_dict())
+	check(reloaded.has_unlocked_skin("kael_default"), "unlocked_skins survives save/load")
+	check(reloaded.active_skin_id == "kael_default", "active_skin_id survives save/load")
 
 
 # --------------------------------------------------------------------- QuestState

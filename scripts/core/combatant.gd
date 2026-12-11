@@ -118,6 +118,17 @@ var _dual_wield_next_hand: String = "main_hand"
 var hair_id: String = ""
 var body_type_id: String = ""
 
+## DESIGN.md's Skins & Visual Identity (2026-12-11): purely cosmetic, like
+## hair_id/body_type_id above -- no stat effect, ever. `active_skin_id` is
+## which skin currently renders (select_skin() only allows one already in
+## `unlocked_skins`); "" for monsters and anything built before skins
+## existed, same convention as hair_id/body_type_id. Skins are unlocked
+## via quests/achievements/specialization milestones -- see unlock_skin();
+## nothing here decides *when* that happens, same as how talent points
+## existing doesn't decide when a quest rewards one.
+var unlocked_skins: Array[String] = []
+var active_skin_id: String = ""
+
 const TREE_TIERS_WITH_ALLOCATIONS := ["base", "archetype", "specialization", "mastery"]
 
 var xp_yield: int = 0               # monsters only
@@ -127,7 +138,7 @@ var xp_yield: int = 0               # monsters only
 ## site (tests, the fixed companion, monsters-that-aren't-monsters-but-
 ## -still-use-this) keeps working unchanged; any left "" fall back to
 ## that category's first preset -- see GameDB.*_styles().
-static func from_class(class_id: String, level: int, name: String = "", hair_id: String = "", body_type_id: String = "") -> Combatant:
+static func from_class(class_id: String, level: int, name: String = "", hair_id: String = "", body_type_id: String = "", skin_id: String = "") -> Combatant:
 	var c := Combatant.new()
 	var def: Dictionary = GameDB.class_def(class_id)
 	c.display_name = name if name != "" else def["name"]
@@ -135,6 +146,9 @@ static func from_class(class_id: String, level: int, name: String = "", hair_id:
 	c.level = level
 	c.hair_id = hair_id if hair_id != "" else GameDB.hair_styles()[0]["id"]
 	c.body_type_id = body_type_id if body_type_id != "" else GameDB.body_types()[0]["id"]
+	if skin_id != "":
+		c.unlock_skin(skin_id)
+		c.select_skin(skin_id)
 	c.current_hp = c.max_hp()
 	c.current_mp = c.max_mp()
 	return c
@@ -173,6 +187,8 @@ func to_save_dict() -> Dictionary:
 		"equipment_enhancement": equipment_enhancement,
 		"hair_id": hair_id,
 		"body_type_id": body_type_id,
+		"unlocked_skins": unlocked_skins,
+		"active_skin_id": active_skin_id,
 	}
 
 
@@ -189,6 +205,8 @@ static func from_save_dict(d: Dictionary) -> Combatant:
 	c.equipment_enhancement = d.get("equipment_enhancement", {})
 	c.hair_id = d.get("hair_id", GameDB.hair_styles()[0]["id"])
 	c.body_type_id = d.get("body_type_id", GameDB.body_types()[0]["id"])
+	c.unlocked_skins.assign(d.get("unlocked_skins", []))
+	c.active_skin_id = d.get("active_skin_id", "")
 	c.current_hp = int(d.get("current_hp", c.max_hp()))
 	c.current_mp = int(d.get("current_mp", c.max_mp()))
 	return c
@@ -369,6 +387,32 @@ func knockback_resistance() -> float:
 ## this returns 1.0 for every path until then.
 func threat_multiplier() -> float:
 	return 3.0 if archetype_id in GameDB.TANK_PATHS else 1.0
+
+
+# -------------------------------------------------------------- Skins
+
+## Adds `skin_id` to this character's unlocked roster (GameDB.skin_def()
+## must recognize it) -- idempotent, so re-granting an already-unlocked
+## skin (e.g. replaying content) is harmless. Doesn't change which skin
+## is active; call select_skin() for that.
+func unlock_skin(skin_id: String) -> void:
+	GameDB.skin_def(skin_id)  # asserts it's real
+	if not unlocked_skins.has(skin_id):
+		unlocked_skins.append(skin_id)
+
+
+func has_unlocked_skin(skin_id: String) -> bool:
+	return unlocked_skins.has(skin_id)
+
+
+## Makes `skin_id` the active (rendered) skin. Returns false (and changes
+## nothing) if it isn't unlocked yet -- purely cosmetic, so unlike equip()
+## there's no level/stat gating to check, only the unlock itself.
+func select_skin(skin_id: String) -> bool:
+	if not has_unlocked_skin(skin_id):
+		return false
+	active_skin_id = skin_id
+	return true
 
 
 func gain_xp(amount: int) -> void:

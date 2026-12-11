@@ -18,12 +18,14 @@ const STARTING_LEVEL := 1
 ## Placeholder names/appearance -- a content decision, not an engine one,
 ## so swapping either is just editing these two dictionaries. hair_id/
 ## body_type_id must each be a real GameDB.hair_styles()/body_types()
-## entry. No eye_id/face_id anymore (Phase 22 merged face/eyes into
-## CharacterVisual's single `body` render layer, so there's nothing left
-## for those to independently select).
+## entry; skin_id must be a real GameDB.skin_def() entry (DESIGN.md's
+## Skins & Visual Identity) -- each preset starts with its own default
+## skin unlocked and active. No eye_id/face_id anymore (Phase 22 merged
+## face/eyes into CharacterVisual's single render layer, so there's
+## nothing left for those to independently select).
 const PRESETS := [
-	{"name": "Kael", "hair_id": "short", "body_type_id": "athletic"},
-	{"name": "Lyra", "hair_id": "ponytail", "body_type_id": "slim"},
+	{"name": "Kael", "hair_id": "short", "body_type_id": "athletic", "skin_id": "kael_default"},
+	{"name": "Lyra", "hair_id": "ponytail", "body_type_id": "slim", "skin_id": "lyra_default"},
 ]
 
 var _preset_buttons: Array[Button] = []
@@ -105,6 +107,6 @@ func _on_confirm_pressed() -> void:
 	var class_id: String = _class_ids[_class_option.selected]
 	var preset: Dictionary = PRESETS[_selected_preset]
 
-	var c := Combatant.from_class(class_id, STARTING_LEVEL, String(preset["name"]), String(preset["hair_id"]), String(preset["body_type_id"]))
+	var c := Combatant.from_class(class_id, STARTING_LEVEL, String(preset["name"]), String(preset["hair_id"]), String(preset["body_type_id"]), String(preset["skin_id"]))
 	confirmed.emit(c)
 	queue_free()

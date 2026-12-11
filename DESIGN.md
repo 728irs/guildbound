@@ -234,27 +234,35 @@ tier are not designed yet.
 
 ### Slots
 
-| Slot | Count | Visible on sprite |
-|---|---:|---|
-| Head | 1 | Yes |
-| Shoulders | 1 | Yes |
-| Chest | 1 | Yes |
-| Gloves | 1 | Yes |
-| Legs | 1 | Yes |
-| Boots | 1 | Yes |
-| Back/cape | 1 | Yes |
-| Belt | 1 | Yes |
-| Main hand | 1 | Yes |
-| Off-hand | 1 | Yes |
-| Neck | 1 | No |
-| Rings | 2 | No |
-| Specialty | up to 1 | TBD |
+| Slot | Count |
+|---|---:|
+| Head | 1 |
+| Shoulders | 1 |
+| Chest | 1 |
+| Gloves | 1 |
+| Legs | 1 |
+| Boots | 1 |
+| Back/cape | 1 |
+| Belt | 1 |
+| Main hand | 1 |
+| Off-hand | 1 |
+| Neck | 1 |
+| Rings | 2 |
+| Specialty | up to 1 |
 
 13 standard slots plus up to one specialty slot = 14 potential slots per
 character, 28 across the pair. No earrings; no additional accessory slots
 currently planned. This is a major expansion over the current
 placeholder gear system (`weapon`/`armor`/`accessory`, three slots) --
 see Open Questions' reconciliation note.
+
+**2026-12-11: no slot is visible on the sprite anymore** (this table used
+to have a "Visible on sprite" column, all "Yes" except Neck/Rings/
+Specialty) -- equipping something in any slot still changes stats
+exactly as everything below describes, it just never changes how the
+character looks. See Skins & Visual Identity for what *does* control
+appearance now, and for why the modular-layer rendering approach this
+table originally assumed was dropped.
 
 **Specialty slots** (exact branch coverage still to confirm): Warrior --
 relic; Hunter -- ammunition; Rogue -- ammunition; Cleric/Priest -- sacred
@@ -342,15 +350,80 @@ weapon damage. Exact item stats and combination validation are pending.
 
 ### Art integration
 
-Render visible equipment as modular layers aligned to shared body and
-animation frames. Weapon basic-attack animations belong to the *weapon
-type*, not the class -- a Warrior and a Rogue both swinging a one-handed
-sword reuse the same swing animation, with class-specific skills
-overlaying distinct effects on top. Cape/hair/helmet/shoulder/hand/
-weapon layer ordering is pose-dependent (what's in front changes with
-facing/pose). Exact sprite dimensions, anchor points, animation frame
-counts, and hide-helmet/hide-cape options are all still open -- see
-Presentation & Art and Open Questions.
+**Superseded 2026-12-11 -- see Skins & Visual Identity.** This
+subsection originally called for rendering visible equipment as modular
+layers aligned to shared body and animation frames (weapon basic-attack
+animations belonging to the weapon *type* rather than the class, cape/
+hair/helmet/shoulder/hand/weapon layer ordering being pose-dependent,
+etc.) -- kept here only as a record of what was tried. It's abandoned:
+equipment no longer renders on the character at all, in any slot.
+Appearance is now driven entirely by Skins, independent of what's
+equipped.
+
+## Skins & Visual Identity
+
+**2026-12-11, approved, replacing the modular equipment-layer rendering
+approach above.** The project spent real effort on two different
+attempts at rendering equipped gear on the character (a `CharacterVisual`
+body/hair_front/hair_back/clothing_default + 10-equipment-layer sprite
+compositor, then an isolated `Skeleton2D`/`Bone2D` rig POC as an
+alternative to it) and hit the same wall both times: independently
+art-generated layers don't cohere ("every time we do character creation
+right now, it ends up looking like Frankenstein"), and the problem gets
+*worse*, not better, the more independently-produced pieces a character
+is assembled from at runtime. Combined with wanting a wide variety of
+monsters/creatures that were never going to share a rig or an equipment
+system anyway (see the skeletal POC's rejection note below this
+section, preserved for the record), modular visual equipment is no
+longer worth being the odd system out. **This section is about
+appearance only** -- nothing here changes equipment's stat/rarity/
+enhancement/crafting/slot rules one bit (see Equipment & Appearance and
+Equipment Economy, Rarity, and Crafting, both still fully in force);
+equipping gear simply stops being something the player ever sees on the
+character.
+
+**How it works:**
+
+* Each of the two fixed characters (Kael/Lyra) has its own roster of
+  **skins** -- a skin is one complete, fully flattened sprite set (every
+  required animation state: idle/run/jump/attack/hurt/death/knockback),
+  produced as a single art job rather than assembled from separately-
+  generated body/hair/clothing/equipment layers. No layering, no shared
+  foot-anchor compositing table to keep multiple independently-drawn
+  pieces aligned -- one finished image per frame.
+* Exactly one skin is **active** per character at a time, player-
+  selectable from whichever skins that character has unlocked. Switching
+  skins is purely cosmetic -- no stat change, no restriction on when you
+  can do it (open question: exact UI/location, see Open Questions).
+* **Unlock sources**: quest completion, achievements (not yet designed --
+  "maybe in-game achievements or unlock situations", open-ended for
+  now), and reaching a specialization-progression milestone (the level-
+  10 archetype pick / level-40 specialization / level-70 mastery tiers --
+  **not called "job promotions"**, that phrasing is MapleStory's own
+  branding; this project's equivalent term is still TBD, "Specialization"
+  already covers the mechanical side per Classes & Progression). Exact
+  skin-to-milestone/quest/achievement mapping is content work, not
+  designed yet -- don't invent specific unlocks ahead of that pass.
+* A character always has at least one skin unlocked from the start (its
+  default look) so there's never a state with nothing to render.
+* **Art production note** (from the decision conversation, worth keeping
+  since it'll shape the production process): image-gen tools are
+  considered *better*, not worse, at frame-by-frame character animation
+  than at keeping many independently-generated pieces visually
+  consistent with each other -- the Frankenstein problem was a layering/
+  consistency problem, not a frame-by-frame-animation problem. The
+  production plan going forward is to keep a locked reference image (or
+  small reference set) per skin and hand it back to the art tool on every
+  subsequent frame/state request for that skin, rather than generating
+  each frame independently -- the same fix discussed earlier in this
+  project for the pre-skins Frankenstein problem, now simpler to apply
+  since there's only one flattened image per frame to keep consistent,
+  not four-to-fourteen.
+* See `assets/characters/README.md` for the on-disk convention
+  (`assets/characters/<gender>/skins/<skin_id>/<state>_<frame>.png`) and
+  `CharacterVisual` for the renderer -- both already updated to this
+  model; equipment layers and the old per-layer folder structure are
+  gone.
 
 ## Equipment Economy, Rarity, and Crafting
 
@@ -1234,18 +1307,21 @@ codebase (ChatGPT-generated, now aiming for a **semi-chibi style between
 MapleStory proportions and Octopath-style detail**); engineering work
 stays in placeholder shapes/boxes with clear drop-in points for real art
 later. A side-scroller needs full **animation sets** per character
-(idle/run/jump/attack-per-weapon-type/hurt/death/knockback reactions),
-which is a much heavier lift for an image-gen art pipeline than the
-static battle portraits the turn-based version would have needed --
-frame-to-frame consistency across an animation is the hard part, not any
-single image. Dropping from five party members to two (see The Cast)
-meaningfully shrinks this lift. Equipment & Appearance's modular-layer
-approach (weapon animations belong to weapon *type*, reused across every
-class that can wield it) further shrinks it -- the art pipeline needs one
-good swing animation per weapon category, not one per class per weapon.
-Not a blocker, but worth planning around (simpler/stylized animation, or
-more iteration to get usable sheets). Reboot-specific screen resolution
-and exact sprite dimensions are still unconfirmed.
+(idle/run/jump/attack/hurt/death/knockback reactions), which is a much
+heavier lift for an image-gen art pipeline than the static battle
+portraits the turn-based version would have needed -- frame-to-frame
+consistency across an animation is the hard part, not any single image.
+Dropping from five party members to two (see The Cast) meaningfully
+shrinks this lift, and **2026-12-11's move to Skins (see Skins & Visual
+Identity) shrinks it further still**: a skin is one complete, flattened
+sprite set per character, produced and kept consistent as a single art
+job rather than assembled at runtime from independently-generated
+body/hair/clothing/equipment layers -- see that section for why the
+layered approach was dropped. Not a blocker, but worth planning around
+(simpler/stylized animation, consistent reference images handed back to
+the art tool so it doesn't drift between generations, or more iteration
+to get usable sheets). Reboot-specific screen resolution and exact
+sprite dimensions are still unconfirmed.
 
 ## Rendering, Camera & Sprite Standards (2026-12-04 handoff, initial testing standards)
 
@@ -1750,8 +1826,15 @@ guess.
   the fixed companion skips it entirely (see The Cast).
 * **Any class can equip any weapon/armor type**, with dual wield as the
   sole universal-access exception (only specific Rogue paths qualify).
-  13 visible/invisible equipment slots plus up to one class-specific
-  specialty slot, 14 per character.
+  13 equipment slots plus up to one class-specific specialty slot, 14
+  per character -- all stat-only now (see Skins & Visual Identity):
+  equipping something never changes how the character looks.
+* **Appearance is driven entirely by Skins** (2026-12-11), not equipped
+  gear -- one complete flattened sprite set per skin, unlocked via
+  quests/achievements/specialization milestones, player-selected
+  independent of stats. Replaces the modular equipment-layer rendering
+  approach and the skeletal-rig POC, both abandoned. See Skins & Visual
+  Identity.
 * **Basic attacks are always free**, scale off weapon base interval and
   attack-speed bonus, and dual wield has an explicit interval/damage-
   split formula (+25% innate speed, 100%/75% main/off-hand damage).
@@ -1843,7 +1926,14 @@ guess.
 * Faction ("Hunter's Guild") specifics: how many, what joining grants,
   exclusivity.
 * Reboot-specific screen resolution and exact sprite dimensions/anchor
-  points/animation frame counts; hide-helmet/hide-cape toggle.
+  points/animation frame counts. (Hide-helmet/hide-cape is moot now --
+  equipment never renders at all, see Skins & Visual Identity.)
+* Skins: exact skin-to-quest/achievement/specialization-milestone
+  mapping (content work, not started); what the in-game progression-tier
+  term actually is (explicitly not "job promotions" -- MapleStory's own
+  branding -- but no replacement name chosen yet); achievement system
+  design itself (doesn't exist in any form yet); where/how the player
+  switches their active skin in the UI.
 * Story content itself -- who the companion actually is, their arc and
   motivation, the player character's own arc, the world's plot, named
   NPCs. Deliberately not started.
