@@ -1602,6 +1602,36 @@ existing sprite-sheet convention) was written for ChatGPT but is **not
 requested yet** -- no art should be commissioned for this until the
 prototype itself is reviewed and approved.
 
+**2026-12-11 Skeletal rig POC evaluated and rejected -- staying with
+`CharacterVisual`'s frame-by-frame sprite-sheet pipeline (MapleStory-
+style) for everyone.** A first real part delivery came back against the
+prototype above (10 parts per character, correctly labeled and sized
+this time) but assembled badly -- broken proportions, parts not actually
+aligned to each other, and the same broken-face problem as before; the
+delivery's own README admitted its pivots were nominal/unvalidated, not
+measured off the art. While investigating that delivery, a genuine bug
+in the prototype's own bone-chain math was also found and fixed (each
+joint offset was using its own segment's length instead of its parent's,
+putting the shoulder near the stomach and the knee one joint off) --
+fixed and tested, but moot now given the decision below.
+
+The deciding factor wasn't the art-quality problems above (those were
+diagnosed as fixable with better pivots/extraction, not a dead end on
+their own) -- it's that the project wants a wide variety of monsters and
+creatures (slimes, wolves, boars, chickens, and more), and none of those
+share the humanoid skeleton this POC built; each would need its own
+rig built from scratch, with no equipment-slot problem to justify the
+effort, since monsters don't equip gear. NPCs don't equip gear either,
+so they were always going to be plain frames regardless. The one thing
+skeletal rigging actually bought -- cutting down equipment-frame art for
+Kael/Lyra's 14-slot/rarity/dual-wield gear system -- wasn't judged worth
+being the odd rendering approach out among everything else in the game.
+**Decision: frame-by-frame for every character, playable and NPC/monster
+alike.** `scripts/experimental/skeletal_character_poc.gd`,
+`skeletal_poc_demo.gd`, and `scenes/skeletal_poc.tscn` have been deleted,
+along with their tests; `CharacterVisual` (see Art integration above)
+remains the one and only character-rendering approach going forward.
+
 ## Suggested Godot Implementation (handoff notes, not new design)
 
 These are the incoming spec's own suggestions for how this should
