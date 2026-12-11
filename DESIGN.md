@@ -838,6 +838,20 @@ ever "the slow one"). Exact sprint multiplier and whether it's fully
 unusable mid-combat are still to be tested. No equipment grants movement-
 speed bonuses.
 
+**Slide** (proposed, not yet implemented): a quick low ground move,
+**mobility only -- explicitly no invulnerability frames**. You can still
+be hit by anything that connects while sliding; its only defensive value
+is literal repositioning (dodging an attack's actual hitbox placement),
+never a mechanical dodge window. Planned as a 3-frame animation
+(`slide_00` drop-in, `slide_01` held low pose, `slide_02` recovery) --
+art is in production (2026-12-11 ChatGPT test passed visual review) but
+not yet landed as real frames or added to `CharacterVisual.STATES`.
+Whether/how much the collision height shrinks during the held-low frame
+is still undecided. Originally floated partly as a way to clear optional
+low-level map gaps, but per standing instruction those gaps are not to
+be added to any map/level generation without explicit future sign-off --
+slide's build here is purely the movement mechanic itself.
+
 ## Combat
 
 **Real-time, classic-MapleStory feel** -- not turn-based, no menus, no
