@@ -1810,6 +1810,24 @@ func test_skeletal_poc_bone_lengths_sum_to_the_established_character_height() ->
 	var total: float = leg_height + torso_height + SkeletalCharacterPOC.HEAD_LEN
 	check(is_equal_approx(total, SkeletalCharacterPOC.HEIGHT), "bone chain totals the project's established 72px character height, got %.1f" % total)
 	check(is_equal_approx(rig.bones["hip"].position.y, -leg_height), "hip sits exactly leg-height above the foot/ground origin")
+
+	# Cumulative world Y along each chain -- catches the class of bug where
+	# an offset attaches a child using the WRONG bone's own length (e.g.
+	# the shoulder ending up near the stomach because upper_arm used its
+	# own length instead of chest's to reach the shoulder line). Pure
+	# translation, no rotation at rest, so this is just summing local Y
+	# along the known parent chain.
+	var world_y := func(path: Array) -> float:
+		var y := 0.0
+		for bone_name in path:
+			y += (rig.bones[bone_name] as Bone2D).position.y
+		return y
+
+	check(is_equal_approx(world_y.call(["hip", "spine", "chest", "neck", "head"]), -(leg_height + torso_height)), "head's pivot (neck attachment) sits at hip-height plus the full spine/chest/neck span")
+	check(is_equal_approx(world_y.call(["hip", "spine", "chest", "upper_arm_front"]), world_y.call(["hip", "spine", "chest", "neck"])), "the shoulder sits at the same height as the neck -- not partway down the chest")
+	check(is_equal_approx(world_y.call(["hip", "upper_leg_front", "lower_leg_front", "foot_front"]) + SkeletalCharacterPOC.FOOT_LEN, 0.0), "the ankle plus the foot's own ground-ward reach lands exactly on the ground")
+	check(is_equal_approx(world_y.call(["hip", "upper_leg_front", "lower_leg_front"]), world_y.call(["hip"]) + SkeletalCharacterPOC.LEG_UPPER), "the knee sits exactly one upper-leg-length below the hip, not one lower-leg-length")
+	check(is_equal_approx(world_y.call(["hip", "spine", "chest", "upper_arm_front", "lower_arm_front"]), world_y.call(["hip", "spine", "chest", "upper_arm_front"]) + SkeletalCharacterPOC.ARM_UPPER), "the elbow sits exactly one upper-arm-length below the shoulder")
 	rig.free()
 
 

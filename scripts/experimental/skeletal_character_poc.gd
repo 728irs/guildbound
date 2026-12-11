@@ -103,25 +103,31 @@ func _build_skeleton() -> void:
 	skeleton.name = "Skeleton2D"
 	add_child(skeleton)
 
+	# Each bone's own origin is its PROXIMAL joint (the end nearer the hip);
+	# a child attaches at local (0, +-PARENT's own length) -- i.e. you walk
+	# past the whole parent segment to reach where the child starts. hip
+	# itself has ~0 length, so its direct children (spine, both upper_legs)
+	# all start right at hip's own origin, offset (0, 0).
 	var hip := _add_bone("hip", skeleton, Vector2(0, -(LEG_UPPER + LEG_LOWER + FOOT_LEN)))
 
 	# Spine chain (up): hip -> spine -> chest -> neck -> head.
-	var spine := _add_bone("spine", hip, Vector2(0, -SPINE_LEN))
-	var chest := _add_bone("chest", spine, Vector2(0, -CHEST_LEN))
-	var neck := _add_bone("neck", chest, Vector2(0, -NECK_LEN))
-	_add_bone("head", neck, Vector2(0, -HEAD_LEN))
+	var spine := _add_bone("spine", hip, Vector2(0, 0))
+	var chest := _add_bone("chest", spine, Vector2(0, -SPINE_LEN))
+	var neck := _add_bone("neck", chest, Vector2(0, -CHEST_LEN))
+	_add_bone("head", neck, Vector2(0, -NECK_LEN))
 
 	# Leg chains (down), front and back, both rooted at the hip.
 	for side in ["front", "back"]:
-		var upper := _add_bone("upper_leg_%s" % side, hip, Vector2(0, LEG_UPPER))
-		var lower := _add_bone("lower_leg_%s" % side, upper, Vector2(0, LEG_LOWER))
-		_add_bone("foot_%s" % side, lower, Vector2(0, FOOT_LEN))
+		var upper := _add_bone("upper_leg_%s" % side, hip, Vector2(0, 0))
+		var lower := _add_bone("lower_leg_%s" % side, upper, Vector2(0, LEG_UPPER))
+		_add_bone("foot_%s" % side, lower, Vector2(0, LEG_LOWER))
 
-	# Arm chains (down from the shoulder line, chest's far end), front and back.
+	# Arm chains (down from the shoulder line -- chest's far end, the same
+	# point neck attaches at), front and back.
 	for side in ["front", "back"]:
-		var upper_arm := _add_bone("upper_arm_%s" % side, chest, Vector2(0, ARM_UPPER))
-		var lower_arm := _add_bone("lower_arm_%s" % side, upper_arm, Vector2(0, ARM_LOWER))
-		_add_bone("hand_%s" % side, lower_arm, Vector2(0, HAND_LEN))
+		var upper_arm := _add_bone("upper_arm_%s" % side, chest, Vector2(0, -CHEST_LEN))
+		var lower_arm := _add_bone("lower_arm_%s" % side, upper_arm, Vector2(0, ARM_UPPER))
+		_add_bone("hand_%s" % side, lower_arm, Vector2(0, ARM_LOWER))
 
 	_add_body_sprite("upper_leg_back", LEG_UPPER, 10, Color(0.75, 0.6, 0.48), 1, Z_LEG_BACK)
 	_add_body_sprite("lower_leg_back", LEG_LOWER, 9, Color(0.75, 0.6, 0.48), 1, Z_LEG_BACK)
