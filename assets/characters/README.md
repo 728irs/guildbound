@@ -10,10 +10,13 @@ and Crafting for the stat side, which this doesn't touch at all).
 
 ## Canvas, foot anchor, filtering
 
-Every frame is a 96x96 transparent (RGBA) PNG. The character's foot
-anchor sits at pixel **(48, 88)** in that frame: horizontally centered,
-8px up from the bottom edge (an 8px margin below the feet for a
-shadow/ground-overlap). Draw with hard pixel edges, no anti-aliasing --
+Every frame is a 240x240 transparent (RGBA) PNG. The character's foot
+anchor sits at pixel **(120, 220)** in that frame: horizontally centered,
+20px up from the bottom edge (a 20px margin below the feet for a
+shadow/ground-overlap). This is the standing-height-176px convention
+(2026-12-11, supersedes the old 96x96/72px canvas -- same proportions,
+scaled up; see DESIGN.md's Skins & Visual Identity for why). Draw with
+hard pixel edges, no anti-aliasing --
 the project's texture filter is nearest-neighbor
 (`rendering/textures/canvas_textures/default_texture_filter = 0` in
 `project.godot`), so soft edges from the art generator will look
@@ -74,3 +77,15 @@ the approved spec.
   `idle` first (a handful of frames) is enough to validate a new skin end
   to end, same as the old pipeline's "what to actually draw first"
   guidance.
+* **Baking down from higher-resolution source art:** generate at
+  whatever size the art tool is comfortable with, then Lanczos-resize to
+  176px content height, then apply a mild sharpen (`UnsharpMask`, radius
+  0.8, percent 60, threshold 2) to recover crispness the resize softens.
+  Don't go further than that -- a stronger sharpen introduces color-
+  fringing halos, and color quantization/posterizing destroys color
+  fidelity the source art already has rather than improving it. Flat,
+  deliberately simplified/less-shaded art styles (chunky cel-shading,
+  bold outlines) hold up noticeably better at this size than smooth,
+  gradient-heavy illustration styles, since there's less fine detail
+  being thrown away in the first place -- worth asking the art tool for
+  directly rather than only fixing it in post.

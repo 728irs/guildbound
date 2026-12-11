@@ -425,6 +425,33 @@ character.
   model; equipment layers and the old per-layer folder structure are
   gone.
 
+**2026-12-11 addendum, standing height raised to 176px, superseding the
+72px/64px row in Rendering, Camera & Sprite Standards below.** Testing
+with real art (ChatGPT-generated, smooth-illustration style) showed 72px
+throws away most of the source detail no matter how good the downscale
+filter is -- a 72-pixel-tall image can only ever hold 72 pixels' worth of
+information. Side-by-side bakes at 72/96/128/144px confirmed detail
+recovery scales directly with target height, and at the real playable
+camera zoom (`game_world.gd`'s `Camera2D.zoom = Vector2(1.3, 1.3)`, not
+the table's 1x default) even 176px only costs ~135px on a 1080p screen,
+~12.5% of vertical height -- cheap, given the party is just 2 characters
+plus a fixed companion and pet, not a crowd scene. This is a pure
+rendering/asset convention change: `CombatBody2D.DEFAULT_BODY_SIZE`
+(28x44) and all real collision/physics are untouched and were already
+decoupled from the sprite-height number (see `CharacterVisual`'s doc
+comment). New canvas: **240x240** (was 96x96), foot anchor **(120,
+220)** (was (48, 88)) -- horizontally centered, 20px up from the bottom
+edge, same proportions as before just scaled up. `assets/characters/
+README.md` has the full updated convention. Baking from higher-
+resolution source art: Lanczos resize to the target content height, then
+a mild sharpen pass (`UnsharpMask`, radius 0.8, percent 60, threshold 2)
+to recover edge crispness the resize softens -- confirmed better than
+either a stronger sharpen (introduces color-fringing halos) or color
+quantization (destroys color fidelity the source art already has, e.g.
+muddying gold trim; rejected after a direct test). Existing `kael_default`
+/`lyra_default` art still needs re-baking to the new canvas once a higher-
+resolution source is available for both.
+
 ## Equipment Economy, Rarity, and Crafting
 
 **2026-12-04 addendum.** This section incorporates `Guild Bound --
@@ -1338,9 +1365,9 @@ approved gameplay mechanic.
 |---|---|
 | Engine | Godot 4.5 |
 | Native viewport / default display resolution | 1920x1080, 16:9 |
-| Standing character height | 72px (64px alternative for testing) |
-| Character width | ~32-42px |
-| Standard body animation frame canvas | 96x96 |
+| Standing character height | 72px (64px alternative for testing) -- **superseded 2026-12-11, now 176px, see Skins & Visual Identity** |
+| Character width | ~32-42px (scales with height; not re-measured at 176px) |
+| Standard body animation frame canvas | 96x96 -- **superseded 2026-12-11, now 240x240** |
 | Environmental tile size | 32x32 |
 | Default camera zoom | 1x |
 | Target game frame rate | 60 FPS |

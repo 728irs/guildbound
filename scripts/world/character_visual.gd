@@ -21,8 +21,8 @@ extends Node2D
 ## doesn't exist yet -- safe to use today, before any real art has landed
 ## for a given skin, and starts rendering incrementally as files land.
 
-const FRAME_SIZE := Vector2(96, 96)
-const FRAME_FOOT_MARGIN := 8.0
+const FRAME_SIZE := Vector2(240, 240)
+const FRAME_FOOT_MARGIN := 20.0
 const STATES: Array[String] = ["idle", "run", "jump", "attack", "hurt", "death", "knockback"]
 
 var gender: String = "male"            # "male" / "female" -- GameDB.SKIN_GENDERS

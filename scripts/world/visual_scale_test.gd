@@ -82,6 +82,13 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("jump") and body.is_on_floor():
 		body.velocity.y = JUMP_VELOCITY
 	body.move_and_slide()
+	var character_visual_for_state: CharacterVisual = body.get_node("CharacterVisual")
+	if not body.is_on_floor():
+		character_visual_for_state.set_state("jump")
+	elif dir != 0.0:
+		character_visual_for_state.set_state("run")
+	else:
+		character_visual_for_state.set_state("idle")
 	_camera.global_position = _camera.global_position.lerp(body.global_position + Vector2(100, -120), 0.08)
 
 
