@@ -2039,6 +2039,12 @@ guess.
   state name (`attack_<group>`) plus its own `grip.json` entries; the one
   real code gap is the lookup from an equipped weapon's category to which
   `attack_<group>` state to play, not yet wired to anything.
+  **Ranged resolved (2026-12-12), kept deliberately simple**: no second
+  grip/muzzle point needed. Bow: ammo just appears in the hand on the
+  draw-back frame, at the same single grip point the bow itself uses --
+  not a real nocked-arrow-released-as-a-projectile-from-a-separate-point
+  simulation. Gun: a quick two-beat hand-raise "reload" flourish, same
+  single-grip-point approach, no separate muzzle point either.
 * Reboot-specific screen resolution and exact sprite dimensions/anchor
   points/animation frame counts. (Hide-helmet/hide-cape is moot now --
   equipment never renders at all, see Skins & Visual Identity.)
