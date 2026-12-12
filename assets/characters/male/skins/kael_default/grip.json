@@ -1,0 +1,11 @@
+{
+  "idle_00": { "main_hand": { "x": 147, "y": 158, "angle_deg": 0 } },
+  "idle_01": { "main_hand": { "x": 147, "y": 158, "angle_deg": 0 } },
+  "idle_02": { "main_hand": { "x": 147, "y": 158, "angle_deg": 0 } },
+  "idle_03": { "main_hand": { "x": 147, "y": 158, "angle_deg": 0 } },
+  "attack_00": { "main_hand": { "x": 140, "y": 143, "angle_deg": -20 } },
+  "attack_01": { "main_hand": { "x": 150, "y": 133, "angle_deg": -45 } },
+  "attack_02": { "main_hand": { "x": 163, "y": 118, "angle_deg": -70 } },
+  "attack_03": { "main_hand": { "x": 143, "y": 128, "angle_deg": 10 } },
+  "attack_04": { "main_hand": { "x": 143, "y": 145, "angle_deg": -15 } }
+}

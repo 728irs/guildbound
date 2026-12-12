@@ -51,6 +51,7 @@ var _proportion_overlay_visible := false
 var _collision_overlay_visible := false
 var _hud: Label
 var _res_index := 1
+var _attack_timer := 0.0   # seconds left showing "attack" on the controlled character (X key)
 
 
 func _ready() -> void:
@@ -83,7 +84,10 @@ func _physics_process(delta: float) -> void:
 		body.velocity.y = JUMP_VELOCITY
 	body.move_and_slide()
 	var character_visual_for_state: CharacterVisual = body.get_node("CharacterVisual")
-	if not body.is_on_floor():
+	if _attack_timer > 0.0:
+		_attack_timer -= delta
+		character_visual_for_state.set_state("attack")
+	elif not body.is_on_floor():
 		character_visual_for_state.set_state("jump")
 	elif dir != 0.0:
 		character_visual_for_state.set_state("run")
@@ -130,6 +134,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				var borderless := DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 				DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, not borderless)
+			KEY_X:
+				## Weapon alignment grips POC -- plays the controlled
+				## character's attack animation once so the placeholder
+				## blade (WeaponVisual) can be watched tracking the hand
+				## through the whole swing.
+				var cv: CharacterVisual = _characters[_controlled_index].get_node("CharacterVisual")
+				var frames := cv.frame_count("attack")
+				_attack_timer = (float(frames) / cv.fps) if frames > 0 else 0.0
 		_refresh_hud()
 
 
@@ -286,6 +298,18 @@ func _make_character(pos: Vector2, color: Color, label: String, gender: String) 
 	character_visual.configure(gender)
 	body.add_child(character_visual)
 
+	## Weapon alignment grips POC (DESIGN.md's Skins & Visual Identity) --
+	## parented under CharacterVisual so set_facing()'s scale.x flip
+	## mirrors the weapon for free. No new art needed: draws its own
+	## placeholder blade (see weapon_visual.gd) until a real weapon
+	## texture is set, and simply hides itself for any frame kael_default/
+	## grip.json has no grip entry for yet (e.g. lyra_default, which has
+	## none at all).
+	var weapon_visual := WeaponVisual.new()
+	weapon_visual.name = "WeaponVisual"
+	weapon_visual.character_visual = character_visual
+	character_visual.add_child(weapon_visual)
+
 	var visual := Node2D.new()
 	visual.name = "Visual"
 	var draw := func(n: Node2D):
@@ -393,7 +417,7 @@ func _refresh_hud() -> void:
 		+ "Resolution: %dx%d (keys 1-4 to switch, F fullscreen, B borderless)\n" % [res.x, res.y]
 		+ "Camera zoom: %.1fx (-/= to adjust, R to reset)\n" % _camera.zoom.x
 		+ "Character height: %dpx (H to toggle 64/72)\n" % int(_char_height)
-		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender)\n" % _characters[_controlled_index].get_node("NameLabel").text
+		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender, X to attack)\n" % _characters[_controlled_index].get_node("NameLabel").text
 		+ "Grid: %s (G)   Frame/anchor: %s (O)   Proportions: %s (K)   Collision: %s (L)" % [
 			"on" if _grid_visible else "off",
 			"on" if _frame_overlay_visible else "off",

@@ -452,6 +452,43 @@ muddying gold trim; rejected after a direct test). Existing `kael_default`
 /`lyra_default` art still needs re-baking to the new canvas once a higher-
 resolution source is available for both.
 
+**2026-12-12 addendum, weapon alignment grips (POC complete, validated).**
+Skins don't include weapons baked into the art -- that would recreate the
+exact per-skin-per-frame Frankenstein-of-one problem Skins exists to
+avoid (every skin, times every weapon it can hold, times every frame).
+Instead, a weapon is one reusable flat image, positioned and rotated
+onto the character's hand each frame by a small per-skin manifest:
+
+* `grip.json` sits alongside a skin's frame PNGs
+  (`assets/characters/<gender>/skins/<skin_id>/grip.json`), keyed by the
+  same `"<state>_<NN>"` name the frame files themselves use, e.g.
+  `"attack_02": {"main_hand": {"x": 163, "y": 118, "angle_deg": -70}}` --
+  a hand pixel position and a swing angle in that skin's own 240x240
+  canvas space, hand-measured off the real frame once per frame (not
+  per-weapon; the same grip point serves every weapon a character can
+  hold in that hand).
+* `WeaponVisual` (`scripts/world/weapon_visual.gd`) is parented directly
+  under the `CharacterVisual` it tracks, so `CharacterVisual.set_facing()`
+  flipping `scale.x` mirrors the weapon for free. Each frame it reads
+  `CharacterVisual.current_frame_name()`, looks that key up in the loaded
+  `grip.json`, and positions/rotates itself to match -- or hides itself,
+  not an error, for any frame/skin with no grip entry yet (same graceful-
+  absence philosophy as `CharacterVisual` itself for missing art).
+* Validated against the real, already-approved `kael_default` idle/
+  attack frames (hand-measured grip points, no new art): a placeholder
+  blade visibly tracks the hand from rest through the whole wind-up/
+  swing/recovery, and correctly disappears during "run" (no grip data
+  for that state yet). Proves the mechanism; `lyra_default` and the
+  other states (run/jump/hurt/death/knockback) still need their own
+  `grip.json` entries once weapons are actually equippable in real
+  gameplay, and this isn't wired into `CombatBody2D`/real combat yet --
+  calibration-scene-only POC, same stage `CharacterVisual` itself was at
+  before the art-integration pass.
+* Open question, not decided yet: off-hand/dual-wield needs a second
+  grip point (`"off_hand"` alongside `"main_hand"` in the same entry) --
+  the data shape already supports it, just not authored for any skin
+  yet.
+
 ## Equipment Economy, Rarity, and Crafting
 
 **2026-12-04 addendum.** This section incorporates `Guild Bound --

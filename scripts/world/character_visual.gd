@@ -75,6 +75,27 @@ func frame_count(state: String) -> int:
 	return int(_frame_counts.get(state, 0))
 
 
+## "idle_00"-style key for whatever frame is currently showing -- lets a
+## sibling/child node (e.g. WeaponVisual) look up per-frame data (a grip
+## point, say) keyed the same way frame files themselves are named,
+## without duplicating _update_frame()'s own frame-index math. "" while
+## there's no art for the current state yet (frame_count() == 0).
+func current_frame_name() -> String:
+	var count := int(_frame_counts.get(_state, 0))
+	if count == 0:
+		return ""
+	var frame := int(_elapsed * fps) % count
+	return "%s_%02d" % [_state, frame]
+
+
+## The res://assets/characters/... directory this skin's frames live in
+## -- exposed so WeaponVisual can find that same skin's grip.json
+## alongside them without re-deriving GameDB's default-skin fallback
+## itself.
+func skin_dir() -> String:
+	return _skin_dir()
+
+
 func _process(delta: float) -> void:
 	_elapsed += delta
 	_update_frame()
