@@ -1973,6 +1973,352 @@ guess.
   engine rig. Palette-swap recolors (zero new frames) remain a valid
   separate lever for skins that are pure color variants of existing art.
 
+## December 12, 2026 design update (handoff notes -- not yet implemented)
+
+Received as a Word doc from the user ("Claude implementation handoff --
+Design consolidation"), covering ChatGPT/project-owner story and
+gameplay-rules decisions made outside this repo. Per the user: **record
+this as notes only; do not build any of it yet.** Nothing below has been
+touched in code or data. Treat this as a consolidation of decisions, not
+a replacement for the rest of this document -- where it conflicts with
+an already-**Resolved** item above, this is the newer call; where it's
+silent, the existing document still stands.
+
+Division of responsibilities per the handoff: ChatGPT and the project
+owner own narrative, quest chains, story progression, intended
+difficulty, worldbuilding, gameplay rules, and equipment design. Claude
+owns Godot implementation, technical architecture, enemy proposals, and
+numerical enemy balance/testing. Map layout and art production are
+separate workstreams.
+
+### 1. Story and world foundations
+
+**Protagonists.** Fixed character selection only: male Rengar or female
+Serena, both called "Ren" in dialogue -- no custom naming or appearance
+creation. Eliara ("Ellie") is the female companion, initially a Priest.
+The main story primarily follows her journey; Ren accompanies and
+protects her.
+
+**Opening premise.** Ren is a guild adventurer on a *temporary contract*
+sent to Littlewood to resolve local requests -- not an inherited
+guardian/permanent town-protector. Ren wakes at the inn after character
+select, descends, and takes local jobs from the mayor and merchants.
+Once the contract's complete, Ren is free to leave.
+
+**Eliara and the Calamity.** Centuries ago a catastrophic chain of
+natural disasters devastated civilization; humanity is only now
+approaching pre-Calamity development levels. Major historical sites
+leave impressions Eliara experiences as visions (not limited to ruins).
+The first ruin overwhelms her and knocks her unconscious. Open: the
+Calamity's underlying cause, exact vision mechanics, her personal
+history.
+
+Ren first meets Eliara in Littlewood; she claims to be on pilgrimage to
+nearby ruins -- reserved, not obviously deceptive. Later Ren finds her
+unconscious, brings her to the clinic, and eventually takes a paid
+escort contract to the capital. Through several capital missions she
+watches Ren help people, builds trust, and asks Ren to stay with her for
+the rest of the journey. At the second historical site she starts
+explaining her visions.
+
+**Narrative expansion.** Anime-style story arcs alongside the central
+plot; local/regional arcs can have fully independent conflicts,
+characters, and resolutions -- not everything has to tie back to the
+Calamity. New arcs can continue after the main story ends. Regions may
+draw on real-world cultures/mythology without rigid biome-based naming
+or fixed world boundaries.
+
+**Wolf pup.** At the first ruin, a mysterious baby wolf/dog guards
+unconscious Eliara, growling when Ren approaches; Eliara doesn't know
+where it came from. Origin and protective instinct are future story
+mysteries. It becomes the **first gathering pet** (auto-collects drops
+for convenience) -- it is explicitly not a combat party member. Open:
+exact unlock moment, collection radius, skin/interface. Gathering pets
+stay a separate concept from Beast Tamer combat companions.
+
+### 2. Littlewood quest implementation
+
+Littlewood is a small starter-island settlement, not a major hub:
+inn/tavern, clinic, general merchant (basic HP/MP potions), storage, and
+a possible return fast-travel. No alchemist, specialized crafters,
+enhancement, class trainers, or arena. Encounter order: Slimes ->
+Spitting Toads -> Young Wild Boars -> a separate ruins load zone.
+
+**Local assignments -- 10 quest concepts:**
+
+| ID / giver | Objective | Prerequisite |
+|---|---|---|
+| LW-001 Mayor | Kill Slimes | Opening mayor dialogue |
+| LW-002 Merchant | Collect Slime Balls | Opening |
+| LW-003 Clinic | Collect Slime Balls | Opening |
+| LW-004 Clinic | Buy potions with own gold; deliver | LW-003; see note below |
+| LW-005 Mayor | Kill Spitting Toads | LW-001 |
+| LW-006 Clinic | Collect Toad Eyes | LW-004 |
+| LW-007 Merchant | Collect 1 Water Pearl | LW-002 |
+| LW-008 Merchant | Collect Leather | LW-007 |
+| LW-009 Merchant | Collect Boar Tusks | LW-007 or LW-008; TBD |
+| LW-010 Mayor | Kill Young Wild Boars; check on Eliara | LW-005 |
+
+Individual NPC chains unlock immediately when their predecessor is
+turned in; the mayor can offer the toad quest while clinic potion
+delivery is still pending. An earlier suggestion required all three
+slime quests before potion delivery unlocked -- the latest
+independent-chain direction suggests clinic-predecessor-alone is enough,
+but this needs verifying before enforcing either way. Boar collection
+quests may unlock together; exact order undecided. Quantities other than
+"1 Water Pearl" are unapproved.
+
+**Potion purchase tutorial.** The player actually buys the requested
+potions from the merchant (not a special order token or free handout).
+Clinic reimburses the purchase price plus 10% and awards small XP.
+Ensure earlier quest rewards cover the purchase. Open: potion
+type/quantity, rounding, and how pre-owned potions are handled.
+
+**Story quest concepts -- 5:** opening assignment; meet the visiting
+pilgrim; rescue Eliara and bring her to the clinic; accept escort and
+travel to the capital; report to the guild. Working total roster: 15
+concepts (10 local + 5 story) -- no fixed 20-quest requirement. More
+recovery quests may be added, but current local assignments happen
+*before* the recovery phase in the intended progression.
+
+### 3. Quest state and enemy behavior
+
+**Rescue and sequencing.** The mayor asks Ren to check on the visiting
+Priest out of curiosity, as part of the final boar assignment -- not a
+general "go investigate the ruins" prompt. The earlier natural-discovery
+route still works too: exploring past the boars after meeting Eliara in
+town can trigger the rescue before that assignment finishes. Implement a
+single rescue event and skip the redundant "check on Eliara" objective if
+she's already been rescued -- don't auto-complete other outstanding jobs.
+Open: exact gating of early discovery vs. requiring all local jobs first.
+
+After Eliara wakes up she's still recovering; extra recovery-phase
+quests aren't designed yet. The escort request follows recovery. Ren
+turns in the Littlewood contract at capital guild HQ. Do **not** require
+level 10 before leaving the island -- the guild turn-in itself is the
+intended milestone.
+
+**Enemy roster and drops (Littlewood -- only these three):**
+
+| Enemy | Attack / defense | Primary / secondary loot |
+|---|---|---|
+| Slime | Jumping tackle; physical / DEF | Slime Ball; chance of basic health potion |
+| Spitting Toad | Water Ball projectile; magical / MDEF | Toad Eye (alchemy); Water Pearl (valuable sale + jewelry) |
+| Young Wild Boar | Charge; physical / DEF | Leather; Boar Tusk (vendor-only) |
+
+Toad stays low with small hops, easy to melee. Slimes and toads are very
+easy; boars introduce charge attacks. No Slime Residue or Toad
+Secretion. Primary and secondary drops can coexist; exact rates/
+quantities are balancing work. Keep Leather generic. No universal
+contact damage -- classify damage by the actual attack.
+
+**Loot and economy.** Every enemy drops gold based on *enemy* level, not
+player level; early mobs drop very little, scaling up with enemy level.
+The earlier illustrative formula `max(1, floor(0.1 x level^1.8))` is
+**not approved**. Balance alongside shop/crafting/enhancement costs.
+Vendor-only items exist; gems and pearls should be valuable to sell
+while also being useful for (including high-end) jewelry crafting.
+
+**Quest implementation tests (for whenever this gets built):** verify
+separate item turn-ins consume correct quantities with no double-credit
+from one stack; decide whether pre-owned materials count toward a
+collection quest (recommended: yes); test early rescue, late rescue,
+re-entry/save-load, simultaneous quest progress, potion reimbursement,
+and the minimum-XP path. Avoid RNG making required rare-drop quests
+tedious -- exact mitigation still open.
+
+### 4. XP, advancement, and hub systems
+
+**Quest-driven leveling.** Target at least 80% of required
+progression XP from quests (85/15 is an illustrative baseline, not a
+fixed rule). Significant kill/collection quests award substantial XP;
+simple conversations and short local delivery/purchase quests award
+little; major milestones award much more. Grinding stays optional --
+extra kills give additional XP on top.
+
+Formally: let `T` = cumulative XP required to reach level 10, `K` =
+guaranteed XP from the *minimum required* extermination kills, `Q` = sum
+of required quest XP. Design so `Q + K >= T` and `Q / (Q + K) >= 0.80`.
+Extra collection kills, optional quests, and grinding don't count toward
+`K`. Tune the baseline path to hit level 10 right at the guild turn-in,
+with pre-turn-in XP below `T`. If `K` runs too high, adjust enemy XP or
+kill counts. (Existing XP table needs to be pulled from the live
+implementation before assigning real numbers -- none are available in
+this handoff.)
+
+Previously approved approximate cumulative pacing: level 10 = 1.5h; 40 =
+17.3h; 70 = 62.3h; 100 = 182.3h. Party XP is shared even during story
+separation. Jungle region target is roughly level 20 without mandatory
+grinding.
+
+**Class advancement.** At the capital, visit a class upgrader to learn
+the first specialization and talent tree. Levels/XP keep accruing if the
+player exceeds the advancement threshold first -- bank talent points
+until the upgrade, never lose points or XP. Existing stage-specific
+trees and point restrictions at 10/40/70 remain; reconcile the old
+automatic-ascension rule against this new trainer-gated requirement
+(later-trainer behavior isn't specified yet). Whether base-tree points
+can be spent before the upgrade needs confirming.
+
+**Capital and ongoing content.** First main capital is Roman-inspired
+with original fictional architecture (not replicas of real protected
+monuments): guild HQ, specialized crafting services, class trainers,
+arena, storage, travel services. Modular districts and reserved
+connections support future expansion; more hub capitals are possible.
+Guild continuously generates optional quests scaled to player level and
+unlocked/visited regions, potentially with special crafting materials.
+
+Survival arena available early at the capital, always scaled to current
+player level -- replayable waves for casual combat, not mandatory story
+progression. Wave scaling, reward rules, entry restrictions all open.
+Fast travel is meant to be convenient; discovery-based activation is
+proposed but not finalized.
+
+### 5. Equipment and crafting revision
+
+**Equipment direction.** Remove the mechanical light/medium/heavy armor
+categories in favor of interchangeable slot-based gear. Cloth/leather/
+plate become visual/material themes only -- all classes can equip any
+armor. Preserve weapon-specific ability requirements and the existing
+dual-wield exceptions. No STR/DEX/INT intermediary attributes in this
+simplified direction.
+
+| Stat | Purpose |
+|---|---|
+| HP / MP | Maximum health / mana |
+| Attack / Defense | Physical offense / mitigation |
+| Magic Attack / Magic Defense | Magical offense (healing scaling TBD) / mitigation |
+| Crit | Flat numerical stat, converted to crit chance |
+| Haste | Flat numerical stat, converted to attack speed (tentative) |
+| Cooldown | Flat numerical stat, converted to cooldown reduction |
+
+No ordinary gear rolls for crit damage, evasion, block chance, casting
+speed, or direct percentage Crit/Haste/Cooldown -- those percentage
+boosts stay class/talent-only. HP/MP regen gear stats undecided; don't
+touch existing passive regen yet. Keep gear interesting through flat
+stats, randomized bonuses, sets, enhancement, unique effects, and
+appearance.
+
+**Revised NPC responsibilities:**
+
+| NPC | Scope |
+|---|---|
+| Outfitter | All wearable gear except weapons; confirm jewelry ownership explicitly |
+| Blacksmith | All melee weapons and shields |
+| Fletcher | All ranged weapons incl. bows/firearms; ammo equipment where applicable |
+| Alchemist | Potions and consumables |
+
+No mining, herbalism, or fatigue system -- materials come from combat
+and quests. Retain independent NPC advancement via material-collection
+quests, ten ranks, each unlocking a ten-level recipe band: Apprentice,
+Journeyman, Adept, Expert, Artisan, Master, Grandmaster, Master Artisan,
+Highmaster, Legendary.
+
+Retain Common/Uncommon/Rare/Epic/Legendary. Sets on Epic/Legendary, six
+core armor slots with 2/4/6 bonuses; optional two-ring sets. Handcrafted
+templates with randomized attributes, no rerolling or sockets.
+Enhancement +1 to +10, 100% success, +5% additive base stats per level,
+gold/material costs scaled to crafter rank. Dismantle returns 50%
+enhancement materials, not gold. Unique effects unchanged. Best gear
+primarily from combat; Legendary recipes unlock at NPCs using rare boss
+materials.
+
+### 6. Combat stat conversion
+
+**Approved Crit behavior.** Universal 5% base critical chance, no
+innate class-specific bonus -- specializations gain extra chance only
+through selected talents. Equipment grants flat Crit only. Character
+level must never reduce effective Crit. Diminishing returns apply solely
+to the total numerical Crit stat; direct percentage talent bonuses are
+separate and must not bend the rating curve. The first +5% should be
+easy; exceeding 40% total from base + gear should be very hard. No hard
+cap chosen yet.
+
+`Effective Crit chance = 5% + f(total numerical Crit) + direct talent
+percentage bonuses`. Flat Crit from any permitted source feeds `f`;
+percentage talent bonuses don't. Final probability must stay in
+[0,100%]; the gameplay cap and base crit-damage multiplier are pending.
+
+**Proposed tuning curve -- not finalized:**
+
+| Total Crit | Converted bonus | Base + gear |
+|---|---|---|
+| 0 | 0% | 5% |
+| 25 | 5% | 10% |
+| 75 | 10% | 15% |
+| 175 | 15% | 20% |
+| 375 | 20% | 25% |
+| 775 | 25% | 30% |
+| 1575 | 30% | 35% |
+| 3175 | 35% | 40% |
+| 6375 | 40% | 45% |
+| 12775 | 45% | 50% |
+
+Candidate piecewise curve: the first 5 percentage points cost 5 Crit per
+point, doubling the marginal cost every additional 5 points. Example: at
+375 Crit the converted bonus is 20%; adding 100 more gives +1.25
+percentage points, regardless of whether a talent separately adds 15%
+flat. Treat this whole curve as a configurable proposal, not a locked
+balance contract.
+
+**UI and tests (for whenever this gets built).** Equipment labels show
+Crit/Haste/Cooldown as numerical values; the character sheet shows
+effective percentages and explains diminishing returns with no
+level-based degradation. Test identical rating-conversion math across
+levels and across characters with different direct talent bonuses.
+Haste and Cooldown may use independent curves; attack-speed limits,
+cooldown floor, and talent interactions all remain undecided. Do not
+introduce casting-speed or critical-damage affixes.
+
+### 7. Jungle reference and pending decisions
+
+The separately-uploaded `guildbound_jungle_biome_creatures.txt`
+(December 11 discussion) is an explicitly **provisional** creature/biome
+reference, not an approved implementation spec. Region/area names are
+not a priority. This is the first major region after the capital,
+roughly levels 10-20.
+
+| Working area | Reference content (unapproved) |
+|---|---|
+| Farmland Fringe | Safe farmland transition |
+| Thornback Brush | Boars, piglets, young tiger and cheetah |
+| Greenhollow Outpost | Frontier settlement; local quests |
+| The Thicker Green | Alpha Boars, Pit Vipers, Dart Frogs |
+| Optional cave | Bats, Golems; ore from monsters |
+| Mossgate Checkpoint | Basic vendor and fast travel |
+| Canopy Deep | Adult cats and gorillas |
+| Kongara's Hollow | Gorilla King boss dungeon |
+| Tidewatch | Fishing/port village; possible future dinosaur island |
+
+Review naming/material consistency against "Young Wild Boar" and generic
+"Leather" before adopting anything here -- none of these area names are
+automatically locked in just because they're in the reference. Quest
+design and narrative motivation for this region are still missing. Don't
+require extra grinding to reach the regional target, and don't make
+ordinary enemies excessively durable just because they're in a deeper
+area.
+
+**Open items before any of this gets final-implemented:**
+
+* Retrieve the actual cumulative XP and enemy XP tables; tune quest
+  quantities, rewards, and the gold curve.
+* Resolve independent-chain prerequisites, rare-drop quest behavior, and
+  early-rescue gating.
+* Write final dialogue, recovery quests, the capital trust arc, and the
+  second vision.
+* Finalize rating formulas, equipment budgets, the crit multiplier,
+  Haste/Cooldown caps, and regeneration.
+* Confirm jewelry ownership, trainer behavior at later thresholds, and
+  the full weapon-category changes against the rest of this document.
+* Review the jungle roster, levels, materials, quests, and boss
+  independently before approving any of it.
+
+Per the handoff's own notes: this does not verify the live repository,
+prior delivery history, exact XP thresholds, or the current
+implementation -- proposed IDs/titles are organizational placeholders
+only, and nothing here overwrites already-**Resolved** work above just
+because it isn't repeated in this section.
+
 ## Open questions / not decided yet
 
 * World/zone structure beyond "MapleStory-style maps, no portals": how
