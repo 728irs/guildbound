@@ -2020,6 +2020,25 @@ guess.
   sanctuary is proposed, not locked.
 * Faction ("Hunter's Guild") specifics: how many, what joining grants,
   exclusivity.
+* **Weapon-category -> attack animation grouping** (2026-12-12, raised
+  testing the weapon grips POC): the existing `attack_00-04` frames are
+  specifically a punch -- fine for Fist Weapons, wrong for anything
+  bladed/pole/ranged. Different weapon categories need visibly different
+  swing/stab/draw animations, but many categories can plausibly *share*
+  one (e.g. Crossbow/Rifle as one aim-and-shoot animation; Polearm/Two-
+  Handed Axe/Warhammer as one long-handle two-handed swing), which keeps
+  this from being 24 separate animations. Plan: produce and approve one
+  test animation at a time (reusing the locked-reference production
+  process from Skins & Visual Identity, hand not drawn holding a visible
+  weapon -- WeaponVisual supplies that separately), decide which of the
+  24 `data/weapons.json` categories classify into that animation's group
+  as each one lands, and record the mapping as a new field on each
+  `weapon_categories` entry once the first group is approved. No engine
+  work blocks this -- `CharacterVisual`/`WeaponVisual` already key off
+  whatever state name is active, so a new animation group is just a new
+  state name (`attack_<group>`) plus its own `grip.json` entries; the one
+  real code gap is the lookup from an equipped weapon's category to which
+  `attack_<group>` state to play, not yet wired to anything.
 * Reboot-specific screen resolution and exact sprite dimensions/anchor
   points/animation frame counts. (Hide-helmet/hide-cape is moot now --
   equipment never renders at all, see Skins & Visual Identity.)
