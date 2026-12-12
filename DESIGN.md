@@ -1918,6 +1918,23 @@ guess.
   `CombatMath`. Enemy stats stay fixed to region/encounter, never
   dynamically rescaled to the player. See Combat's new "Enemy balance
   targets" subsection.
+* **Skeleton/shared-rig animation reuse was tried a second time (2026-
+  12-12) and rejected again, now with direct evidence, not just the
+  earlier Skeleton2D POC's abstract "Frankenstein" complaint.** The
+  actual approved Kael/Lyra idle_00 art was cut into 6 rigid parts
+  (head+hair, torso, two arms, two legs) and driven by one shared pivot
+  rig + one procedural idle/walk motion, on an isolated `claude/
+  skeleton-rig-poc` branch (never merged). Result: clean at small
+  rotations (idle sway, a normal walk cycle), but visibly seamed/gapped
+  at the joints under larger rotations, because a flattened single-pose
+  frame never drew the art that would sit *behind* a limb once it moves
+  away from its original position -- there's nothing to reveal but
+  transparency. Decision: keep the flat-per-skin-per-frame Skins system;
+  the mitigation is production process, not engine architecture --
+  getting fast/effective at generating full frame sets directly (the
+  user's own art pipeline, informally "ChatGPT"/"Chad"), not an in-
+  engine rig. Palette-swap recolors (zero new frames) remain a valid
+  separate lever for skins that are pure color variants of existing art.
 
 ## Open questions / not decided yet
 
