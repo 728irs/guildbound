@@ -170,22 +170,70 @@ tier are not designed yet.
   *within* a path in this spec, unlike the earlier draft's
   "specialization is a further split within archetype" framing. See
   "Needs reconciliation with current code" in Open Questions.
-- **Level cap is 100, locked.** Talent points: 1 per level including
-  level 1, split 10 base (levels 1-10) / 30 first promotion (11-40) / 30
-  second promotion (41-70) / 30 final promotion (71-100), 100 total per
-  character -- **approved and locked** by the V1.1 handoff, matching
-  what the code already runs on (`data/progression.json`); this is no
-  longer a placeholder re-confirmed by coincidence, it's the real design.
-  Points earned during a stage belong only to that stage's tree; unspent
-  points remain in their original tree rather than bleeding into the
-  next one. Exact milestone point *timing* beyond the stage boundaries
-  was proposed, not separately confirmed, so keep it data-driven rather
-  than hardcoding per-level point counts. Each base tree teaches
-  fundamentals; the first promotion establishes identity; the second
-  builds synergies; the final (71-100) tree must deliver exceptionally
-  powerful, meaningful rewards across that whole long stretch -- an
-  immediate signature ability right at level 70 was proposed but is not
-  itself locked.
+- **Level cap is 100, locked.** Ability Points (**renamed from "Talent
+  Points" 2026-12-12** -- pure terminology change, same mechanic, no
+  stored-field rename required beyond the UI label): 1 per level
+  including level 1, split 10 base (levels 1-10) / 30 first promotion
+  (11-40) / 30 second promotion (41-70) / 30 final promotion (71-100),
+  100 total per character -- **approved and locked** by the V1.1
+  handoff, matching what the code already runs on
+  (`data/progression.json`); this is no longer a placeholder
+  re-confirmed by coincidence, it's the real design. Points earned
+  during a stage belong only to that stage's tier; unspent points remain
+  in their original tier rather than bleeding into the next one. Exact
+  milestone point *timing* beyond the stage boundaries was proposed, not
+  separately confirmed, so keep it data-driven rather than hardcoding
+  per-level point counts. Each base tier teaches fundamentals; the first
+  promotion establishes identity; the second builds synergies; the
+  final (71-100) tier must deliver exceptionally powerful, meaningful
+  rewards across that whole long stretch -- an immediate signature
+  ability right at level 70 was proposed but is not itself locked.
+- **Ability design model (2026-12-12, approved): flat MapleStory-style
+  AP spending, not branching talent trees.** Each of the 50 named
+  specializations is still its own progression path, but it is **not**
+  50 separate skill trees designed from scratch -- per path, a small,
+  fixed roster of ability *slots* (a signature ability plus a handful of
+  core abilities) carries forward and **evolves** at each promotion
+  instead of piling on new, unrelated skills tier over tier. Example
+  (Warrior -> Knight -> Shield Master -> Sentinel): the base signature
+  "Heroic Strike" becomes "Shield Slam" at Shield Master and "Aegis
+  Slam" at Sentinel -- same slot, same core identity (still your bread-
+  and-butter damage button), reskinned/upgraded in place rather than
+  sitting alongside three separate never-retired abilities. This is the
+  explicit fix for talent-tree bloat/design workload, not just a UI
+  simplification.
+  - **Spending UI is a flat menu, not a tree diagram.** One screen lists
+    every ability and passive the character currently has unlocked, each
+    with a `+` to drop an Ability Point in -- no branch lines, no
+    node-gating visuals to build. ("Talent tree" as a *player-facing
+    shape* is retired; the term may still appear informally for the
+    overall per-path progression, but it does not imply a branching
+    graph UI.)
+  - **Passive stat sinks exist alongside active-ability upgrades** --
+    e.g. an Assassin passive that drops points in for incremental crit
+    chance. Both active-ability ranks and these flat passive lines draw
+    from the same per-tier AP pool.
+  - **Per-rank effects are mostly, not purely, "+damage."** Damage-up is
+    the one consistent baseline every ability-rank point gives; beyond
+    that, individual ranks can also add or change other effects (added
+    status application, reduced cooldown, extra hits, utility, etc.) --
+    the exact per-ability, per-rank effect lists are deliberately not
+    designed yet ("we'll flesh the abilities out" -- open work, not a
+    system decision).
+  - **Whether a later tier's evolved ability requires maxing the
+    previous tier's ranks first, or whether invested points/ranks simply
+    carry forward into the new form, is explicitly still open** -- the
+    user flagged this as unresolved ("we'll figure out... other
+    aspects"), so don't hardcode a max-rank gate assumption either way.
+  - This supersedes the "none of the actual abilities are designed"
+    framing below only as to *shape* (flat AP + evolving slots, not
+    branching trees) -- the actual per-specialization ability kits
+    (names beyond the one Warrior/Shield Master/Sentinel example above,
+    numeric effects, passive lines) remain undesigned content work. Code
+    impact not yet assessed: `TalentScreen`, `data/classes.json`'s tree
+    shape, and anywhere else "talent"/"talent tree" appears will need a
+    terminology and data-shape pass to match (see "Needs reconciliation
+    with current code").
 - **Full respec, reaching all the way back to the base class itself.** A
   level-60 Fighter can become a level-60 Pyromancer, same gear, full
   rebuild across every tier for the new path. **The gold switching fee
@@ -1848,6 +1896,16 @@ guess.
 
 ## Resolved
 
+* **Talent Points renamed Ability Points; ability design moves to flat
+  MapleStory-style spending with evolving signature/core abilities
+  instead of 50 bespoke branching trees (2026-12-12).** See Classes &
+  Progression for the full writeup (slot evolution example: Warrior's
+  "Heroic Strike" -> Shield Master's "Shield Slam" -> Sentinel's "Aegis
+  Slam"), passive stat-point sinks, and the flat `+`-button spend-menu
+  UI replacing any branching tree diagram. Per-ability/per-rank content
+  is still undesigned; whether evolving an ability requires maxing the
+  previous tier first is still open. `TalentScreen` and
+  `data/classes.json` predate this and haven't been touched yet.
 * **Scope pivot: real-time MapleStory-style side-scrolling platformer.**
   Both the idle/auto-battler and the turn-based JRPG designs are fully
   retired. See the top of this document.
@@ -2327,9 +2385,12 @@ because it isn't repeated in this section.
 * How hair/body-type choices actually render once real art exists (right
   now they're flat colored rects with body type as the only one that
   changes anything visible).
-* Exact skills/talents for all 50 named specializations -- only the names
-  and the rough thematic status-effect lean per path are set; none of
-  the actual abilities are designed.
+* Exact abilities for all 50 named specializations -- only the names,
+  the rough thematic status-effect lean per path, and (as of 2026-12-12)
+  the overall *shape* of how they're spent/evolved are set (see Classes
+  & Progression's ability design model and the Resolved log); the actual
+  per-path ability kits, their per-rank effects beyond "+damage," and the
+  passive stat-sink lines are not designed yet.
 * Specialty-slot branch coverage (is it really every class, what exactly
   "arcane focus" does for Mage) and cross-class ammo validation for
   ranged weapons outside Hunter/Rogue.
@@ -2442,6 +2503,14 @@ than assuming the doc and code already agree:
   `GameDB.path_ids()`/`path_def()` and `Combatant`'s `archetype_id` +
   `_tree_for()` match it, and `TalentScreen` only offers the one
   archetype-tier choice.
+* **New, not started.** Ability Point rename + evolving-ability spend
+  model (2026-12-12, see Classes & Progression and the Resolved log):
+  `TalentScreen`'s UI, `data/classes.json`'s per-tier skill entries, and
+  any "talent"/"talent point" naming in code/UI strings still reflect
+  the old independent-per-tier-skills framing, not the new flat-menu
+  AP spend with signature/core abilities evolving in place across tiers.
+  No per-specialization ability kit content exists yet to reconcile
+  against either way.
 * ~~Gear is a 3-slot placeholder.~~ **Slot system done, itemization
   still minimal.** `GameDB.EQUIP_SLOTS`/`ITEM_SLOT_TYPES` and
   `Combatant.equip()` now model the full 13+1 slot table (rings resolve
