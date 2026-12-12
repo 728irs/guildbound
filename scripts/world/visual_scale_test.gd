@@ -51,7 +51,8 @@ var _proportion_overlay_visible := false
 var _collision_overlay_visible := false
 var _hud: Label
 var _res_index := 1
-var _attack_timer := 0.0   # seconds left showing "attack" on the controlled character (X key)
+var _attack_timer := 0.0   # seconds left showing _attack_state on the controlled character
+var _attack_state := "attack"   # which attack animation group X/Z triggers
 
 
 func _ready() -> void:
@@ -86,7 +87,7 @@ func _physics_process(delta: float) -> void:
 	var character_visual_for_state: CharacterVisual = body.get_node("CharacterVisual")
 	if _attack_timer > 0.0:
 		_attack_timer -= delta
-		character_visual_for_state.set_state("attack")
+		character_visual_for_state.set_state(_attack_state)
 	elif not body.is_on_floor():
 		character_visual_for_state.set_state("jump")
 	elif dir != 0.0:
@@ -134,13 +135,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_B:
 				var borderless := DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_BORDERLESS)
 				DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, not borderless)
-			KEY_X:
+			KEY_X, KEY_Z:
 				## Weapon alignment grips POC -- plays the controlled
 				## character's attack animation once so the placeholder
 				## blade (WeaponVisual) can be watched tracking the hand
-				## through the whole swing.
+				## through the whole swing. X = Fist Weapons punch
+				## ("attack"), Z = one-handed sword/dagger-style swing
+				## ("attack_slash1h") -- the first two attack-animation
+				## groups from DESIGN.md's weapon grips addendum.
+				_attack_state = "attack" if event.keycode == KEY_X else "attack_slash1h"
 				var cv: CharacterVisual = _characters[_controlled_index].get_node("CharacterVisual")
-				var frames := cv.frame_count("attack")
+				var frames := cv.frame_count(_attack_state)
 				_attack_timer = (float(frames) / cv.fps) if frames > 0 else 0.0
 		_refresh_hud()
 
@@ -417,7 +422,7 @@ func _refresh_hud() -> void:
 		+ "Resolution: %dx%d (keys 1-4 to switch, F fullscreen, B borderless)\n" % [res.x, res.y]
 		+ "Camera zoom: %.1fx (-/= to adjust, R to reset)\n" % _camera.zoom.x
 		+ "Character height: %dpx (H to toggle 64/72)\n" % int(_char_height)
-		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender, X to attack)\n" % _characters[_controlled_index].get_node("NameLabel").text
+		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender, X punch, Z sword swing)\n" % _characters[_controlled_index].get_node("NameLabel").text
 		+ "Grid: %s (G)   Frame/anchor: %s (O)   Proportions: %s (K)   Collision: %s (L)" % [
 			"on" if _grid_visible else "off",
 			"on" if _frame_overlay_visible else "off",

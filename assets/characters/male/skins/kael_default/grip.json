@@ -7,5 +7,10 @@
   "attack_01": { "main_hand": { "x": 150, "y": 133, "angle_deg": -45 } },
   "attack_02": { "main_hand": { "x": 163, "y": 118, "angle_deg": -70 } },
   "attack_03": { "main_hand": { "x": 143, "y": 128, "angle_deg": 10 } },
-  "attack_04": { "main_hand": { "x": 143, "y": 145, "angle_deg": -15 } }
+  "attack_04": { "main_hand": { "x": 143, "y": 145, "angle_deg": -15 } },
+  "attack_slash1h_00": { "main_hand": { "x": 92, "y": 168, "angle_deg": 135 } },
+  "attack_slash1h_01": { "main_hand": { "x": 87, "y": 105, "angle_deg": -69 } },
+  "attack_slash1h_02": { "main_hand": { "x": 140, "y": 158, "angle_deg": -34 } },
+  "attack_slash1h_03": { "main_hand": { "x": 158, "y": 178, "angle_deg": 17 } },
+  "attack_slash1h_04": { "main_hand": { "x": 90, "y": 168, "angle_deg": 70 } }
 }

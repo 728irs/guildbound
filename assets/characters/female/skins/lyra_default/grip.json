@@ -1,0 +1,7 @@
+{
+  "attack_slash1h_00": { "main_hand": { "x": 78, "y": 168, "angle_deg": 135 } },
+  "attack_slash1h_01": { "main_hand": { "x": 78, "y": 108, "angle_deg": -69 } },
+  "attack_slash1h_02": { "main_hand": { "x": 135, "y": 158, "angle_deg": -34 } },
+  "attack_slash1h_03": { "main_hand": { "x": 153, "y": 178, "angle_deg": 17 } },
+  "attack_slash1h_04": { "main_hand": { "x": 78, "y": 168, "angle_deg": 70 } }
+}

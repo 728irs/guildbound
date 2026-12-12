@@ -27,6 +27,14 @@ var _loaded_skin_dir: String = ""
 
 
 func _ready() -> void:
+	## CharacterVisual rebuilds its own Skin sprite as a fresh child any
+	## time configure() runs (including a redundant extra rebuild from
+	## its own _ready(), and again on a live skin/gender change) -- that
+	## new sprite always lands as the LAST child, so sibling order alone
+	## can't be trusted to keep the weapon drawn in front. An explicit
+	## z_index does, regardless of however many times the parent rebuilds
+	## around this node.
+	z_index = 1
 	_sprite = Sprite2D.new()
 	_sprite.name = "WeaponSprite"
 	_sprite.centered = false
