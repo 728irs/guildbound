@@ -55,6 +55,14 @@ const STATUS_STAT_KEYS: Array[String] = [
 ## inflicts on a landed hit.
 const IMPACT_TIERS: Array[String] = ["light", "medium", "heavy"]
 const IMPACT_HITSTUN: Dictionary = {"light": 0.10, "medium": 0.20, "heavy": 0.35}
+## DESIGN.md's "Weapon-category -> attack animation grouping" -- the
+## CharacterVisual.STATES id (minus the "attack_" prefix) a weapon
+## category's basic attack plays, recorded here once that category's
+## animation group is actually produced and approved. Only Fist Weapons
+## has one so far ("fist" -> CharacterVisual.trigger_fist_attack()'s
+## alternating right punch/left hook); every other category is still
+## unassigned.
+const ATTACK_GROUPS: Array[String] = ["fist"]
 ## DESIGN.md explicitly calls its own 14/32/65 reference numbers
 ## "illustrative relative distances", not fixed world-unit requirements --
 ## these px/sec knockback-impulse speeds (that scale, x10) are a
@@ -726,6 +734,8 @@ static func _validate_weapon_categories(errors: Array[String]) -> void:
 			errors.append("weapon category %s: base_interval must be positive" % id)
 		if w.has("impact") and not IMPACT_TIERS.has(w["impact"]):
 			errors.append("weapon category %s: unknown impact tier %s" % [id, w["impact"]])
+		if w.has("attack_group") and not ATTACK_GROUPS.has(w["attack_group"]):
+			errors.append("weapon category %s: unknown attack_group %s" % [id, w["attack_group"]])
 
 
 static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:

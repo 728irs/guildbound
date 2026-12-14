@@ -87,6 +87,23 @@ func trigger_fist_attack() -> String:
 	return state
 
 
+## The real entry point a caller holding an equipped weapon's category
+## should use -- DESIGN.md's "Weapon-category -> attack animation
+## grouping": `attack_group` is GameDB.weapon_category_def()'s optional
+## field (e.g. Combatant.weapon_category("main_hand").get("attack_group",
+## "")), not a CharacterVisual state name. Only "fist" has an approved
+## animation group so far, so every other value (including "" for an
+## empty/non-weapon slot) is a no-op that leaves the current state alone
+## and returns "" -- there's nothing else to play yet. Extend this match
+## as each further group lands and is approved the same way.
+func trigger_basic_attack(attack_group: String) -> String:
+	match attack_group:
+		"fist":
+			return trigger_fist_attack()
+		_:
+			return ""
+
+
 func set_facing(facing: int) -> void:
 	_facing = 1 if facing >= 0 else -1
 	scale.x = float(_facing)

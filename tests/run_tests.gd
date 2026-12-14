@@ -1521,6 +1521,36 @@ func test_character_visual_trigger_fist_attack_alternates_right_and_left() -> vo
 	cv.free()
 
 
+## DESIGN.md's "Weapon-category -> attack animation grouping": Fist
+## Weapons is the first (and so far only) category with an approved
+## attack_group, recorded on its data/weapons.json entry. This is the
+## real call path a future equipped-weapon lookup would use -- resolve
+## the category's attack_group, then hand it to
+## CharacterVisual.trigger_basic_attack() -- rather than calling
+## trigger_fist_attack() directly.
+func test_character_visual_trigger_basic_attack_resolves_fist_weapons_attack_group() -> void:
+	var attack_group := String(GameDB.weapon_category_def("fist_weapons").get("attack_group", ""))
+	check(attack_group == "fist", "fist_weapons' weapon category carries the approved \"fist\" attack_group")
+	var cv := CharacterVisual.new()
+	cv.configure("male", "kael_default")
+	check(cv.trigger_basic_attack(attack_group) == "attack", "resolving fist_weapons' attack_group starts the right punch")
+	check(cv.trigger_basic_attack(attack_group) == "attack_left", "and alternates to the left hook same as trigger_fist_attack()")
+	cv.free()
+
+
+## No other weapon category has an approved animation group yet, so
+## trigger_basic_attack() must not silently play something wrong for
+## them -- it's a no-op that leaves whatever's currently showing alone.
+func test_character_visual_trigger_basic_attack_is_a_noop_for_unassigned_groups() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("male", "kael_default")
+	var before := cv.current_frame_name()
+	check(cv.trigger_basic_attack("") == "", "empty attack_group (empty/non-weapon slot) returns no state")
+	check(cv.trigger_basic_attack("slash1h") == "", "an unapproved attack_group also returns no state")
+	check(cv.current_frame_name() == before, "and the character's current animation is left untouched")
+	cv.free()
+
+
 func test_game_db_default_skin_id_and_skins_for_gender() -> void:
 	check(GameDB.default_skin_id("male") == "kael_default", "kael_default is the one skin marked default for male")
 	check(GameDB.default_skin_id("female") == "lyra_default", "lyra_default is the one skin marked default for female")

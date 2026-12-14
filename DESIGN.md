@@ -1896,6 +1896,23 @@ guess.
 
 ## Resolved
 
+* **Fist Weapons' basic attack alternates right punch and left hook; its
+  weapon category now carries the first approved
+  `attack_group` (2026-12-14).** The left hook delivery landed as
+  `attack_left` (same art/grip/test pipeline as every other animation
+  group) alongside the existing punch (`attack`); `CharacterVisual.
+  trigger_fist_attack()` alternates the two on each call (mashable, not
+  a strict combo), and `data/weapons.json`'s `fist_weapons` entry now
+  carries `"attack_group": "fist"` -- the first entry in the "Weapon-
+  category -> attack animation grouping" plan below to actually get
+  recorded, since it's the first (and so far only) animation group to be
+  produced and approved. `CharacterVisual.trigger_basic_attack(
+  attack_group)` is the real lookup target: it resolves `"fist"` to
+  `trigger_fist_attack()` and is a no-op for every other value, since no
+  other category has an approved group yet. Still not wired to real
+  combat -- `CombatBody2D`/`Enemy2D` still render flat placeholder rects,
+  and nothing in `Combatant` calls `trigger_basic_attack()` yet; see the
+  open question below for the rest of the 24 categories.
 * **Talent Points renamed Ability Points; ability design moves to flat
   MapleStory-style spending with evolving signature/core abilities
   instead of 50 bespoke branching trees (2026-12-12).** See Classes &
@@ -2452,6 +2469,18 @@ because it isn't repeated in this section.
   not a real nocked-arrow-released-as-a-projectile-from-a-separate-point
   simulation. Gun: a quick two-beat hand-raise "reload" flourish, same
   single-grip-point approach, no separate muzzle point either.
+  **Fist Weapons resolved (2026-12-14), first group recorded**: see
+  Resolved above -- `fist_weapons` is the one `data/weapons.json` entry
+  with an `attack_group` so far (`"fist"`), and
+  `CharacterVisual.trigger_basic_attack(attack_group)` is the lookup
+  function the plan above called for, resolving it to
+  `trigger_fist_attack()`'s alternating right punch/left hook. Still
+  open: whether Claws (the other light 1-handed unarmed-adjacent
+  category) should share it, or get its own group later; the other 22
+  non-ranged categories still have no animation or grouping decision at
+  all; and the actual equipped-weapon -> `trigger_basic_attack()` call
+  site, since `Combatant`/`CombatBody2D` aren't wired to `CharacterVisual`
+  in real gameplay yet.
 * Reboot-specific screen resolution and exact sprite dimensions/anchor
   points/animation frame counts. (Hide-helmet/hide-cape is moot now --
   equipment never renders at all, see Skins & Visual Identity.)

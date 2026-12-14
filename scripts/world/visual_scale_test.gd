@@ -139,18 +139,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				## Weapon alignment grips POC -- plays the controlled
 				## character's attack animation once so the placeholder
 				## blade (WeaponVisual) can be watched tracking the hand
-				## through the whole swing. X = Fist Weapons basic attack,
-				## alternating right punch/left hook each press via
-				## CharacterVisual.trigger_fist_attack() (mashable, not a
-				## strict combo -- see DESIGN.md's weapon grips addendum);
-				## C force-plays the left hook specifically regardless of
+				## through the whole swing. X plays Fist Weapons' real
+				## basic attack via CharacterVisual.trigger_basic_attack()
+				## keyed off its approved GameDB attack_group ("fist"),
+				## which alternates right punch/left hook each press
+				## (mashable, not a strict combo -- see DESIGN.md's
+				## weapon-category -> attack animation grouping); C
+				## force-plays the left hook specifically regardless of
 				## the alternation (manual override for comparing/testing
 				## it against the right punch without mashing X); Z plays
 				## the one-handed sword/dagger-style swing
 				## ("attack_slash1h").
 				var cv: CharacterVisual = _characters[_controlled_index].get_node("CharacterVisual")
 				match event.keycode:
-					KEY_X: _attack_state = cv.trigger_fist_attack()
+					KEY_X: _attack_state = cv.trigger_basic_attack(GameDB.weapon_category_def("fist_weapons").get("attack_group", ""))
 					KEY_C: _attack_state = "attack_left"
 					_: _attack_state = "attack_slash1h"
 				var frames := cv.frame_count(_attack_state)
