@@ -1507,6 +1507,20 @@ func test_character_visual_set_facing_flips_the_whole_node() -> void:
 	cv.free()
 
 
+## DESIGN.md's weapon grips addendum / the Left Hook delivery's README
+## ("play once then idle or alternate on next attack"): Fist Weapons'
+## basic attack alternates right punch and left hook rather than always
+## playing the same one. Exercises real landed kael_default art, which
+## has both "attack" and "attack_left" frames.
+func test_character_visual_trigger_fist_attack_alternates_right_and_left() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("male", "kael_default")
+	check(cv.trigger_fist_attack() == "attack", "starts on the right punch")
+	check(cv.trigger_fist_attack() == "attack_left", "second call flips to the left hook")
+	check(cv.trigger_fist_attack() == "attack", "third call flips back to the right punch")
+	cv.free()
+
+
 func test_game_db_default_skin_id_and_skins_for_gender() -> void:
 	check(GameDB.default_skin_id("male") == "kael_default", "kael_default is the one skin marked default for male")
 	check(GameDB.default_skin_id("female") == "lyra_default", "lyra_default is the one skin marked default for female")

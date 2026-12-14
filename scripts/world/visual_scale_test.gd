@@ -139,16 +139,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				## Weapon alignment grips POC -- plays the controlled
 				## character's attack animation once so the placeholder
 				## blade (WeaponVisual) can be watched tracking the hand
-				## through the whole swing. X = Fist Weapons right punch
-				## ("attack"), C = Fist Weapons left hook ("attack_left",
-				## meant to alternate with X), Z = one-handed sword/
-				## dagger-style swing ("attack_slash1h") -- the attack-
-				## animation groups from DESIGN.md's weapon grips addendum.
+				## through the whole swing. X = Fist Weapons basic attack,
+				## alternating right punch/left hook each press via
+				## CharacterVisual.trigger_fist_attack() (mashable, not a
+				## strict combo -- see DESIGN.md's weapon grips addendum);
+				## C force-plays the left hook specifically regardless of
+				## the alternation (manual override for comparing/testing
+				## it against the right punch without mashing X); Z plays
+				## the one-handed sword/dagger-style swing
+				## ("attack_slash1h").
+				var cv: CharacterVisual = _characters[_controlled_index].get_node("CharacterVisual")
 				match event.keycode:
-					KEY_X: _attack_state = "attack"
+					KEY_X: _attack_state = cv.trigger_fist_attack()
 					KEY_C: _attack_state = "attack_left"
 					_: _attack_state = "attack_slash1h"
-				var cv: CharacterVisual = _characters[_controlled_index].get_node("CharacterVisual")
 				var frames := cv.frame_count(_attack_state)
 				_attack_timer = (float(frames) / cv.fps) if frames > 0 else 0.0
 		_refresh_hud()
@@ -426,7 +430,7 @@ func _refresh_hud() -> void:
 		+ "Resolution: %dx%d (keys 1-4 to switch, F fullscreen, B borderless)\n" % [res.x, res.y]
 		+ "Camera zoom: %.1fx (-/= to adjust, R to reset)\n" % _camera.zoom.x
 		+ "Character height: %dpx (H to toggle 64/72)\n" % int(_char_height)
-		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender, X punch, C left hook, Z sword swing)\n" % _characters[_controlled_index].get_node("NameLabel").text
+		+ "Controlling: %s (Tab to switch, arrows/A-D to move, Space to jump, M to swap gender, X punch (alternates L/R), C force left hook, Z sword swing)\n" % _characters[_controlled_index].get_node("NameLabel").text
 		+ "Grid: %s (G)   Frame/anchor: %s (O)   Proportions: %s (K)   Collision: %s (L)" % [
 			"on" if _grid_visible else "off",
 			"on" if _frame_overlay_visible else "off",

@@ -24,14 +24,14 @@ extends Node2D
 const FRAME_SIZE := Vector2(240, 240)
 const FRAME_FOOT_MARGIN := 20.0
 ## "attack" and "attack_left" are both Fist Weapons punches (right/left
-## hook) meant to alternate -- other weapon-category attack animation
-## groups (DESIGN.md's Skins & Visual Identity weapon grips addendum)
-## get their own "attack_<group>" entries here as they're produced and
-## approved; "attack_slash1h" (one-handed sword/dagger-style swing) is
-## the first non-fist one. Which group plays for a given equipped weapon,
-## and the left/right punch alternation itself, aren't wired up yet (see
-## DESIGN.md's open questions); for now these are only reachable by
-## calling set_state() directly, e.g. from the calibration scene.
+## hook); trigger_fist_attack() below alternates between them -- other
+## weapon-category attack animation groups (DESIGN.md's Skins & Visual
+## Identity weapon grips addendum) get their own "attack_<group>" entries
+## here as they're produced and approved; "attack_slash1h" (one-handed
+## sword/dagger-style swing) is the first non-fist one. Which group plays
+## for a given equipped weapon isn't wired up yet (see DESIGN.md's open
+## questions); non-fist states are still only reachable by calling
+## set_state() directly, e.g. from the calibration scene.
 const STATES: Array[String] = ["idle", "run", "jump", "attack", "attack_left", "attack_slash1h", "hurt", "death", "knockback"]
 
 var gender: String = "male"            # "male" / "female" -- GameDB.SKIN_GENDERS
@@ -47,6 +47,7 @@ var _facing: int = 1
 var _sprite: Sprite2D
 var _frame_counts: Dictionary = {}     # state -> int
 var _resolved_skin_id: String = ""     # skin_id, or the resolved default when skin_id == ""
+var _next_fist_attack_is_left: bool = false    # see trigger_fist_attack()
 
 
 func _ready() -> void:
@@ -69,6 +70,21 @@ func set_state(state: String) -> void:
 		return
 	_state = state
 	_elapsed = 0.0
+
+
+## Fist Weapons' basic attack alternates right punch ("attack") and left
+## hook ("attack_left") -- the README's "play once then idle or alternate
+## on next attack" -- starting on the right and flipping every call
+## regardless of whether the previous swing finished, matching a
+## mashable real-time basic attack rather than a strict turn-taking
+## combo. Returns the state name actually started so a caller can size
+## its own attack-timer off frame_count() without hardcoding which one
+## just played.
+func trigger_fist_attack() -> String:
+	var state := "attack_left" if _next_fist_attack_is_left else "attack"
+	_next_fist_attack_is_left = not _next_fist_attack_is_left
+	set_state(state)
+	return state
 
 
 func set_facing(facing: int) -> void:
