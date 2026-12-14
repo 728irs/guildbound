@@ -23,15 +23,16 @@ extends Node2D
 
 const FRAME_SIZE := Vector2(240, 240)
 const FRAME_FOOT_MARGIN := 20.0
-## "attack" is the Fist Weapons punch specifically; other weapon-category
-## attack animation groups (DESIGN.md's Skins & Visual Identity weapon
-## grips addendum) get their own "attack_<group>" entries here as they're
-## produced and approved -- "attack_slash1h" (one-handed sword/dagger-
-## style swing) is the first. Which group plays for a given equipped
-## weapon isn't wired up yet (see DESIGN.md's open questions); for now
-## these are only reachable by calling set_state() directly, e.g. from
-## the calibration scene.
-const STATES: Array[String] = ["idle", "run", "jump", "attack", "attack_slash1h", "hurt", "death", "knockback"]
+## "attack" and "attack_left" are both Fist Weapons punches (right/left
+## hook) meant to alternate -- other weapon-category attack animation
+## groups (DESIGN.md's Skins & Visual Identity weapon grips addendum)
+## get their own "attack_<group>" entries here as they're produced and
+## approved; "attack_slash1h" (one-handed sword/dagger-style swing) is
+## the first non-fist one. Which group plays for a given equipped weapon,
+## and the left/right punch alternation itself, aren't wired up yet (see
+## DESIGN.md's open questions); for now these are only reachable by
+## calling set_state() directly, e.g. from the calibration scene.
+const STATES: Array[String] = ["idle", "run", "jump", "attack", "attack_left", "attack_slash1h", "hurt", "death", "knockback"]
 
 var gender: String = "male"            # "male" / "female" -- GameDB.SKIN_GENDERS
 ## "" resolves to GameDB.default_skin_id(gender) at configure()/_ready()

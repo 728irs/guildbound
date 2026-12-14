@@ -1,4 +1,8 @@
 {
+  "attack_left_00": { "main_hand": { "x": 99, "y": 159, "angle_deg": -10 } },
+  "attack_left_01": { "main_hand": { "x": 101, "y": 147, "angle_deg": -60 } },
+  "attack_left_02": { "main_hand": { "x": 167, "y": 121, "angle_deg": 40 } },
+  "attack_left_03": { "main_hand": { "x": 146, "y": 142, "angle_deg": 10 } },
   "attack_slash1h_00": { "main_hand": { "x": 78, "y": 168, "angle_deg": 135 } },
   "attack_slash1h_01": { "main_hand": { "x": 78, "y": 108, "angle_deg": -69 } },
   "attack_slash1h_02": { "main_hand": { "x": 135, "y": 158, "angle_deg": -34 } },
