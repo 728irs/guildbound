@@ -2469,18 +2469,20 @@ because it isn't repeated in this section.
   not a real nocked-arrow-released-as-a-projectile-from-a-separate-point
   simulation. Gun: a quick two-beat hand-raise "reload" flourish, same
   single-grip-point approach, no separate muzzle point either.
-  **Fist Weapons resolved (2026-12-14), first group recorded**: see
-  Resolved above -- `fist_weapons` is the one `data/weapons.json` entry
-  with an `attack_group` so far (`"fist"`), and
+  **Fist Weapons resolved (2026-12-14/15), first group recorded**: see
+  Resolved above -- `fist_weapons` and `claws` both carry
+  `"attack_group": "fist"` in `data/weapons.json` (claws confirmed
+  2026-12-15 as sharing it rather than getting its own animation), and
   `CharacterVisual.trigger_basic_attack(attack_group)` is the lookup
-  function the plan above called for, resolving it to
+  function the plan above called for, resolving `"fist"` to
   `trigger_fist_attack()`'s alternating right punch/left hook. Still
-  open: whether Claws (the other light 1-handed unarmed-adjacent
-  category) should share it, or get its own group later; the other 22
-  non-ranged categories still have no animation or grouping decision at
-  all; and the actual equipped-weapon -> `trigger_basic_attack()` call
-  site, since `Combatant`/`CombatBody2D` aren't wired to `CharacterVisual`
-  in real gameplay yet.
+  open: the remaining 22 categories' animation/grouping decisions, and
+  the actual equipped-weapon -> `trigger_basic_attack()` call site, since
+  `Combatant`/`CombatBody2D` aren't wired to `CharacterVisual` in real
+  gameplay yet. **2026-12-15: a broader weapon-category reorganization/
+  condensation doc is incoming** (not yet received) -- the 24-category
+  list above may not survive it unchanged, so hold off assigning any
+  further animation groups to today's category ids until that doc lands.
 * Reboot-specific screen resolution and exact sprite dimensions/anchor
   points/animation frame counts. (Hide-helmet/hide-cape is moot now --
   equipment never renders at all, see Skins & Visual Identity.)

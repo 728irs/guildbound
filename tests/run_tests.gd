@@ -1538,6 +1538,12 @@ func test_character_visual_trigger_basic_attack_resolves_fist_weapons_attack_gro
 	cv.free()
 
 
+## Claws shares Fist Weapons' attack_group (2026-12-15) -- claws are just
+## another bare-handed-style weapon, not a separate swing/stab animation.
+func test_character_visual_trigger_basic_attack_resolves_claws_to_the_same_fist_attack_group() -> void:
+	check(String(GameDB.weapon_category_def("claws").get("attack_group", "")) == "fist", "claws carries the same \"fist\" attack_group as fist_weapons")
+
+
 ## No other weapon category has an approved animation group yet, so
 ## trigger_basic_attack() must not silently play something wrong for
 ## them -- it's a no-op that leaves whatever's currently showing alone.

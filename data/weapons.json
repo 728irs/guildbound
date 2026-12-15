@@ -1,7 +1,7 @@
 {
   "weapon_categories": [
     {"id": "dagger", "name": "Dagger", "hands": 1, "base_interval": 0.50, "impact": "light"},
-    {"id": "claws", "name": "Claws", "hands": 1, "base_interval": 0.50, "impact": "light"},
+    {"id": "claws", "name": "Claws", "hands": 1, "base_interval": 0.50, "impact": "light", "attack_group": "fist"},
     {"id": "fist_weapons", "name": "Fist Weapons", "hands": 1, "base_interval": 0.50, "impact": "light", "attack_group": "fist"},
     {"id": "throwing_stars", "name": "Throwing Stars", "hands": 1, "base_interval": 0.55, "impact": "light"},
     {"id": "kunai", "name": "Kunai", "hands": 1, "base_interval": 0.55, "impact": "light"},
