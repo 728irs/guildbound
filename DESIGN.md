@@ -2047,32 +2047,6 @@ guess.
   user's own art pipeline, informally "ChatGPT"/"Chad"), not an in-
   engine rig. Palette-swap recolors (zero new frames) remain a valid
   separate lever for skins that are pure color variants of existing art.
-* **A third skeletal-rig POC (2026-12-16) was tried against a kit built
-  specifically to remove the two prior failure causes, and -- unlike
-  the first two attempts -- found no joint-gap/seam problem.** The
-  user had a kit commissioned with a shared coordinate space/scale
-  across all parts, an explicit joint-pivot manifest (`rig_manifest
-  .json`: source rects, local pivots, rest joints, parent/child rest
-  positions, draw order), and parts drawn in a T-pose with rounded,
-  overlapping caps at every joint end -- specifically to test whether
-  better source art, not a different engine architecture, was the
-  missing piece. Built as an isolated POC (`scripts/world/
-  _mannequin_rig_poc*.gd`, `scenes/_mannequin_rig_poc.tscn`, `assets/
-  _mannequin_rig_poc/`, nothing wired into `CharacterVisual` or any
-  other production path): a plain `Node2D`-per-joint parent/child rig
-  (not `Skeleton2D`/`Bone2D`), one shared skeleton driving both a male
-  and female mannequin from identical pose dictionaries, with a hand-
-  attached weapon-grip test point. Validated first in a pure-Python
-  transform simulator, then in Godot via actual `--write-movie`
-  captures: shoulder/elbow/wrist/hip/knee/ankle rotation all exercised,
-  including a deliberately extreme crouched/folded pose, with no
-  visible gaps or seams at any joint under pixel-level inspection --
-  the rounded overlapping joint caps cover what a flattened single-pose
-  frame could not. **Not yet reviewed or approved by the user, and nothing
-  about the "Resolved" calls above (flat-per-skin-per-frame Skins
-  system, skeletal rig abandoned) changes unless/until that happens.**
-  `CharacterVisual`'s frame-by-frame pipeline remains the one and only
-  production character-rendering approach in the meantime.
 
 ## December 12, 2026 design update (handoff notes -- not yet implemented)
 
