@@ -29,14 +29,20 @@ const POSES := {
 		"upper_leg_L": -25.0, "lower_leg_L": 40.0, "foot_L": -15.0,
 		"upper_leg_R": 20.0, "lower_leg_R": -55.0, "foot_R": 20.0,
 	},
+	# Torso joint is the pelvis->torso pivot -- the exact seam the waist
+	# patch targets. Rotating it alone (no limb motion) isolates the
+	# waist seam from everything else while bending both directions.
+	"bend_forward": {"torso": -35.0},
+	"bend_back": {"torso": 35.0},
 	"extreme": {
+		"torso": -20.0,
 		"upper_arm_L": -150.0, "lower_arm_L": -130.0, "hand_L": 60.0,
 		"upper_arm_R": 150.0, "lower_arm_R": 140.0, "hand_R": -70.0,
 		"upper_leg_L": -80.0, "lower_leg_L": 120.0, "foot_L": -45.0,
 		"upper_leg_R": 85.0, "lower_leg_R": -130.0, "foot_R": 50.0,
 	},
 }
-const POSE_ORDER := ["rest", "walk", "extreme"]
+const POSE_ORDER := ["rest", "walk", "bend_forward", "bend_back", "extreme"]
 
 var _rigs: Array = []   # Array[Node2D] wrapping each built rig root
 var _weapons: Array = []
