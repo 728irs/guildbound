@@ -38,19 +38,6 @@ const BUILD_ORDER := [
 	"lower_arm_L", "lower_arm_R", "hand_L", "hand_R", "head",
 ]
 
-## "x" or "y": which canvas axis runs along the limb at this part's
-## proximal joint (arms are horizontal in the T-pose, everything else is
-## vertical). Used to pick the blend-band direction. Root part has none.
-const BLEND_AXIS := {
-	"torso": "y", "head": "y",
-	"upper_leg_L": "y", "upper_leg_R": "y",
-	"lower_leg_L": "y", "lower_leg_R": "y",
-	"foot_L": "y", "foot_R": "y",
-	"upper_arm_L": "x", "upper_arm_R": "x",
-	"lower_arm_L": "x", "lower_arm_R": "x",
-	"hand_L": "x", "hand_R": "x",
-}
-
 ## Half-width (canvas px) of the blend band around each part's proximal
 ## joint. Hand-picked from the overlap-cap sizes visible in the art;
 ## approximate, same spirit as the waist test's BLEND_TOP/BLEND_BOTTOM.
@@ -70,19 +57,24 @@ const CELL_SIZE := 6.0
 var skeleton: Skeleton2D
 var _bones: Dictionary = {}   # part name -> Bone2D
 var _manifest: Dictionary = {}
+var _asset_root: String = ""
 
-static var _manifest_cache: Dictionary = {}
-
-
-static func _load_manifest() -> Dictionary:
-	if _manifest_cache.is_empty():
-		var f := FileAccess.open(MANIFEST_PATH, FileAccess.READ)
-		_manifest_cache = JSON.parse_string(f.get_as_text())
-	return _manifest_cache
+static var _manifest_cache: Dictionary = {}   # manifest path -> parsed Dictionary
 
 
-func build(gender: String) -> void:
-	_manifest = _load_manifest()
+static func _load_manifest(manifest_path: String) -> Dictionary:
+	if not _manifest_cache.has(manifest_path):
+		var f := FileAccess.open(manifest_path, FileAccess.READ)
+		_manifest_cache[manifest_path] = JSON.parse_string(f.get_as_text())
+	return _manifest_cache[manifest_path]
+
+
+## `manifest_path` defaults to the real mannequin kit's manifest; pass a
+## different one (e.g. a profile-view placeholder manifest) to build a
+## differently-posed/oriented rig with the same part topology.
+func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
+	_manifest = _load_manifest(manifest_path)
+	_asset_root = manifest_path.get_base_dir()
 	var scale_factor: float = 1.0 / float(_manifest["source_scale"])
 	var parts: Dictionary = _manifest["characters"][gender]["parts"]
 	var draw_order: Array = _manifest["characters"][gender]["draw_order"]
@@ -128,7 +120,12 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 	var has_parent: bool = part_name != ROOT_PART
 	var parent_name: String = PARENT.get(part_name, "")
 	var rest_joint: Array = p["rest_joint"]
-	var axis: String = BLEND_AXIS.get(part_name, "y")
+	# Which canvas axis the limb runs along at this joint -- whichever of
+	# the part's own width/height is larger (a limb capsule is elongated
+	# along its own length). Works for both the front-facing manifest
+	# (arms horizontal -> x) and a profile manifest (arms hang down -> y)
+	# with no per-pose-type hardcoding.
+	var axis: String = "x" if canvas_w > canvas_h else "y"
 	var radius: float = BLEND_RADIUS.get(part_name, 10.0)
 	var joint_axis_val: float = rest_joint[0] if axis == "x" else rest_joint[1]
 	var center_axis_val: float = (
@@ -139,7 +136,7 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 
 	var polygon := Polygon2D.new()
 	polygon.name = "mesh_%s" % part_name
-	polygon.texture = load("res://assets/_mesh_rig_poc/%s" % p["file"])
+	polygon.texture = load("%s/%s" % [_asset_root, p["file"]])
 	polygon.z_as_relative = false
 	polygon.z_index = draw_order.find(part_name)
 	add_child(polygon)
