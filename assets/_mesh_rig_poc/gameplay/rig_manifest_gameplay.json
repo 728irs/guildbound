@@ -1,0 +1,1153 @@
+{
+  "reference_canvas": [
+    240,
+    240
+  ],
+  "standing_height": 176,
+  "ground_anchor": [
+    120,
+    220
+  ],
+  "source_scale": 4,
+  "units": "source_rect and local_pivot in 4x pixels; rest_joint, rest_child, rest_top_left in 1x canvas coordinates",
+  "view": "three-quarter right-facing; R is near side, L is far side",
+  "draw_order": [
+    "upper_arm_L",
+    "lower_arm_L",
+    "hand_L",
+    "upper_leg_L",
+    "lower_leg_L",
+    "foot_L",
+    "pelvis",
+    "torso",
+    "upper_leg_R",
+    "lower_leg_R",
+    "foot_R",
+    "head",
+    "upper_arm_R",
+    "lower_arm_R",
+    "hand_R"
+  ],
+  "characters": {
+    "male": {
+      "parts": {
+        "upper_arm_L": {
+          "file": "male/male_upper_arm_L.png",
+          "source_rect": [
+            20,
+            20,
+            101,
+            146
+          ],
+          "local_pivot": [
+            45,
+            40
+          ],
+          "rest_joint": [
+            132,
+            119
+          ],
+          "rest_child": [
+            137,
+            139
+          ],
+          "rest_top_left": [
+            120.75,
+            109.0
+          ],
+          "original_crop_rect": [
+            1094,
+            283,
+            99,
+            118
+          ],
+          "source_transform_scale": 1.308704,
+          "source_transform_rotation_degrees": 12.111
+        },
+        "lower_arm_L": {
+          "file": "male/male_lower_arm_L.png",
+          "source_rect": [
+            145,
+            20,
+            84,
+            100
+          ],
+          "local_pivot": [
+            30,
+            26
+          ],
+          "rest_joint": [
+            137,
+            139
+          ],
+          "rest_child": [
+            144,
+            153
+          ],
+          "rest_top_left": [
+            129.5,
+            132.5
+          ],
+          "original_crop_rect": [
+            1119,
+            402,
+            88,
+            117
+          ],
+          "source_transform_scale": 0.915727,
+          "source_transform_rotation_degrees": -10.856
+        },
+        "hand_L": {
+          "file": "male/male_hand_L.png",
+          "source_rect": [
+            253,
+            20,
+            63,
+            64
+          ],
+          "local_pivot": [
+            31,
+            14
+          ],
+          "rest_joint": [
+            144,
+            153
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            136.25,
+            149.5
+          ],
+          "original_crop_rect": [
+            1126,
+            519,
+            109,
+            111
+          ],
+          "source_transform_scale": 0.612245,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "upper_leg_L": {
+          "file": "male/male_upper_leg_L.png",
+          "source_rect": [
+            340,
+            20,
+            112,
+            175
+          ],
+          "local_pivot": [
+            59,
+            42
+          ],
+          "rest_joint": [
+            129,
+            155
+          ],
+          "rest_child": [
+            132,
+            181
+          ],
+          "rest_top_left": [
+            114.25,
+            144.5
+          ],
+          "original_crop_rect": [
+            935,
+            638,
+            109,
+            164
+          ],
+          "source_transform_scale": 1.142429,
+          "source_transform_rotation_degrees": 2.458
+        },
+        "lower_leg_L": {
+          "file": "male/male_lower_leg_L.png",
+          "source_rect": [
+            476,
+            20,
+            109,
+            157
+          ],
+          "local_pivot": [
+            55,
+            30
+          ],
+          "rest_joint": [
+            132,
+            181
+          ],
+          "rest_child": [
+            132,
+            207
+          ],
+          "rest_top_left": [
+            118.25,
+            173.5
+          ],
+          "original_crop_rect": [
+            951,
+            796,
+            102,
+            137
+          ],
+          "source_transform_scale": 1.217603,
+          "source_transform_rotation_degrees": 2.07
+        },
+        "foot_L": {
+          "file": "male/male_foot_L.png",
+          "source_rect": [
+            609,
+            20,
+            97,
+            73
+          ],
+          "local_pivot": [
+            39,
+            19
+          ],
+          "rest_joint": [
+            132,
+            207
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            122.25,
+            202.25
+          ],
+          "original_crop_rect": [
+            941,
+            932,
+            146,
+            109
+          ],
+          "source_transform_scale": 0.679789,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "pelvis": {
+          "file": "male/male_pelvis.png",
+          "source_rect": [
+            730,
+            20,
+            132,
+            99
+          ],
+          "local_pivot": [
+            64,
+            23
+          ],
+          "rest_joint": [
+            120,
+            147
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            104.0,
+            141.25
+          ],
+          "original_crop_rect": [
+            812,
+            524,
+            157,
+            122
+          ],
+          "source_transform_scale": 0.907801,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "torso": {
+          "file": "male/male_torso.png",
+          "source_rect": [
+            886,
+            20,
+            143,
+            182
+          ],
+          "local_pivot": [
+            69,
+            159
+          ],
+          "rest_joint": [
+            120,
+            143
+          ],
+          "rest_child": [
+            121,
+            109
+          ],
+          "rest_top_left": [
+            102.75,
+            103.25
+          ],
+          "original_crop_rect": [
+            807,
+            329,
+            165,
+            200
+          ],
+          "source_transform_scale": 0.9316,
+          "source_transform_rotation_degrees": 0.878
+        },
+        "upper_leg_R": {
+          "file": "male/male_upper_leg_R.png",
+          "source_rect": [
+            1053,
+            20,
+            121,
+            180
+          ],
+          "local_pivot": [
+            65,
+            42
+          ],
+          "rest_joint": [
+            111,
+            155
+          ],
+          "rest_child": [
+            105,
+            181
+          ],
+          "rest_top_left": [
+            94.75,
+            144.5
+          ],
+          "original_crop_rect": [
+            738,
+            638,
+            114,
+            164
+          ],
+          "source_transform_scale": 1.162605,
+          "source_transform_rotation_degrees": 3.321
+        },
+        "lower_leg_R": {
+          "file": "male/male_lower_leg_R.png",
+          "source_rect": [
+            1198,
+            20,
+            114,
+            157
+          ],
+          "local_pivot": [
+            61,
+            29
+          ],
+          "rest_joint": [
+            105,
+            181
+          ],
+          "rest_child": [
+            101,
+            207
+          ],
+          "rest_top_left": [
+            89.75,
+            173.75
+          ],
+          "original_crop_rect": [
+            727,
+            796,
+            104,
+            137
+          ],
+          "source_transform_scale": 1.213082,
+          "source_transform_rotation_degrees": -1.498
+        },
+        "foot_R": {
+          "file": "male/male_foot_R.png",
+          "source_rect": [
+            1336,
+            20,
+            93,
+            73
+          ],
+          "local_pivot": [
+            40,
+            19
+          ],
+          "rest_joint": [
+            101,
+            207
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            91.0,
+            202.25
+          ],
+          "original_crop_rect": [
+            707,
+            932,
+            146,
+            109
+          ],
+          "source_transform_scale": 0.679789,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "head": {
+          "file": "male/male_head.png",
+          "source_rect": [
+            20,
+            226,
+            269,
+            279
+          ],
+          "local_pivot": [
+            137,
+            262
+          ],
+          "rest_joint": [
+            121,
+            109
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            86.75,
+            43.5
+          ],
+          "original_crop_rect": [
+            771,
+            82,
+            244,
+            245
+          ],
+          "source_transform_scale": 1.223399,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "upper_arm_R": {
+          "file": "male/male_upper_arm_R.png",
+          "source_rect": [
+            313,
+            226,
+            117,
+            150
+          ],
+          "local_pivot": [
+            72,
+            45
+          ],
+          "rest_joint": [
+            106,
+            119
+          ],
+          "rest_child": [
+            98,
+            138
+          ],
+          "rest_top_left": [
+            88.0,
+            107.75
+          ],
+          "original_crop_rect": [
+            648,
+            283,
+            101,
+            118
+          ],
+          "source_transform_scale": 1.368322,
+          "source_transform_rotation_degrees": -2.42
+        },
+        "lower_arm_R": {
+          "file": "male/male_lower_arm_R.png",
+          "source_rect": [
+            454,
+            226,
+            89,
+            106
+          ],
+          "local_pivot": [
+            55,
+            27
+          ],
+          "rest_joint": [
+            98,
+            138
+          ],
+          "rest_child": [
+            91,
+            153
+          ],
+          "rest_top_left": [
+            84.25,
+            131.25
+          ],
+          "original_crop_rect": [
+            627,
+            401,
+            94,
+            118
+          ],
+          "source_transform_scale": 0.972265,
+          "source_transform_rotation_degrees": 10.141
+        },
+        "hand_R": {
+          "file": "male/male_hand_R.png",
+          "source_rect": [
+            567,
+            226,
+            75,
+            76
+          ],
+          "local_pivot": [
+            36,
+            16
+          ],
+          "rest_joint": [
+            91,
+            153
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            82.0,
+            149.0
+          ],
+          "original_crop_rect": [
+            605,
+            521,
+            111,
+            108
+          ],
+          "source_transform_scale": 0.734694,
+          "source_transform_rotation_degrees": 0.0
+        }
+      },
+      "draw_order": [
+        "upper_arm_L",
+        "lower_arm_L",
+        "hand_L",
+        "upper_leg_L",
+        "lower_leg_L",
+        "foot_L",
+        "pelvis",
+        "torso",
+        "upper_leg_R",
+        "lower_leg_R",
+        "foot_R",
+        "head",
+        "upper_arm_R",
+        "lower_arm_R",
+        "hand_R"
+      ],
+      "rest_joints": {
+        "head": [
+          121,
+          109
+        ],
+        "torso": [
+          120,
+          143
+        ],
+        "pelvis": [
+          120,
+          147
+        ],
+        "shoulder_R": [
+          106,
+          119
+        ],
+        "elbow_R": [
+          98,
+          138
+        ],
+        "wrist_R": [
+          91,
+          153
+        ],
+        "shoulder_L": [
+          132,
+          119
+        ],
+        "elbow_L": [
+          137,
+          139
+        ],
+        "wrist_L": [
+          144,
+          153
+        ],
+        "hip_R": [
+          111,
+          155
+        ],
+        "knee_R": [
+          105,
+          181
+        ],
+        "ankle_R": [
+          101,
+          207
+        ],
+        "hip_L": [
+          129,
+          155
+        ],
+        "knee_L": [
+          132,
+          181
+        ],
+        "ankle_L": [
+          132,
+          207
+        ]
+      }
+    },
+    "female": {
+      "parts": {
+        "upper_arm_L": {
+          "file": "female/female_upper_arm_L.png",
+          "source_rect": [
+            20,
+            20,
+            70,
+            124
+          ],
+          "local_pivot": [
+            27,
+            21
+          ],
+          "rest_joint": [
+            132,
+            119
+          ],
+          "rest_child": [
+            137,
+            139
+          ],
+          "rest_top_left": [
+            125.25,
+            113.75
+          ],
+          "original_crop_rect": [
+            953,
+            476,
+            106,
+            152
+          ],
+          "source_transform_scale": 0.850811,
+          "source_transform_rotation_degrees": -33.24
+        },
+        "lower_arm_L": {
+          "file": "female/female_lower_arm_L.png",
+          "source_rect": [
+            114,
+            20,
+            71,
+            95
+          ],
+          "local_pivot": [
+            21,
+            20
+          ],
+          "rest_joint": [
+            137,
+            139
+          ],
+          "rest_child": [
+            144,
+            153
+          ],
+          "rest_top_left": [
+            131.75,
+            134.0
+          ],
+          "original_crop_rect": [
+            1126,
+            499,
+            80,
+            139
+          ],
+          "source_transform_scale": 0.736983,
+          "source_transform_rotation_degrees": -33.518
+        },
+        "hand_L": {
+          "file": "female/female_hand_L.png",
+          "source_rect": [
+            209,
+            20,
+            54,
+            64
+          ],
+          "local_pivot": [
+            31,
+            12
+          ],
+          "rest_joint": [
+            144,
+            153
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            136.25,
+            150.0
+          ],
+          "original_crop_rect": [
+            1274,
+            542,
+            91,
+            107
+          ],
+          "source_transform_scale": 0.666667,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "upper_leg_L": {
+          "file": "female/female_upper_leg_L.png",
+          "source_rect": [
+            287,
+            20,
+            73,
+            149
+          ],
+          "local_pivot": [
+            35,
+            23
+          ],
+          "rest_joint": [
+            129,
+            155
+          ],
+          "rest_child": [
+            132,
+            181
+          ],
+          "rest_top_left": [
+            120.25,
+            149.25
+          ],
+          "original_crop_rect": [
+            927,
+            732,
+            115,
+            224
+          ],
+          "source_transform_scale": 0.69148,
+          "source_transform_rotation_degrees": -9.697
+        },
+        "lower_leg_L": {
+          "file": "female/female_lower_leg_L.png",
+          "source_rect": [
+            384,
+            20,
+            82,
+            157
+          ],
+          "local_pivot": [
+            42,
+            27
+          ],
+          "rest_joint": [
+            132,
+            181
+          ],
+          "rest_child": [
+            132,
+            207
+          ],
+          "rest_top_left": [
+            121.5,
+            174.25
+          ],
+          "original_crop_rect": [
+            1090,
+            785,
+            103,
+            170
+          ],
+          "source_transform_scale": 0.960982,
+          "source_transform_rotation_degrees": -3.814
+        },
+        "foot_L": {
+          "file": "female/female_foot_L.png",
+          "source_rect": [
+            490,
+            20,
+            86,
+            72
+          ],
+          "local_pivot": [
+            29,
+            18
+          ],
+          "rest_joint": [
+            132,
+            207
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            124.75,
+            202.5
+          ],
+          "original_crop_rect": [
+            1244,
+            853,
+            128,
+            107
+          ],
+          "source_transform_scale": 0.726003,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "pelvis": {
+          "file": "female/female_pelvis.png",
+          "source_rect": [
+            600,
+            20,
+            132,
+            106
+          ],
+          "local_pivot": [
+            66,
+            19
+          ],
+          "rest_joint": [
+            120,
+            147
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            103.5,
+            142.25
+          ],
+          "original_crop_rect": [
+            1156,
+            205,
+            198,
+            158
+          ],
+          "source_transform_scale": 0.695652,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "torso": {
+          "file": "female/female_torso.png",
+          "source_rect": [
+            756,
+            20,
+            111,
+            170
+          ],
+          "local_pivot": [
+            53,
+            150
+          ],
+          "rest_joint": [
+            120,
+            143
+          ],
+          "rest_child": [
+            121,
+            109
+          ],
+          "rest_top_left": [
+            106.75,
+            105.5
+          ],
+          "original_crop_rect": [
+            876,
+            103,
+            183,
+            275
+          ],
+          "source_transform_scale": 0.629973,
+          "source_transform_rotation_degrees": 1.139
+        },
+        "upper_leg_R": {
+          "file": "female/female_upper_leg_R.png",
+          "source_rect": [
+            891,
+            20,
+            80,
+            152
+          ],
+          "local_pivot": [
+            49,
+            24
+          ],
+          "rest_joint": [
+            111,
+            155
+          ],
+          "rest_child": [
+            105,
+            181
+          ],
+          "rest_top_left": [
+            98.75,
+            149.0
+          ],
+          "original_crop_rect": [
+            421,
+            729,
+            115,
+            226
+          ],
+          "source_transform_scale": 0.70292,
+          "source_transform_rotation_degrees": 4.425
+        },
+        "lower_leg_R": {
+          "file": "female/female_lower_leg_R.png",
+          "source_rect": [
+            995,
+            20,
+            90,
+            159
+          ],
+          "local_pivot": [
+            48,
+            27
+          ],
+          "rest_joint": [
+            105,
+            181
+          ],
+          "rest_child": [
+            101,
+            207
+          ],
+          "rest_top_left": [
+            93.0,
+            174.25
+          ],
+          "original_crop_rect": [
+            579,
+            785,
+            100,
+            170
+          ],
+          "source_transform_scale": 0.972288,
+          "source_transform_rotation_degrees": 4.932
+        },
+        "foot_R": {
+          "file": "female/female_foot_R.png",
+          "source_rect": [
+            1109,
+            20,
+            87,
+            73
+          ],
+          "local_pivot": [
+            28,
+            19
+          ],
+          "rest_joint": [
+            101,
+            207
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            94.0,
+            202.25
+          ],
+          "original_crop_rect": [
+            731,
+            852,
+            126,
+            106
+          ],
+          "source_transform_scale": 0.725716,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "head": {
+          "file": "female/female_head.png",
+          "source_rect": [
+            20,
+            214,
+            269,
+            283
+          ],
+          "local_pivot": [
+            139,
+            262
+          ],
+          "rest_joint": [
+            121,
+            109
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            86.25,
+            43.5
+          ],
+          "original_crop_rect": [
+            449,
+            67,
+            302,
+            314
+          ],
+          "source_transform_scale": 0.929231,
+          "source_transform_rotation_degrees": 0.0
+        },
+        "upper_arm_R": {
+          "file": "female/female_upper_arm_R.png",
+          "source_rect": [
+            313,
+            214,
+            85,
+            118
+          ],
+          "local_pivot": [
+            58,
+            21
+          ],
+          "rest_joint": [
+            106,
+            119
+          ],
+          "rest_child": [
+            98,
+            138
+          ],
+          "rest_top_left": [
+            91.5,
+            113.75
+          ],
+          "original_crop_rect": [
+            432,
+            476,
+            104,
+            152
+          ],
+          "source_transform_scale": 0.850811,
+          "source_transform_rotation_degrees": 3.63
+        },
+        "lower_arm_R": {
+          "file": "female/female_lower_arm_R.png",
+          "source_rect": [
+            422,
+            214,
+            70,
+            101
+          ],
+          "local_pivot": [
+            47,
+            20
+          ],
+          "rest_joint": [
+            98,
+            138
+          ],
+          "rest_child": [
+            91,
+            153
+          ],
+          "rest_top_left": [
+            86.25,
+            133.0
+          ],
+          "original_crop_rect": [
+            611,
+            500,
+            79,
+            138
+          ],
+          "source_transform_scale": 0.772339,
+          "source_transform_rotation_degrees": 14.651
+        },
+        "hand_R": {
+          "file": "female/female_hand_R.png",
+          "source_rect": [
+            516,
+            214,
+            67,
+            76
+          ],
+          "local_pivot": [
+            24,
+            14
+          ],
+          "rest_joint": [
+            91,
+            153
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            85.0,
+            149.5
+          ],
+          "original_crop_rect": [
+            754,
+            541,
+            96,
+            107
+          ],
+          "source_transform_scale": 0.774194,
+          "source_transform_rotation_degrees": 0.0
+        }
+      },
+      "draw_order": [
+        "upper_arm_L",
+        "lower_arm_L",
+        "hand_L",
+        "upper_leg_L",
+        "lower_leg_L",
+        "foot_L",
+        "pelvis",
+        "torso",
+        "upper_leg_R",
+        "lower_leg_R",
+        "foot_R",
+        "head",
+        "upper_arm_R",
+        "lower_arm_R",
+        "hand_R"
+      ],
+      "rest_joints": {
+        "head": [
+          121,
+          109
+        ],
+        "torso": [
+          120,
+          143
+        ],
+        "pelvis": [
+          120,
+          147
+        ],
+        "shoulder_R": [
+          106,
+          119
+        ],
+        "elbow_R": [
+          98,
+          138
+        ],
+        "wrist_R": [
+          91,
+          153
+        ],
+        "shoulder_L": [
+          132,
+          119
+        ],
+        "elbow_L": [
+          137,
+          139
+        ],
+        "wrist_L": [
+          144,
+          153
+        ],
+        "hip_R": [
+          111,
+          155
+        ],
+        "knee_R": [
+          105,
+          181
+        ],
+        "ankle_R": [
+          101,
+          207
+        ],
+        "hip_L": [
+          129,
+          155
+        ],
+        "knee_L": [
+          132,
+          181
+        ],
+        "ankle_L": [
+          132,
+          207
+        ]
+      }
+    }
+  }
+}

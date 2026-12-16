@@ -54,12 +54,57 @@ const BLEND_RADIUS := {
 ## Target cell size (canvas px) for each part's mesh grid.
 const CELL_SIZE := 6.0
 
+## Parts to build 100% rigid to their own bone, with NO parent-blend band
+## at all (overrides BLEND_RADIUS). Set before calling build(). Intended
+## for head/hands/feet, where a soft blend toward the parent would distort
+## a silhouette that needs to stay crisp. Leaving this empty (the default)
+## reproduces the original all-parts-blend behavior unchanged, so existing
+## front-facing/placeholder-profile demos are unaffected.
+var rigid_parts: Array = []
+
 var skeleton: Skeleton2D
-var _bones: Dictionary = {}   # part name -> Bone2D
+var _bones: Dictionary = {}      # part name -> Bone2D
+var _polygons: Dictionary = {}   # part name -> Polygon2D
+var _base_z: Dictionary = {}     # part name -> float (draw_order index)
 var _manifest: Dictionary = {}
 var _asset_root: String = ""
 
 static var _manifest_cache: Dictionary = {}   # manifest path -> parsed Dictionary
+
+## Limb chains for dynamic draw-order purposes: whole chain moves together
+## in z when the chain's root (shoulder/hip) bone swings past a threshold,
+## simulating a limb crossing in front of / behind the torso. Sign of
+## "forward" is per-part (FORWARD_SIGN) since rest-pose bone orientation
+## differs between the near (R) and far (L) side rigs.
+const CHAINS := {
+	"arm_L": ["upper_arm_L", "lower_arm_L", "hand_L"],
+	"arm_R": ["upper_arm_R", "lower_arm_R", "hand_R"],
+	"leg_L": ["upper_leg_L", "lower_leg_L", "foot_L"],
+	"leg_R": ["upper_leg_R", "lower_leg_R", "foot_R"],
+}
+const CHAIN_ROOT := {
+	"arm_L": "upper_arm_L", "arm_R": "upper_arm_R",
+	"leg_L": "upper_leg_L", "leg_R": "upper_leg_R",
+}
+## Multiplies a chain root's rotation_degrees so that a positive result
+## always means "swung toward the front" regardless of which side of the
+## rig the part sits on. Calibrated empirically against the gameplay-view
+## manifest's rest pose (rendered single-joint-rotation test frames and
+## compared resulting hand/foot world position against rest): for every
+## joint on both the near (R) and far (L) side, NEGATIVE rotation_degrees
+## swings the limb toward +x (forward) and POSITIVE swings it toward -x
+## (backward) -- a direct consequence of all four limb roots hanging
+## nearly straight down/forward in this manifest's rest pose, so a small
+## rotation of any of them moves its tip the same way regardless of side.
+## Do not assume this generalizes to a different manifest's rest pose.
+const FORWARD_SIGN := {
+	"upper_arm_L": -1.0, "upper_arm_R": -1.0,
+	"upper_leg_L": -1.0, "upper_leg_R": -1.0,
+}
+const ARM_BACK_THRESHOLD := -35.0
+const ARM_FRONT_THRESHOLD := 35.0
+const LEG_FRONT_THRESHOLD := 20.0
+const LEG_BACK_THRESHOLD := -20.0
 
 
 static func _load_manifest(manifest_path: String) -> Dictionary:
@@ -105,6 +150,10 @@ func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
 	for part_name in BUILD_ORDER:
 		_build_part_mesh(part_name, parts[part_name], scale_factor, draw_order)
 
+	for hand_name in ["hand_L", "hand_R"]:
+		if parts.has(hand_name):
+			_add_weapon_attachment(hand_name, parts[hand_name], scale_factor)
+
 
 func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, draw_order: Array) -> void:
 	var source_rect: Array = p["source_rect"]
@@ -118,6 +167,7 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 	var rows: int = clampi(roundi(canvas_h / CELL_SIZE), 1, 14)
 
 	var has_parent: bool = part_name != ROOT_PART
+	var should_blend: bool = has_parent and not (part_name in rigid_parts)
 	var parent_name: String = PARENT.get(part_name, "")
 	var rest_joint: Array = p["rest_joint"]
 	# Which canvas axis the limb runs along at this joint -- whichever of
@@ -138,8 +188,11 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 	polygon.name = "mesh_%s" % part_name
 	polygon.texture = load("%s/%s" % [_asset_root, p["file"]])
 	polygon.z_as_relative = false
-	polygon.z_index = draw_order.find(part_name)
+	var base_z: float = float(draw_order.find(part_name))
+	polygon.z_index = roundi(base_z)
 	add_child(polygon)
+	_polygons[part_name] = polygon
+	_base_z[part_name] = base_z
 
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
@@ -155,7 +208,7 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 			points.append(Vector2(canvas_x, canvas_y))
 			uvs.append(Vector2(u * tex_w, v * tex_h))
 
-			if has_parent:
+			if should_blend:
 				var axis_val: float = canvas_x if axis == "x" else canvas_y
 				var d: float = (axis_val - joint_axis_val) * direction_sign
 				var own_w: float = clampf(0.5 + 0.5 * d / radius, 0.0, 1.0)
@@ -178,7 +231,7 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 	polygon.polygons = faces
 	polygon.skeleton = polygon.get_path_to(skeleton)
 
-	if has_parent:
+	if should_blend:
 		polygon.bones = [
 			polygon.get_path_to(_bones[part_name]), own_weights,
 			polygon.get_path_to(_bones[parent_name]), parent_weights,
@@ -188,6 +241,32 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 		all_ones.resize(points.size())
 		all_ones.fill(1.0)
 		polygon.bones = [polygon.get_path_to(_bones[part_name]), all_ones]
+
+
+## Places a small Node2D named "weapon_attach" on the given hand bone, at
+## the hand canvas rect's geometric center (a reasonable stand-in grip
+## point absent any dedicated manifest field). Purely additive -- it
+## renders nothing and does not affect mesh weighting.
+func _add_weapon_attachment(hand_name: String, p: Dictionary, scale_factor: float) -> void:
+	var source_rect: Array = p["source_rect"]
+	var rest_top_left: Array = p["rest_top_left"]
+	var rest_joint: Array = p["rest_joint"]
+	var canvas_w: float = source_rect[2] * scale_factor
+	var canvas_h: float = source_rect[3] * scale_factor
+	var center := Vector2(
+		rest_top_left[0] + canvas_w * 0.5,
+		rest_top_left[1] + canvas_h * 0.5
+	)
+	var marker := Node2D.new()
+	marker.name = "weapon_attach"
+	marker.position = center - Vector2(rest_joint[0], rest_joint[1])
+	_bones[hand_name].add_child(marker)
+
+
+## The weapon-attachment Node2D on "hand_L" or "hand_R". Use its global
+## transform to position/orient an equipped weapon sprite.
+func attachment_point(hand_name: String) -> Node2D:
+	return _bones[hand_name].get_node("weapon_attach")
 
 
 ## The Bone2D whose rotation_degrees poses that joint (and everything
@@ -205,3 +284,57 @@ func apply_pose(rotations: Dictionary) -> void:
 func reset_pose() -> void:
 	for part_name in _bones:
 		_bones[part_name].rotation_degrees = 0.0
+
+
+## Horizontal flip for left-facing gameplay: mirrors the whole rig (and
+## its weapon attachment points) about its own root. Standard Godot 2D
+## sprite-flip technique -- every child transform is affine, so Polygon2D
+## meshes, Bone2D rest poses and markers all mirror correctly together.
+func set_face_right(face_right: bool) -> void:
+	scale.x = absf(scale.x) * (1.0 if face_right else -1.0)
+
+
+## Re-evaluates z_index for the arm/leg chains based on each chain root's
+## current rotation, so a limb swinging far enough forward/back visually
+## crosses in front of or behind the torso/other limb instead of always
+## using the manifest's static draw_order. Call after posing (e.g. once
+## per _process, or after apply_pose) -- cheap enough to run every frame.
+## Opt-in: only affects rigs whose demo calls it, so old demos that never
+## call this keep the original static draw_order exactly.
+func update_dynamic_z_order() -> void:
+	if not _base_z.has("torso"):
+		return
+	var torso_z: float = _base_z["torso"]
+	var head_z: float = _base_z["head"]
+	var behind_torso_z: float = torso_z - 0.5
+	var front_of_near_leg_z: float = _base_z["foot_R"] + 0.5
+	var above_head_z: float = head_z + 0.5
+
+	for chain_name in ["arm_L", "arm_R"]:
+		var root_part: String = CHAIN_ROOT[chain_name]
+		var forward: float = _bones[root_part].rotation_degrees * FORWARD_SIGN[root_part]
+		var target_z: float = _base_z[root_part]
+		if forward < ARM_BACK_THRESHOLD:
+			target_z = behind_torso_z
+		elif forward > ARM_FRONT_THRESHOLD:
+			target_z = above_head_z
+		_set_chain_z(chain_name, target_z)
+
+	for chain_name in ["leg_L", "leg_R"]:
+		var root_part: String = CHAIN_ROOT[chain_name]
+		var forward: float = _bones[root_part].rotation_degrees * FORWARD_SIGN[root_part]
+		var target_z: float = _base_z[root_part]
+		if chain_name == "leg_L" and forward > LEG_FRONT_THRESHOLD:
+			target_z = front_of_near_leg_z
+		elif chain_name == "leg_R" and forward < LEG_BACK_THRESHOLD:
+			target_z = behind_torso_z
+		_set_chain_z(chain_name, target_z)
+
+
+func _set_chain_z(chain_name: String, z: float) -> void:
+	for i in range(CHAINS[chain_name].size()):
+		var part_name: String = CHAINS[chain_name][i]
+		# Preserve the chain's own internal draw order (e.g. hand above
+		# lower_arm above upper_arm) by offsetting from the shared target.
+		var offset: float = _base_z[part_name] - _base_z[CHAIN_ROOT[chain_name]]
+		_polygons[part_name].z_index = roundi(z + offset)
