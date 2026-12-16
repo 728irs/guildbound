@@ -1,114 +1,174 @@
 extends Node2D
-## Mesh-deformation rig test -- isolated experiment, NOT part of the real
-## game. Lives only on the claude/mesh-rig-poc branch.
+## Full-body mesh-deformation rig test -- isolated experiment, NOT part of
+## the real game. Lives only on the claude/mesh-rig-poc branch.
 ##
-## Tests Godot's NATIVE 2D mesh-skinning system (Skeleton2D + Bone2D +
-## a weight-painted Polygon2D) as an alternative to the rigid cutout-
-## sprite rig built in the mannequin-rig-poc branch. The idea: instead
-## of two separate rigid images (torso, pelvis) that only line up at one
-## rest angle, use ONE continuous piece of art and let the mesh itself
-## bend/stretch across the waist as the torso bone rotates -- no seam to
-## begin with, because there's no second piece to misalign.
+## Extends the single-joint waist test (torso/pelvis, see git history on
+## this branch) to the whole Calibrated_TPose mannequin kit (pulled from
+## claude/mannequin-rig-poc's assets/_mannequin_rig_poc/, including its
+## already seam-fixed male/female torso+pelvis art): every part gets its
+## own Bone2D and its own weighted Polygon2D mesh built from that part's
+## own texture, instead of one flattened composite image.
 ##
-## male_waist_composite.png is a single flattened PNG: the mannequin kit's
-## own (already seam-fixed) torso + pelvis pieces, pasted together at
-## their rest positions into one image. It is NOT hand-authored mesh art
-## -- this script builds a plain rectangular grid mesh over it and
-## assigns bone weights by a simple linear blend across the waist band.
-## That is a crude, scripted approximation of what a real weight-painted
-## mesh would look like; it's good enough to test whether the technique
-## itself (continuous mesh instead of rigid cutouts) solves the seam
-## problem, not meant to be production rigging.
+## Blend rule (generalizes the validated torso/pelvis result): a part's
+## mesh is 100% weighted to its own bone except in a band near its
+## PROXIMAL joint (where it attaches to its parent), where weight blends
+## linearly toward the parent's bone -- 0.5/0.5 exactly at the joint,
+## ramping to 100% own bone a few pixels into the part's own body. Each
+## part only blends toward its own parent; a parent's mesh is not pulled
+## by its children (mirrors how, in the waist test, pelvis stayed 100%
+## rigid while torso alone blended toward it).
 
-const TEXTURE_PATH := "res://assets/_mesh_rig_poc/male_waist_composite.png"
-const CANVAS_SIZE := Vector2(240, 240)
+const MANIFEST_PATH := "res://assets/_mesh_rig_poc/rig_manifest.json"
 
-## Manifest-derived rest joints (see mannequin-rig-poc's rig_manifest.json,
-## male section -- copied here as plain constants since this branch does
-## not carry that asset).
-const PELVIS_JOINT := Vector2(120, 151)
-const TORSO_JOINT := Vector2(120, 148)
+const PARENT := {
+	"torso": "pelvis",
+	"upper_leg_L": "pelvis", "upper_leg_R": "pelvis",
+	"lower_leg_L": "upper_leg_L", "lower_leg_R": "upper_leg_R",
+	"foot_L": "lower_leg_L", "foot_R": "lower_leg_R",
+	"upper_arm_L": "torso", "upper_arm_R": "torso",
+	"lower_arm_L": "upper_arm_L", "lower_arm_R": "upper_arm_R",
+	"hand_L": "lower_arm_L", "hand_R": "lower_arm_R",
+	"head": "torso",
+}
+const ROOT_PART := "pelvis"
 
-## Grid mesh bounding box in the composite's own 240x240 canvas space --
-## loose enough to cover the torso+pelvis silhouette with margin.
-const GRID_X0 := 88.0
-const GRID_X1 := 152.0
-const GRID_Y0 := 86.0
-const GRID_Y1 := 188.0
-const GRID_COLS := 10
-const GRID_ROWS := 16
+const BUILD_ORDER := [
+	"pelvis", "upper_leg_L", "upper_leg_R", "lower_leg_L", "lower_leg_R",
+	"foot_L", "foot_R", "torso", "upper_arm_L", "upper_arm_R",
+	"lower_arm_L", "lower_arm_R", "hand_L", "hand_R", "head",
+]
 
-## Weight blend band: torso_weight is 1.0 at/above BLEND_TOP, 0.0 at/below
-## BLEND_BOTTOM, linearly interpolated between. Centered roughly on the
-## pelvis/torso joint so the bend pivots naturally in the middle of the
-## soft zone, the way real 2D mesh skinning blends across a joint.
-const BLEND_TOP := 128.0
-const BLEND_BOTTOM := 162.0
+## "x" or "y": which canvas axis runs along the limb at this part's
+## proximal joint (arms are horizontal in the T-pose, everything else is
+## vertical). Used to pick the blend-band direction. Root part has none.
+const BLEND_AXIS := {
+	"torso": "y", "head": "y",
+	"upper_leg_L": "y", "upper_leg_R": "y",
+	"lower_leg_L": "y", "lower_leg_R": "y",
+	"foot_L": "y", "foot_R": "y",
+	"upper_arm_L": "x", "upper_arm_R": "x",
+	"lower_arm_L": "x", "lower_arm_R": "x",
+	"hand_L": "x", "hand_R": "x",
+}
+
+## Half-width (canvas px) of the blend band around each part's proximal
+## joint. Hand-picked from the overlap-cap sizes visible in the art;
+## approximate, same spirit as the waist test's BLEND_TOP/BLEND_BOTTOM.
+const BLEND_RADIUS := {
+	"torso": 17.0, "head": 8.0,
+	"upper_leg_L": 12.0, "upper_leg_R": 12.0,
+	"lower_leg_L": 9.0, "lower_leg_R": 9.0,
+	"foot_L": 7.0, "foot_R": 7.0,
+	"upper_arm_L": 10.0, "upper_arm_R": 10.0,
+	"lower_arm_L": 8.0, "lower_arm_R": 8.0,
+	"hand_L": 6.0, "hand_R": 6.0,
+}
+
+## Target cell size (canvas px) for each part's mesh grid.
+const CELL_SIZE := 6.0
 
 var skeleton: Skeleton2D
-var pelvis_bone: Bone2D
-var torso_bone: Bone2D
-var polygon: Polygon2D
+var _bones: Dictionary = {}   # part name -> Bone2D
+var _manifest: Dictionary = {}
+
+static var _manifest_cache: Dictionary = {}
 
 
-func _torso_weight_for_y(y: float) -> float:
-	if y <= BLEND_TOP:
-		return 1.0
-	if y >= BLEND_BOTTOM:
-		return 0.0
-	return 1.0 - (y - BLEND_TOP) / (BLEND_BOTTOM - BLEND_TOP)
+static func _load_manifest() -> Dictionary:
+	if _manifest_cache.is_empty():
+		var f := FileAccess.open(MANIFEST_PATH, FileAccess.READ)
+		_manifest_cache = JSON.parse_string(f.get_as_text())
+	return _manifest_cache
 
 
-func build() -> void:
+func build(gender: String) -> void:
+	_manifest = _load_manifest()
+	var scale_factor: float = 1.0 / float(_manifest["source_scale"])
+	var parts: Dictionary = _manifest["characters"][gender]["parts"]
+	var draw_order: Array = _manifest["characters"][gender]["draw_order"]
+
 	skeleton = Skeleton2D.new()
 	skeleton.name = "Skeleton2D"
 	add_child(skeleton)
 
-	pelvis_bone = Bone2D.new()
-	pelvis_bone.name = "pelvis_bone"
-	pelvis_bone.position = PELVIS_JOINT
-	skeleton.add_child(pelvis_bone)
+	for part_name in BUILD_ORDER:
+		var p: Dictionary = parts[part_name]
+		var rest_joint: Array = p["rest_joint"]
+		var bone := Bone2D.new()
+		bone.name = "%s_bone" % part_name
+		if part_name == ROOT_PART:
+			skeleton.add_child(bone)
+			bone.position = Vector2(rest_joint[0], rest_joint[1])
+		else:
+			var parent_name: String = PARENT[part_name]
+			var parent_rest_joint: Array = parts[parent_name]["rest_joint"]
+			_bones[parent_name].add_child(bone)
+			bone.position = Vector2(
+				rest_joint[0] - parent_rest_joint[0],
+				rest_joint[1] - parent_rest_joint[1]
+			)
+		bone.rest = bone.transform
+		_bones[part_name] = bone
 
-	torso_bone = Bone2D.new()
-	torso_bone.name = "torso_bone"
-	torso_bone.position = TORSO_JOINT - PELVIS_JOINT
-	pelvis_bone.add_child(torso_bone)
+	for part_name in BUILD_ORDER:
+		_build_part_mesh(part_name, parts[part_name], scale_factor, draw_order)
 
-	# Capture each bone's current transform as its bind/rest pose BEFORE
-	# any posing rotation is applied -- Polygon2D deforms relative to this.
-	pelvis_bone.rest = pelvis_bone.transform
-	torso_bone.rest = torso_bone.transform
 
-	polygon = Polygon2D.new()
-	polygon.name = "mesh"
-	polygon.texture = load(TEXTURE_PATH)
+func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, draw_order: Array) -> void:
+	var source_rect: Array = p["source_rect"]
+	var rest_top_left: Array = p["rest_top_left"]
+	var tex_w: float = source_rect[2]
+	var tex_h: float = source_rect[3]
+	var canvas_w: float = tex_w * scale_factor
+	var canvas_h: float = tex_h * scale_factor
+
+	var cols: int = clampi(roundi(canvas_w / CELL_SIZE), 1, 14)
+	var rows: int = clampi(roundi(canvas_h / CELL_SIZE), 1, 14)
+
+	var has_parent: bool = part_name != ROOT_PART
+	var parent_name: String = PARENT.get(part_name, "")
+	var rest_joint: Array = p["rest_joint"]
+	var axis: String = BLEND_AXIS.get(part_name, "y")
+	var radius: float = BLEND_RADIUS.get(part_name, 10.0)
+	var joint_axis_val: float = rest_joint[0] if axis == "x" else rest_joint[1]
+	var center_axis_val: float = (
+		(rest_top_left[0] + canvas_w * 0.5) if axis == "x"
+		else (rest_top_left[1] + canvas_h * 0.5)
+	)
+	var direction_sign: float = 1.0 if center_axis_val >= joint_axis_val else -1.0
+
+	var polygon := Polygon2D.new()
+	polygon.name = "mesh_%s" % part_name
+	polygon.texture = load("res://assets/_mesh_rig_poc/%s" % p["file"])
+	polygon.z_as_relative = false
+	polygon.z_index = draw_order.find(part_name)
 	add_child(polygon)
 
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
-	var pelvis_weights := PackedFloat32Array()
-	var torso_weights := PackedFloat32Array()
+	var own_weights := PackedFloat32Array()
+	var parent_weights := PackedFloat32Array()
 
-	for row in range(GRID_ROWS + 1):
-		var y: float = lerp(GRID_Y0, GRID_Y1, float(row) / GRID_ROWS)
-		for col in range(GRID_COLS + 1):
-			var x: float = lerp(GRID_X0, GRID_X1, float(col) / GRID_COLS)
-			points.append(Vector2(x, y))
-			uvs.append(Vector2(x, y))  # texture is the same 240x240 canvas
-			var tw := _torso_weight_for_y(y)
-			torso_weights.append(tw)
-			pelvis_weights.append(1.0 - tw)
+	for row in range(rows + 1):
+		var v: float = float(row) / rows
+		var canvas_y: float = lerp(rest_top_left[1], rest_top_left[1] + canvas_h, v)
+		for col in range(cols + 1):
+			var u: float = float(col) / cols
+			var canvas_x: float = lerp(rest_top_left[0], rest_top_left[0] + canvas_w, u)
+			points.append(Vector2(canvas_x, canvas_y))
+			uvs.append(Vector2(u * tex_w, v * tex_h))
 
-	# Two triangles per grid cell. Polygon2D's "polygons" override expects
-	# ONE separate PackedInt32Array per face (NOT one flat concatenated
-	# array) -- passing a single 960-length array as "one polygon" makes
-	# Godot try to interpret it as a single (degenerate, invisible)
-	# 960-sided loop instead of 320 triangles. Confirmed via an isolated
-	# throwaway test scene before fixing this.
+			if has_parent:
+				var axis_val: float = canvas_x if axis == "x" else canvas_y
+				var d: float = (axis_val - joint_axis_val) * direction_sign
+				var own_w: float = clampf(0.5 + 0.5 * d / radius, 0.0, 1.0)
+				own_weights.append(own_w)
+				parent_weights.append(1.0 - own_w)
+
 	var faces: Array = []
-	var stride := GRID_COLS + 1
-	for row in range(GRID_ROWS):
-		for col in range(GRID_COLS):
+	var stride := cols + 1
+	for row in range(rows):
+		for col in range(cols):
 			var i0 := row * stride + col
 			var i1 := i0 + 1
 			var i2 := i0 + stride
@@ -120,16 +180,31 @@ func build() -> void:
 	polygon.uv = uvs
 	polygon.polygons = faces
 	polygon.skeleton = polygon.get_path_to(skeleton)
-	# Polygon2D.bones is a FLAT array alternating [path, weights, path,
-	# weights, ...] -- NOT an Array of {"path":..., "weights":...}
-	# Dictionaries. Confirmed via an isolated test: the Dictionary form
-	# silently produces zero bones and an "p_bones.size() & 1" engine
-	# error (it expects an even-length flat array).
-	polygon.bones = [
-		polygon.get_path_to(pelvis_bone), pelvis_weights,
-		polygon.get_path_to(torso_bone), torso_weights,
-	]
+
+	if has_parent:
+		polygon.bones = [
+			polygon.get_path_to(_bones[part_name]), own_weights,
+			polygon.get_path_to(_bones[parent_name]), parent_weights,
+		]
+	else:
+		var all_ones := PackedFloat32Array()
+		all_ones.resize(points.size())
+		all_ones.fill(1.0)
+		polygon.bones = [polygon.get_path_to(_bones[part_name]), all_ones]
 
 
-func set_torso_bend(degrees: float) -> void:
-	torso_bone.rotation_degrees = degrees
+## The Bone2D whose rotation_degrees poses that joint (and everything
+## distal to it). Valid names: pelvis, torso, head, upper_arm_L/R,
+## lower_arm_L/R, hand_L/R, upper_leg_L/R, lower_leg_L/R, foot_L/R.
+func bone(name: String) -> Bone2D:
+	return _bones[name]
+
+
+func apply_pose(rotations: Dictionary) -> void:
+	for part_name in rotations:
+		_bones[part_name].rotation_degrees = rotations[part_name]
+
+
+func reset_pose() -> void:
+	for part_name in _bones:
+		_bones[part_name].rotation_degrees = 0.0
