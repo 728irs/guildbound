@@ -322,9 +322,22 @@ func update_dynamic_z_order() -> void:
 		var root_part: String = CHAIN_ROOT[chain_name]
 		var forward: float = _bones[root_part].rotation_degrees * FORWARD_SIGN[root_part]
 		var target_z: float = _base_z[root_part]
-		if forward < ARM_BACK_THRESHOLD:
+		# Only take the override if it's actually a move in that direction
+		# relative to THIS chain's own resting z -- not just a check against
+		# an absolute target. behind_torso_z/above_head_z are fixed points
+		# chosen for the near arm (upper_arm_R, whose resting z sits well in
+		# FRONT of the torso, so dipping to behind_torso_z is a real
+		# backward move); the far arm (upper_arm_L) already rests well
+		# BEHIND the torso, so "swing far enough back -> behind_torso_z"
+		# would actually pull it forward relative to its own resting
+		# position, popping it in front of the far leg/pelvis for no
+		# reason. Guarding on direction fixes that while leaving the far
+		# arm's legitimate "swings far enough forward -> above_head_z"
+		# crossing (the two-handed slash's reach-across-the-body case)
+		# untouched, since that genuinely is a forward move for it.
+		if forward < ARM_BACK_THRESHOLD and behind_torso_z < target_z:
 			target_z = behind_torso_z
-		elif forward > ARM_FRONT_THRESHOLD:
+		elif forward > ARM_FRONT_THRESHOLD and above_head_z > target_z:
 			target_z = above_head_z
 		_set_chain_z(chain_name, target_z)
 
