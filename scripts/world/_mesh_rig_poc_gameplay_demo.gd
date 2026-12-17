@@ -26,6 +26,10 @@ const RIGID_PARTS := ["head", "hand_L", "hand_R", "foot_L", "foot_R"]
 ## Defaults reproduce the original mannequin-only behavior exactly.
 @export var skin_manifest_path: String = MANIFEST
 @export var skin_extra_rigid_parts: PackedStringArray = []
+## Set true for a skin whose manifest only defines "male" (e.g. a
+## male-only art test) -- skips spawning/animating the female rig instead
+## of crashing on a missing characters.female entry.
+@export var skip_female: bool = false
 
 const ANIM_NAMES := [
 	"idle", "walk", "run", "jump", "slide",
@@ -51,10 +55,11 @@ var _hud: Label
 
 func _ready() -> void:
 	var ground_anchor := Vector2(120, 220)
-	_male = _spawn_rig("male", Vector2(-90, 0) - ground_anchor)
-	_female = _spawn_rig("female", Vector2(90, 0) - ground_anchor)
+	_male = _spawn_rig("male", Vector2(0 if skip_female else -90, 0) - ground_anchor)
 	_male_player = _build_player(_male)
-	_female_player = _build_player(_female)
+	if not skip_female:
+		_female = _spawn_rig("female", Vector2(90, 0) - ground_anchor)
+		_female_player = _build_player(_female)
 
 	_camera = Camera2D.new()
 	_camera.position = Vector2(0, -90)
@@ -296,7 +301,8 @@ func _build_slash_two_handed(rig_root: Node2D, rig: Node2D) -> Animation:
 
 func _play(anim_name: String) -> void:
 	_male_player.play(anim_name)
-	_female_player.play(anim_name)
+	if _female_player:
+		_female_player.play(anim_name)
 	if _hud:
 		_hud.text = (
 			"Gameplay mesh rig POC -- anim: %s  (1-8 select, SPACE pause, F flip)"
@@ -325,7 +331,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif key == KEY_SPACE:
 			_paused = not _paused
 			_male_player.playback_speed = 0.0 if _paused else 1.0
-			_female_player.playback_speed = 0.0 if _paused else 1.0
+			if _female_player:
+				_female_player.playback_speed = 0.0 if _paused else 1.0
 		elif key == KEY_F:
 			_face_right = not _face_right
 			for rig in _rigs:

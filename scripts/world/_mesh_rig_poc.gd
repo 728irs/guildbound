@@ -38,6 +38,33 @@ const BUILD_ORDER := [
 	"lower_arm_L", "lower_arm_R", "hand_L", "hand_R", "head",
 ]
 
+## Maps each of the 15 canonical skeleton bones to its joint-label name in
+## the manifest's top-level "rest_joints" dict (shared, identically-valued,
+## across every skin manifest seen so far -- verified against both the
+## segmented gameplay/Ren manifests and the continuous-mesh manifest).
+## Lets build() construct the skeleton purely from rest_joints, independent
+## of whichever subset of parts a given skin's "parts" dict happens to
+## texture -- a continuous-mesh skin that only ships one "leg_R" texture
+## (no separate "upper_leg_R"/"lower_leg_R" parts) still gets both bones.
+const BONE_JOINT := {
+	"pelvis": "pelvis", "torso": "torso", "head": "head",
+	"upper_arm_L": "shoulder_L", "lower_arm_L": "elbow_L", "hand_L": "wrist_L",
+	"upper_arm_R": "shoulder_R", "lower_arm_R": "elbow_R", "hand_R": "wrist_R",
+	"upper_leg_L": "hip_L", "lower_leg_L": "knee_L", "foot_L": "ankle_L",
+	"upper_leg_R": "hip_R", "lower_leg_R": "knee_R", "foot_R": "ankle_R",
+}
+## Inverse of BONE_JOINT -- which existing skeleton bone a manifest joint
+## label refers to. Used to resolve a continuous-mesh part's own "bones"
+## list (joint labels, per the illustrative naming the art was calibrated
+## against) to the real Bone2D nodes to skin its mesh to.
+const JOINT_BONE := {
+	"pelvis": "pelvis", "torso": "torso", "head": "head",
+	"shoulder_L": "upper_arm_L", "elbow_L": "lower_arm_L", "wrist_L": "hand_L",
+	"shoulder_R": "upper_arm_R", "elbow_R": "lower_arm_R", "wrist_R": "hand_R",
+	"hip_L": "upper_leg_L", "knee_L": "lower_leg_L", "ankle_L": "foot_L",
+	"hip_R": "upper_leg_R", "knee_R": "lower_leg_R", "ankle_R": "foot_R",
+}
+
 ## Half-width (canvas px) of the blend band around each part's proximal
 ## joint. Hand-picked from the overlap-cap sizes visible in the art;
 ## approximate, same spirit as the waist test's BLEND_TOP/BLEND_BOTTOM.
@@ -49,6 +76,13 @@ const BLEND_RADIUS := {
 	"upper_arm_L": 10.0, "upper_arm_R": 10.0,
 	"lower_arm_L": 8.0, "lower_arm_R": 8.0,
 	"hand_L": 6.0, "hand_R": 6.0,
+	# Continuous multi-bone parts (single mesh spanning two real skeleton
+	# bones -- see _assign_continuous_bones): half-width of the blend band
+	# around the embedded elbow/knee/waist point. Starting guesses based on
+	# each texture's own size; tune visually against elbow/knee deformation.
+	"arm_L": 10.0, "arm_R": 10.0,
+	"leg_L": 13.0, "leg_R": 13.0,
+	"body": 16.0,
 }
 
 ## Target cell size (canvas px) for each part's mesh grid.
@@ -129,35 +163,44 @@ func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
 	_manifest = _load_manifest(manifest_path)
 	_asset_root = manifest_path.get_base_dir()
 	var scale_factor: float = 1.0 / float(_manifest["source_scale"])
-	var parts: Dictionary = _manifest["characters"][gender]["parts"]
-	var draw_order: Array = _manifest["characters"][gender]["draw_order"]
+	var char_data: Dictionary = _manifest["characters"][gender]
+	var parts: Dictionary = char_data["parts"]
+	var draw_order: Array = char_data["draw_order"]
+	var rest_joints: Dictionary = char_data["rest_joints"]
 
 	skeleton = Skeleton2D.new()
 	skeleton.name = "Skeleton2D"
 	add_child(skeleton)
 
-	# A skin's manifest may define parts beyond the base 15-node topology
-	# (e.g. hair), each carrying its own "parent" field naming which
-	# already-known part it attaches to. Append them after BUILD_ORDER in
-	# manifest-dictionary order -- their declared parent must already be
-	# in BUILD_ORDER (true for head-attached hair), since this list is
-	# built top-to-bottom with no dependency sorting.
+	# The skeleton's bone hierarchy is always the full canonical 15-joint
+	# topology, built from rest_joints -- independent of which parts a
+	# skin's own manifest happens to provide textures for. A continuous
+	# mesh skin (one "leg_R" texture spanning hip-to-ankle, no separate
+	# "upper_leg_R"/"lower_leg_R" parts) still poses through both bones;
+	# see _assign_continuous_bones.
 	var build_order: Array = BUILD_ORDER.duplicate()
+	# Old-style skins may define extra named parts beyond the base topology
+	# (e.g. hair), each carrying its own "parent" field naming which
+	# already-known part it attaches to -- append them after BUILD_ORDER in
+	# manifest-dictionary order, same as before. A part using the new
+	# "bones" (multi-bone skin weight) schema never needs an extra bone of
+	# its own, since its mesh is woven directly onto the bones above.
 	for part_name in parts:
-		if not (part_name in build_order):
+		if not (part_name in build_order) and not parts[part_name].has("bones"):
 			build_order.append(part_name)
 
 	for part_name in build_order:
-		var p: Dictionary = parts[part_name]
-		var rest_joint: Array = p["rest_joint"]
+		var rest_joint: Array = _rest_joint_of(part_name, parts, rest_joints)
 		var bone := Bone2D.new()
 		bone.name = "%s_bone" % part_name
 		if part_name == ROOT_PART:
 			skeleton.add_child(bone)
 			bone.position = Vector2(rest_joint[0], rest_joint[1])
 		else:
-			var parent_name: String = p.get("parent", PARENT.get(part_name, ROOT_PART))
-			var parent_rest_joint: Array = parts[parent_name]["rest_joint"]
+			var parent_name: String = PARENT.get(part_name, ROOT_PART)
+			if parts.has(part_name):
+				parent_name = parts[part_name].get("parent", parent_name)
+			var parent_rest_joint: Array = _rest_joint_of(parent_name, parts, rest_joints)
 			_bones[parent_name].add_child(bone)
 			bone.position = Vector2(
 				rest_joint[0] - parent_rest_joint[0],
@@ -166,12 +209,24 @@ func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
 		bone.rest = bone.transform
 		_bones[part_name] = bone
 
-	for part_name in build_order:
+	for part_name in parts:
 		_build_part_mesh(part_name, parts[part_name], scale_factor, draw_order)
 
 	for hand_name in ["hand_L", "hand_R"]:
 		if parts.has(hand_name):
 			_add_weapon_attachment(hand_name, parts[hand_name], scale_factor)
+
+
+## The canvas-space rest position of a bone/part's proximal joint, however
+## the active manifest happens to supply it: via the shared top-level
+## rest_joints dict for any of the 15 canonical bones (used regardless of
+## whether the skin's own "parts" dict textures that bone directly), or via
+## the part's own "rest_joint" field for an old-style extra part (e.g. hair)
+## that isn't one of the 15.
+func _rest_joint_of(part_name: String, parts: Dictionary, rest_joints: Dictionary) -> Array:
+	if BONE_JOINT.has(part_name):
+		return rest_joints[BONE_JOINT[part_name]]
+	return parts[part_name]["rest_joint"]
 
 
 func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, draw_order: Array) -> void:
@@ -185,24 +240,6 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 	var cols: int = clampi(roundi(canvas_w / CELL_SIZE), 1, 14)
 	var rows: int = clampi(roundi(canvas_h / CELL_SIZE), 1, 14)
 
-	var has_parent: bool = part_name != ROOT_PART
-	var should_blend: bool = has_parent and not (part_name in rigid_parts)
-	var parent_name: String = p.get("parent", PARENT.get(part_name, ""))
-	var rest_joint: Array = p["rest_joint"]
-	# Which canvas axis the limb runs along at this joint -- whichever of
-	# the part's own width/height is larger (a limb capsule is elongated
-	# along its own length). Works for both the front-facing manifest
-	# (arms horizontal -> x) and a profile manifest (arms hang down -> y)
-	# with no per-pose-type hardcoding.
-	var axis: String = "x" if canvas_w > canvas_h else "y"
-	var radius: float = BLEND_RADIUS.get(part_name, 10.0)
-	var joint_axis_val: float = rest_joint[0] if axis == "x" else rest_joint[1]
-	var center_axis_val: float = (
-		(rest_top_left[0] + canvas_w * 0.5) if axis == "x"
-		else (rest_top_left[1] + canvas_h * 0.5)
-	)
-	var direction_sign: float = 1.0 if center_axis_val >= joint_axis_val else -1.0
-
 	var polygon := Polygon2D.new()
 	polygon.name = "mesh_%s" % part_name
 	polygon.texture = load("%s/%s" % [_asset_root, p["file"]])
@@ -215,9 +252,6 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 
 	var points := PackedVector2Array()
 	var uvs := PackedVector2Array()
-	var own_weights := PackedFloat32Array()
-	var parent_weights := PackedFloat32Array()
-
 	for row in range(rows + 1):
 		var v: float = float(row) / rows
 		var canvas_y: float = lerp(rest_top_left[1], rest_top_left[1] + canvas_h, v)
@@ -226,13 +260,6 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 			var canvas_x: float = lerp(rest_top_left[0], rest_top_left[0] + canvas_w, u)
 			points.append(Vector2(canvas_x, canvas_y))
 			uvs.append(Vector2(u * tex_w, v * tex_h))
-
-			if should_blend:
-				var axis_val: float = canvas_x if axis == "x" else canvas_y
-				var d: float = (axis_val - joint_axis_val) * direction_sign
-				var own_w: float = clampf(0.5 + 0.5 * d / radius, 0.0, 1.0)
-				own_weights.append(own_w)
-				parent_weights.append(1.0 - own_w)
 
 	var faces: Array = []
 	var stride := cols + 1
@@ -250,16 +277,128 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 	polygon.polygons = faces
 	polygon.skeleton = polygon.get_path_to(skeleton)
 
-	if should_blend:
-		polygon.bones = [
-			polygon.get_path_to(_bones[part_name]), own_weights,
-			polygon.get_path_to(_bones[parent_name]), parent_weights,
-		]
+	if p.has("bones"):
+		_assign_continuous_bones(polygon, part_name, p, points, rest_top_left, scale_factor)
 	else:
+		_assign_legacy_bones(polygon, part_name, p, points, rest_top_left, canvas_w, canvas_h)
+
+
+## Original single-bone-or-blend-toward-parent weighting, unchanged in
+## substance from the pre-skinning-generalization version -- each part is
+## its own Bone2D, 100% weighted to it except in a band near its proximal
+## joint where weight blends toward the parent's bone.
+func _assign_legacy_bones(
+	polygon: Polygon2D, part_name: String, p: Dictionary,
+	points: PackedVector2Array, rest_top_left: Array, canvas_w: float, canvas_h: float
+) -> void:
+	var has_parent: bool = part_name != ROOT_PART
+	var should_blend: bool = has_parent and not (part_name in rigid_parts)
+
+	if not should_blend:
 		var all_ones := PackedFloat32Array()
 		all_ones.resize(points.size())
 		all_ones.fill(1.0)
 		polygon.bones = [polygon.get_path_to(_bones[part_name]), all_ones]
+		return
+
+	var parent_name: String = p.get("parent", PARENT.get(part_name, ""))
+	var rest_joint: Array = p["rest_joint"]
+	# Which canvas axis the limb runs along at this joint -- whichever of
+	# the part's own width/height is larger (a limb capsule is elongated
+	# along its own length). Works for both the front-facing manifest
+	# (arms horizontal -> x) and a profile manifest (arms hang down -> y)
+	# with no per-pose-type hardcoding.
+	var axis: String = "x" if canvas_w > canvas_h else "y"
+	var radius: float = BLEND_RADIUS.get(part_name, 10.0)
+	var joint_axis_val: float = rest_joint[0] if axis == "x" else rest_joint[1]
+	var center_axis_val: float = (
+		(rest_top_left[0] + canvas_w * 0.5) if axis == "x"
+		else (rest_top_left[1] + canvas_h * 0.5)
+	)
+	var direction_sign: float = 1.0 if center_axis_val >= joint_axis_val else -1.0
+
+	var own_weights := PackedFloat32Array()
+	var parent_weights := PackedFloat32Array()
+	for pt in points:
+		var axis_val: float = pt.x if axis == "x" else pt.y
+		var d: float = (axis_val - joint_axis_val) * direction_sign
+		var own_w: float = clampf(0.5 + 0.5 * d / radius, 0.0, 1.0)
+		own_weights.append(own_w)
+		parent_weights.append(1.0 - own_w)
+
+	polygon.bones = [
+		polygon.get_path_to(_bones[part_name]), own_weights,
+		polygon.get_path_to(_bones[parent_name]), parent_weights,
+	]
+
+
+## New schema: a part declares the joint labels it was illustrated/
+## calibrated against via "bones" (+ their positions in the part's own
+## native-pixel space via "bone_points_local_4x"), instead of owning a
+## bone itself. A single label means a rigid part (e.g. a hand bound 100%
+## to the existing wrist bone); more than one means a single continuous
+## mesh skinned across the first two real skeleton bones those labels
+## resolve to (e.g. a one-piece leg texture skinned across
+## upper_leg_R/lower_leg_R), blended in a band around the embedded
+## bend point -- same weighting math as _assign_legacy_bones, generalized
+## from "own bone vs. parent bone" to "proximal bone vs. distal bone",
+## with the blend center taken from the art's own elbow/knee/waist point
+## instead of inferred from the part's silhouette. Any further labels
+## (e.g. "wrist_R" on an arm, or the shoulder/hip/head anchors on "body")
+## are reference-only -- they mark where a rigid child part or a sibling
+## limb's mesh should overlap, not an additional skin-weight target.
+func _assign_continuous_bones(
+	polygon: Polygon2D, part_name: String, p: Dictionary,
+	points: PackedVector2Array, rest_top_left: Array, scale_factor: float
+) -> void:
+	var bones_list: Array = p["bones"]
+
+	if bones_list.size() == 1:
+		var bone_name: String = JOINT_BONE[bones_list[0]]
+		var all_ones := PackedFloat32Array()
+		all_ones.resize(points.size())
+		all_ones.fill(1.0)
+		polygon.bones = [polygon.get_path_to(_bones[bone_name]), all_ones]
+		return
+
+	var bone_points: Dictionary = p["bone_points_local_4x"]
+	var proximal_joint: String = bones_list[0]
+	var distal_joint: String = bones_list[1]
+	var proximal_bone: String = JOINT_BONE[proximal_joint]
+	var distal_bone: String = JOINT_BONE[distal_joint]
+
+	var proximal_canvas: Vector2 = _local_to_canvas(bone_points[proximal_joint], rest_top_left, scale_factor)
+	var distal_canvas: Vector2 = _local_to_canvas(bone_points[distal_joint], rest_top_left, scale_factor)
+	var delta: Vector2 = distal_canvas - proximal_canvas
+	var axis: String = "x" if absf(delta.x) > absf(delta.y) else "y"
+	var joint_axis_val: float = distal_canvas.x if axis == "x" else distal_canvas.y
+	var proximal_axis_val: float = proximal_canvas.x if axis == "x" else proximal_canvas.y
+	var direction_sign: float = 1.0 if proximal_axis_val >= joint_axis_val else -1.0
+	var radius: float = BLEND_RADIUS.get(part_name, 14.0)
+
+	var proximal_weights := PackedFloat32Array()
+	var distal_weights := PackedFloat32Array()
+	for pt in points:
+		var axis_val: float = pt.x if axis == "x" else pt.y
+		var d: float = (axis_val - joint_axis_val) * direction_sign
+		var proximal_w: float = clampf(0.5 + 0.5 * d / radius, 0.0, 1.0)
+		proximal_weights.append(proximal_w)
+		distal_weights.append(1.0 - proximal_w)
+
+	polygon.bones = [
+		polygon.get_path_to(_bones[proximal_bone]), proximal_weights,
+		polygon.get_path_to(_bones[distal_bone]), distal_weights,
+	]
+
+
+## Maps a point in a part's own native (4x source) pixel space -- as given
+## by local_pivot/bone_points_local_4x -- into this part's canvas-space
+## position, the same convention the mesh grid itself is built with.
+func _local_to_canvas(local_point: Array, rest_top_left: Array, scale_factor: float) -> Vector2:
+	return Vector2(
+		rest_top_left[0] + local_point[0] * scale_factor,
+		rest_top_left[1] + local_point[1] * scale_factor,
+	)
 
 
 ## Places a small Node2D named "weapon_attach" on the given hand bone, at

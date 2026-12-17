@@ -1,0 +1,611 @@
+{
+  "reference_canvas": [
+    240,
+    240
+  ],
+  "standing_height": 176,
+  "ground_anchor": [
+    120,
+    220
+  ],
+  "source_scale": 4,
+  "units": "source_rect and local_pivot in 4x pixels; rest_joint, rest_child, rest_top_left in 1x canvas coordinates",
+  "view": "three-quarter right-facing; R is near side, L is far side",
+  "draw_order": [
+    "hair_back",
+    "arm_L",
+    "hand_L",
+    "leg_L",
+    "foot_L",
+    "leg_R",
+    "foot_R",
+    "body",
+    "head",
+    "hair_front",
+    "arm_R",
+    "hand_R"
+  ],
+  "characters": {
+    "male": {
+      "parts": {
+        "head": {
+          "file": "male/male_head.png",
+          "source_rect": [
+            16,
+            316,
+            200,
+            204
+          ],
+          "local_pivot": [
+            84,
+            196
+          ],
+          "rest_joint": [
+            121,
+            109
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            100.0,
+            60.0
+          ],
+          "bones": [
+            "head"
+          ],
+          "bone_points_local_4x": {
+            "head": [
+              84,
+              196
+            ]
+          },
+          "original_crop_rect": null
+        },
+        "hair_back": {
+          "file": "male/male_hair_back.png",
+          "source_rect": [
+            16,
+            16,
+            312,
+            280
+          ],
+          "local_pivot": [
+            180,
+            264
+          ],
+          "rest_joint": [
+            121,
+            109
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            76.0,
+            43.0
+          ],
+          "bones": [
+            "head"
+          ],
+          "bone_points_local_4x": {
+            "head": [
+              180,
+              264
+            ]
+          },
+          "original_crop_rect": null
+        },
+        "hair_front": {
+          "file": "male/male_hair_front.png",
+          "source_rect": [
+            232,
+            316,
+            308,
+            204
+          ],
+          "local_pivot": [
+            156,
+            256
+          ],
+          "rest_joint": [
+            121,
+            109
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            82.0,
+            45.0
+          ],
+          "bones": [
+            "head"
+          ],
+          "bone_points_local_4x": {
+            "head": [
+              156,
+              256
+            ]
+          },
+          "original_crop_rect": null
+        },
+        "body": {
+          "file": "male/male_body.png",
+          "source_rect": [
+            1080,
+            16,
+            180,
+            244
+          ],
+          "local_pivot": [
+            88,
+            156
+          ],
+          "rest_joint": [
+            120,
+            143
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            98,
+            104
+          ],
+          "bones": [
+            "torso",
+            "pelvis",
+            "head",
+            "shoulder_R",
+            "shoulder_L",
+            "hip_R",
+            "hip_L"
+          ],
+          "bone_points_local_4x": {
+            "torso": [
+              88,
+              156
+            ],
+            "pelvis": [
+              88,
+              172
+            ],
+            "head": [
+              92,
+              20
+            ],
+            "shoulder_R": [
+              32,
+              60
+            ],
+            "shoulder_L": [
+              136,
+              60
+            ],
+            "hip_R": [
+              52,
+              204
+            ],
+            "hip_L": [
+              124,
+              204
+            ]
+          },
+          "original_crop_rect": [
+            89,
+            404,
+            257,
+            338
+          ]
+        },
+        "arm_R": {
+          "file": "male/male_arm_R.png",
+          "source_rect": [
+            556,
+            316,
+            120,
+            184
+          ],
+          "local_pivot": [
+            88,
+            32
+          ],
+          "rest_joint": [
+            106,
+            119
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            84,
+            111
+          ],
+          "bones": [
+            "shoulder_R",
+            "elbow_R",
+            "wrist_R"
+          ],
+          "bone_points_local_4x": {
+            "shoulder_R": [
+              88,
+              32
+            ],
+            "elbow_R": [
+              56,
+              108
+            ],
+            "wrist_R": [
+              28,
+              168
+            ]
+          },
+          "original_crop_rect": [
+            446,
+            418,
+            163,
+            290
+          ]
+        },
+        "arm_L": {
+          "file": "male/male_arm_L.png",
+          "source_rect": [
+            344,
+            16,
+            104,
+            184
+          ],
+          "local_pivot": [
+            28,
+            32
+          ],
+          "rest_joint": [
+            132,
+            119
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            125,
+            111
+          ],
+          "bones": [
+            "shoulder_L",
+            "elbow_L",
+            "wrist_L"
+          ],
+          "bone_points_local_4x": {
+            "shoulder_L": [
+              28,
+              32
+            ],
+            "elbow_L": [
+              48,
+              112
+            ],
+            "wrist_L": [
+              76,
+              168
+            ]
+          },
+          "original_crop_rect": [
+            792,
+            418,
+            168,
+            290
+          ]
+        },
+        "leg_R": {
+          "file": "male/male_leg_R.png",
+          "source_rect": [
+            804,
+            16,
+            136,
+            260
+          ],
+          "local_pivot": [
+            92,
+            36
+          ],
+          "rest_joint": [
+            111,
+            155
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            88,
+            146
+          ],
+          "bones": [
+            "hip_R",
+            "knee_R",
+            "ankle_R"
+          ],
+          "bone_points_local_4x": {
+            "hip_R": [
+              92,
+              36
+            ],
+            "knee_R": [
+              68,
+              140
+            ],
+            "ankle_R": [
+              52,
+              244
+            ]
+          },
+          "original_crop_rect": [
+            550,
+            784,
+            173,
+            319
+          ]
+        },
+        "leg_L": {
+          "file": "male/male_leg_L.png",
+          "source_rect": [
+            552,
+            16,
+            112,
+            260
+          ],
+          "local_pivot": [
+            44,
+            36
+          ],
+          "rest_joint": [
+            129,
+            155
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            118,
+            146
+          ],
+          "bones": [
+            "hip_L",
+            "knee_L",
+            "ankle_L"
+          ],
+          "bone_points_local_4x": {
+            "hip_L": [
+              44,
+              36
+            ],
+            "knee_L": [
+              56,
+              140
+            ],
+            "ankle_L": [
+              56,
+              244
+            ]
+          },
+          "original_crop_rect": [
+            835,
+            785,
+            144,
+            319
+          ]
+        },
+        "hand_R": {
+          "file": "male/male_hand_R.png",
+          "source_rect": [
+            692,
+            316,
+            80,
+            84
+          ],
+          "local_pivot": [
+            36,
+            16
+          ],
+          "rest_joint": [
+            91,
+            153
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            82,
+            149
+          ],
+          "bones": [
+            "wrist_R"
+          ],
+          "bone_points_local_4x": {
+            "wrist_R": [
+              36,
+              16
+            ]
+          },
+          "original_crop_rect": [
+            84,
+            893,
+            119,
+            136
+          ]
+        },
+        "hand_L": {
+          "file": "male/male_hand_L.png",
+          "source_rect": [
+            464,
+            16,
+            72,
+            80
+          ],
+          "local_pivot": [
+            36,
+            16
+          ],
+          "rest_joint": [
+            144,
+            153
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            135,
+            149
+          ],
+          "bones": [
+            "wrist_L"
+          ],
+          "bone_points_local_4x": {
+            "wrist_L": [
+              36,
+              16
+            ]
+          },
+          "original_crop_rect": [
+            325,
+            894,
+            117,
+            132
+          ]
+        },
+        "foot_R": {
+          "file": "male/male_foot_R.png",
+          "source_rect": [
+            956,
+            16,
+            108,
+            104
+          ],
+          "local_pivot": [
+            48,
+            52
+          ],
+          "rest_joint": [
+            101,
+            207
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            89,
+            194
+          ],
+          "bones": [
+            "ankle_R"
+          ],
+          "bone_points_local_4x": {
+            "ankle_R": [
+              48,
+              52
+            ]
+          },
+          "original_crop_rect": [
+            203,
+            1178,
+            180,
+            210
+          ]
+        },
+        "foot_L": {
+          "file": "male/male_foot_L.png",
+          "source_rect": [
+            680,
+            16,
+            108,
+            104
+          ],
+          "local_pivot": [
+            48,
+            52
+          ],
+          "rest_joint": [
+            132,
+            207
+          ],
+          "rest_child": null,
+          "rest_top_left": [
+            120,
+            194
+          ],
+          "bones": [
+            "ankle_L"
+          ],
+          "bone_points_local_4x": {
+            "ankle_L": [
+              48,
+              52
+            ]
+          },
+          "original_crop_rect": [
+            687,
+            1178,
+            188,
+            210
+          ]
+        }
+      },
+      "draw_order": [
+        "hair_back",
+        "arm_L",
+        "hand_L",
+        "leg_L",
+        "foot_L",
+        "leg_R",
+        "foot_R",
+        "body",
+        "head",
+        "hair_front",
+        "arm_R",
+        "hand_R"
+      ],
+      "rest_joints": {
+        "head": [
+          121,
+          109
+        ],
+        "torso": [
+          120,
+          143
+        ],
+        "pelvis": [
+          120,
+          147
+        ],
+        "shoulder_R": [
+          106,
+          119
+        ],
+        "elbow_R": [
+          98,
+          138
+        ],
+        "wrist_R": [
+          91,
+          153
+        ],
+        "shoulder_L": [
+          132,
+          119
+        ],
+        "elbow_L": [
+          137,
+          139
+        ],
+        "wrist_L": [
+          144,
+          153
+        ],
+        "hip_R": [
+          111,
+          155
+        ],
+        "knee_R": [
+          105,
+          181
+        ],
+        "ankle_R": [
+          101,
+          207
+        ],
+        "hip_L": [
+          129,
+          155
+        ],
+        "knee_L": [
+          132,
+          181
+        ],
+        "ankle_L": [
+          132,
+          207
+        ]
+      }
+    }
+  },
+  "skin": "Ren continuous V2 test",
+  "notes": "New continuous body/arms/legs and boots/hands from separate illustrations, calibrated to prior joint positions. Existing head/hair retained from prior skin for identity. Mesh topology and weights not supplied. Bone points provided in texture space; map to existing Bone2D paths. No independent runtime scaling."
+}
