@@ -130,14 +130,14 @@
         "upper_leg_L": {
           "file": "male/male_upper_leg_L.png",
           "source_rect": [
-            340,
-            20,
-            112,
-            175
+            330,
+            6,
+            132,
+            189
           ],
           "local_pivot": [
-            59,
-            42
+            69,
+            56
           ],
           "rest_joint": [
             129,
@@ -148,8 +148,8 @@
             181
           ],
           "rest_top_left": [
-            114.25,
-            144.5
+            111.75,
+            141.0
           ],
           "original_crop_rect": [
             935,
@@ -158,7 +158,15 @@
             164
           ],
           "source_transform_scale": 1.142429,
-          "source_transform_rotation_degrees": 2.458
+          "source_transform_rotation_degrees": 2.458,
+          "hip_collar_revision": {
+            "source_padding_left": 10,
+            "source_padding_top": 14,
+            "source_padding_right": 10,
+            "max_proximal_extension_source_px": 12,
+            "max_lateral_extension_source_px": 8,
+            "original_texture_preserved_below_local_y": 86
+          }
         },
         "lower_leg_L": {
           "file": "male/male_lower_leg_L.png",
@@ -289,14 +297,14 @@
         "upper_leg_R": {
           "file": "male/male_upper_leg_R.png",
           "source_rect": [
-            1053,
-            20,
-            121,
-            180
+            1043,
+            6,
+            141,
+            194
           ],
           "local_pivot": [
-            65,
-            42
+            75,
+            56
           ],
           "rest_joint": [
             111,
@@ -307,8 +315,8 @@
             181
           ],
           "rest_top_left": [
-            94.75,
-            144.5
+            92.25,
+            141.0
           ],
           "original_crop_rect": [
             738,
@@ -317,7 +325,15 @@
             164
           ],
           "source_transform_scale": 1.162605,
-          "source_transform_rotation_degrees": 3.321
+          "source_transform_rotation_degrees": 3.321,
+          "hip_collar_revision": {
+            "source_padding_left": 10,
+            "source_padding_top": 14,
+            "source_padding_right": 10,
+            "max_proximal_extension_source_px": 12,
+            "max_lateral_extension_source_px": 8,
+            "original_texture_preserved_below_local_y": 86
+          }
         },
         "lower_leg_R": {
           "file": "male/male_lower_leg_R.png",
@@ -690,14 +706,14 @@
         "upper_leg_L": {
           "file": "female/female_upper_leg_L.png",
           "source_rect": [
-            287,
-            20,
-            73,
-            149
+            277,
+            6,
+            93,
+            163
           ],
           "local_pivot": [
-            35,
-            23
+            45,
+            37
           ],
           "rest_joint": [
             129,
@@ -708,8 +724,8 @@
             181
           ],
           "rest_top_left": [
-            120.25,
-            149.25
+            117.75,
+            145.75
           ],
           "original_crop_rect": [
             927,
@@ -718,7 +734,15 @@
             224
           ],
           "source_transform_scale": 0.69148,
-          "source_transform_rotation_degrees": -9.697
+          "source_transform_rotation_degrees": -9.697,
+          "hip_collar_revision": {
+            "source_padding_left": 10,
+            "source_padding_top": 14,
+            "source_padding_right": 10,
+            "max_proximal_extension_source_px": 12,
+            "max_lateral_extension_source_px": 8,
+            "original_texture_preserved_below_local_y": 67
+          }
         },
         "lower_leg_L": {
           "file": "female/female_lower_leg_L.png",
@@ -849,14 +873,14 @@
         "upper_leg_R": {
           "file": "female/female_upper_leg_R.png",
           "source_rect": [
-            891,
-            20,
-            80,
-            152
+            881,
+            6,
+            100,
+            166
           ],
           "local_pivot": [
-            49,
-            24
+            59,
+            38
           ],
           "rest_joint": [
             111,
@@ -867,8 +891,8 @@
             181
           ],
           "rest_top_left": [
-            98.75,
-            149.0
+            96.25,
+            145.5
           ],
           "original_crop_rect": [
             421,
@@ -877,7 +901,15 @@
             226
           ],
           "source_transform_scale": 0.70292,
-          "source_transform_rotation_degrees": 4.425
+          "source_transform_rotation_degrees": 4.425,
+          "hip_collar_revision": {
+            "source_padding_left": 10,
+            "source_padding_top": 14,
+            "source_padding_right": 10,
+            "max_proximal_extension_source_px": 12,
+            "max_lateral_extension_source_px": 8,
+            "original_texture_preserved_below_local_y": 68
+          }
         },
         "lower_leg_R": {
           "file": "female/female_lower_leg_R.png",
