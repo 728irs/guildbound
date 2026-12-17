@@ -136,7 +136,18 @@ func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
 	skeleton.name = "Skeleton2D"
 	add_child(skeleton)
 
-	for part_name in BUILD_ORDER:
+	# A skin's manifest may define parts beyond the base 15-node topology
+	# (e.g. hair), each carrying its own "parent" field naming which
+	# already-known part it attaches to. Append them after BUILD_ORDER in
+	# manifest-dictionary order -- their declared parent must already be
+	# in BUILD_ORDER (true for head-attached hair), since this list is
+	# built top-to-bottom with no dependency sorting.
+	var build_order: Array = BUILD_ORDER.duplicate()
+	for part_name in parts:
+		if not (part_name in build_order):
+			build_order.append(part_name)
+
+	for part_name in build_order:
 		var p: Dictionary = parts[part_name]
 		var rest_joint: Array = p["rest_joint"]
 		var bone := Bone2D.new()
@@ -145,7 +156,7 @@ func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
 			skeleton.add_child(bone)
 			bone.position = Vector2(rest_joint[0], rest_joint[1])
 		else:
-			var parent_name: String = PARENT[part_name]
+			var parent_name: String = p.get("parent", PARENT.get(part_name, ROOT_PART))
 			var parent_rest_joint: Array = parts[parent_name]["rest_joint"]
 			_bones[parent_name].add_child(bone)
 			bone.position = Vector2(
@@ -155,7 +166,7 @@ func build(gender: String, manifest_path: String = MANIFEST_PATH) -> void:
 		bone.rest = bone.transform
 		_bones[part_name] = bone
 
-	for part_name in BUILD_ORDER:
+	for part_name in build_order:
 		_build_part_mesh(part_name, parts[part_name], scale_factor, draw_order)
 
 	for hand_name in ["hand_L", "hand_R"]:
@@ -176,7 +187,7 @@ func _build_part_mesh(part_name: String, p: Dictionary, scale_factor: float, dra
 
 	var has_parent: bool = part_name != ROOT_PART
 	var should_blend: bool = has_parent and not (part_name in rigid_parts)
-	var parent_name: String = PARENT.get(part_name, "")
+	var parent_name: String = p.get("parent", PARENT.get(part_name, ""))
 	var rest_joint: Array = p["rest_joint"]
 	# Which canvas axis the limb runs along at this joint -- whichever of
 	# the part's own width/height is larger (a limb capsule is elongated

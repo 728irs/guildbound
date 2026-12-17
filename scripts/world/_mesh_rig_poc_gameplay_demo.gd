@@ -20,6 +20,13 @@ const RigScript := preload("res://scripts/world/_mesh_rig_poc.gd")
 const MANIFEST := "res://assets/_mesh_rig_poc/gameplay/rig_manifest_gameplay.json"
 const RIGID_PARTS := ["head", "hand_L", "hand_R", "foot_L", "foot_R"]
 
+## Per-scene overrides so a different skin (different manifest/art, same
+## skeleton and animations) can be tested by instancing this same script
+## with different export values, instead of duplicating the whole demo.
+## Defaults reproduce the original mannequin-only behavior exactly.
+@export var skin_manifest_path: String = MANIFEST
+@export var skin_extra_rigid_parts: PackedStringArray = []
+
 const ANIM_NAMES := [
 	"idle", "walk", "run", "jump", "slide",
 	"punch_alt", "slash_one_handed", "slash_two_handed",
@@ -70,9 +77,9 @@ func _spawn_rig(gender: String, root_position: Vector2) -> Node2D:
 	var rig := Node2D.new()
 	rig.name = "rig"
 	rig.set_script(RigScript)
-	rig.rigid_parts = RIGID_PARTS
+	rig.rigid_parts = RIGID_PARTS + Array(skin_extra_rigid_parts)
 	root.add_child(rig)
-	rig.build(gender, MANIFEST)
+	rig.build(gender, skin_manifest_path)
 
 	_add_attachment_marker(rig, "hand_R", Color(0.9, 0.2, 0.2))
 	_add_attachment_marker(rig, "hand_L", Color(0.2, 0.4, 0.9))
