@@ -105,6 +105,14 @@ const ARM_BACK_THRESHOLD := -35.0
 const ARM_FRONT_THRESHOLD := 35.0
 const LEG_FRONT_THRESHOLD := 20.0
 const LEG_BACK_THRESHOLD := -20.0
+## Minimum (forward_L - forward_R) separation required before the legs are
+## treated as scissored past each other (walk/run gait, where the legs
+## move opposite directions). Without this, a pose where both legs swing
+## the SAME way by a large amount -- e.g. both tucking up together in a
+## jump -- would still cross LEG_FRONT_THRESHOLD/LEG_BACK_THRESHOLD on
+## their own and make the far leg pop in front of the near leg for no
+## reason, even though nothing is actually crossing.
+const LEG_SCISSOR_MARGIN := 25.0
 
 
 static func _load_manifest(manifest_path: String) -> Dictionary:
@@ -320,15 +328,17 @@ func update_dynamic_z_order() -> void:
 			target_z = above_head_z
 		_set_chain_z(chain_name, target_z)
 
-	for chain_name in ["leg_L", "leg_R"]:
-		var root_part: String = CHAIN_ROOT[chain_name]
-		var forward: float = _bones[root_part].rotation_degrees * FORWARD_SIGN[root_part]
-		var target_z: float = _base_z[root_part]
-		if chain_name == "leg_L" and forward > LEG_FRONT_THRESHOLD:
-			target_z = front_of_near_leg_z
-		elif chain_name == "leg_R" and forward < LEG_BACK_THRESHOLD:
-			target_z = behind_torso_z
-		_set_chain_z(chain_name, target_z)
+	var forward_leg_L: float = _bones["upper_leg_L"].rotation_degrees * FORWARD_SIGN["upper_leg_L"]
+	var forward_leg_R: float = _bones["upper_leg_R"].rotation_degrees * FORWARD_SIGN["upper_leg_R"]
+	var scissored: bool = forward_leg_L - forward_leg_R > LEG_SCISSOR_MARGIN
+	var leg_L_z: float = _base_z["upper_leg_L"]
+	var leg_R_z: float = _base_z["upper_leg_R"]
+	if scissored and forward_leg_L > LEG_FRONT_THRESHOLD:
+		leg_L_z = front_of_near_leg_z
+	if scissored and forward_leg_R < LEG_BACK_THRESHOLD:
+		leg_R_z = behind_torso_z
+	_set_chain_z("leg_L", leg_L_z)
+	_set_chain_z("leg_R", leg_R_z)
 
 
 func _set_chain_z(chain_name: String, z: float) -> void:
