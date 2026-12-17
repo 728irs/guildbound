@@ -191,14 +191,21 @@ func _build_jump(rig_root: Node2D, rig: Node2D) -> Animation:
 	var anim := Animation.new()
 	anim.length = 1.0
 	anim.loop_mode = Animation.LOOP_LINEAR
-	# Crouch anticipation -> explosive launch -> airborne tuck -> descend -> land/absorb -> recover.
-	_track(anim, rig_root, rig, "upper_leg_R", [[0.0, 0.0], [0.1, 18.0], [0.3, -10.0], [0.5, -30.0], [0.7, -10.0], [0.9, 18.0], [1.0, 0.0]])
-	_track(anim, rig_root, rig, "upper_leg_L", [[0.0, 0.0], [0.1, 18.0], [0.3, -10.0], [0.5, -30.0], [0.7, -10.0], [0.9, 18.0], [1.0, 0.0]])
-	_track(anim, rig_root, rig, "lower_leg_R", [[0.0, 0.0], [0.1, 55.0], [0.3, 0.0], [0.5, 60.0], [0.7, 20.0], [0.9, 55.0], [1.0, 0.0]])
-	_track(anim, rig_root, rig, "lower_leg_L", [[0.0, 0.0], [0.1, 55.0], [0.3, 0.0], [0.5, 60.0], [0.7, 20.0], [0.9, 55.0], [1.0, 0.0]])
-	_track(anim, rig_root, rig, "upper_arm_R", [[0.0, 10.0], [0.1, 25.0], [0.3, -55.0], [0.5, -40.0], [0.7, -20.0], [0.9, 15.0], [1.0, 10.0]])
-	_track(anim, rig_root, rig, "upper_arm_L", [[0.0, -10.0], [0.1, -25.0], [0.3, 55.0], [0.5, 40.0], [0.7, 20.0], [0.9, -15.0], [1.0, -10.0]])
-	_track(anim, rig_root, rig, "torso", [[0.0, 0.0], [0.1, 6.0], [0.3, -6.0], [0.5, -2.0], [0.7, 4.0], [0.9, 8.0], [1.0, 0.0]])
+	# Quick anticipation crouch -> explosive launch (fast, 0.0-0.18) -> long
+	# airborne hang held near the apex (slow, 0.18-0.82 -- "slow in/slow
+	# out" so the flight phase actually reads as floaty instead of rushing
+	# through it like the rest of the cycle) -> quick absorbing landing and
+	# recover (fast, 0.82-1.0). Previous version spaced all 6 keyframes
+	# evenly across the full second, so the crouch/launch/land all took as
+	# long as the hang -- the snappiest parts of a jump felt sluggish and
+	# the airborne part didn't read as a hang at all.
+	_track(anim, rig_root, rig, "upper_leg_R", [[0.0, 0.0], [0.08, 18.0], [0.18, -10.0], [0.35, -30.0], [0.65, -30.0], [0.82, -10.0], [0.92, 18.0], [1.0, 0.0]])
+	_track(anim, rig_root, rig, "upper_leg_L", [[0.0, 0.0], [0.08, 18.0], [0.18, -10.0], [0.35, -30.0], [0.65, -30.0], [0.82, -10.0], [0.92, 18.0], [1.0, 0.0]])
+	_track(anim, rig_root, rig, "lower_leg_R", [[0.0, 0.0], [0.08, 55.0], [0.18, 0.0], [0.35, 60.0], [0.65, 40.0], [0.82, 20.0], [0.92, 55.0], [1.0, 0.0]])
+	_track(anim, rig_root, rig, "lower_leg_L", [[0.0, 0.0], [0.08, 55.0], [0.18, 0.0], [0.35, 60.0], [0.65, 40.0], [0.82, 20.0], [0.92, 55.0], [1.0, 0.0]])
+	_track(anim, rig_root, rig, "upper_arm_R", [[0.0, 10.0], [0.08, 25.0], [0.18, -55.0], [0.35, -45.0], [0.65, -35.0], [0.82, -20.0], [0.92, 15.0], [1.0, 10.0]])
+	_track(anim, rig_root, rig, "upper_arm_L", [[0.0, -10.0], [0.08, -25.0], [0.18, 55.0], [0.35, 45.0], [0.65, 35.0], [0.82, 20.0], [0.92, -15.0], [1.0, -10.0]])
+	_track(anim, rig_root, rig, "torso", [[0.0, 0.0], [0.08, 6.0], [0.18, -6.0], [0.35, -3.0], [0.65, -1.0], [0.82, 4.0], [0.92, 8.0], [1.0, 0.0]])
 	return anim
 
 
@@ -206,19 +213,30 @@ func _build_slide(rig_root: Node2D, rig: Node2D) -> Animation:
 	var anim := Animation.new()
 	anim.length = 1.2
 	anim.loop_mode = Animation.LOOP_LINEAR
-	# Drop into a low slide (front leg R extended forward, back leg L
-	# tucked under), hold, then recover back to standing.
-	_track(anim, rig_root, rig, "upper_leg_R", [[0.0, 0.0], [0.2, -55.0], [0.7, -55.0], [1.0, -10.0], [1.2, 0.0]])
-	_track(anim, rig_root, rig, "lower_leg_R", [[0.0, 0.0], [0.2, 10.0], [0.7, 10.0], [1.0, 5.0], [1.2, 0.0]])
-	_track(anim, rig_root, rig, "upper_leg_L", [[0.0, 0.0], [0.2, 40.0], [0.7, 40.0], [1.0, 15.0], [1.2, 0.0]])
-	_track(anim, rig_root, rig, "lower_leg_L", [[0.0, 0.0], [0.2, 75.0], [0.7, 75.0], [1.0, 30.0], [1.2, 0.0]])
-	_track(anim, rig_root, rig, "upper_arm_R", [[0.0, 0.0], [0.2, 35.0], [0.7, 35.0], [1.0, 10.0], [1.2, 0.0]])
-	_track(anim, rig_root, rig, "upper_arm_L", [[0.0, 0.0], [0.2, 45.0], [0.7, 45.0], [1.0, 15.0], [1.2, 0.0]])
-	_track(anim, rig_root, rig, "torso", [[0.0, 0.0], [0.2, 18.0], [0.7, 18.0], [1.0, 6.0], [1.2, 0.0]])
+	# Drop into a low slide (front leg R extended far forward and nearly
+	# straight, back leg L tucked sharply under), hold, then recover back
+	# to standing. Previous version's torso only reclined to 18 degrees
+	# and dropped the pelvis 26 units -- nowhere near enough to read as
+	# "body near-horizontal, sliding along the ground"; it read as a
+	# mid-air kick instead. A first attempt at fixing this pushed torso
+	# recline all the way to 68 degrees, but since torso rotates about the
+	# pelvis-torso joint, that much swung the head down past horizontal on
+	# the SAME side as the tucked-up legs -- it read as a folded backbend/
+	# cannonball tuck, not a body laid back over extended legs. 42 degrees
+	# plus the much larger pelvis drop keeps the torso recognizably a
+	# torso (shoulders still clearly above the hips) while still reading
+	# as laid back low to the ground.
+	_track(anim, rig_root, rig, "upper_leg_R", [[0.0, 0.0], [0.2, -70.0], [0.7, -70.0], [1.0, -12.0], [1.2, 0.0]])
+	_track(anim, rig_root, rig, "lower_leg_R", [[0.0, 0.0], [0.2, 8.0], [0.7, 8.0], [1.0, 4.0], [1.2, 0.0]])
+	_track(anim, rig_root, rig, "upper_leg_L", [[0.0, 0.0], [0.2, 52.0], [0.7, 52.0], [1.0, 16.0], [1.2, 0.0]])
+	_track(anim, rig_root, rig, "lower_leg_L", [[0.0, 0.0], [0.2, 90.0], [0.7, 90.0], [1.0, 32.0], [1.2, 0.0]])
+	_track(anim, rig_root, rig, "upper_arm_R", [[0.0, 0.0], [0.2, 25.0], [0.7, 25.0], [1.0, 8.0], [1.2, 0.0]])
+	_track(anim, rig_root, rig, "upper_arm_L", [[0.0, 0.0], [0.2, 32.0], [0.7, 32.0], [1.0, 12.0], [1.2, 0.0]])
+	_track(anim, rig_root, rig, "torso", [[0.0, 0.0], [0.2, 42.0], [0.7, 42.0], [1.0, 14.0], [1.2, 0.0]])
 	# Drop the whole rig toward the ground so the pose reads as a low
 	# sliding stance instead of a mid-air kick (rotation alone can't
 	# convey "closer to the ground").
-	_track_pelvis_drop(anim, rig_root, rig, [[0.0, 0.0], [0.2, 26.0], [0.7, 26.0], [1.0, 9.0], [1.2, 0.0]])
+	_track_pelvis_drop(anim, rig_root, rig, [[0.0, 0.0], [0.2, 46.0], [0.7, 46.0], [1.0, 15.0], [1.2, 0.0]])
 	return anim
 
 
