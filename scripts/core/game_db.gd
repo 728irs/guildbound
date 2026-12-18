@@ -58,11 +58,12 @@ const IMPACT_HITSTUN: Dictionary = {"light": 0.10, "medium": 0.20, "heavy": 0.35
 ## DESIGN.md's "Weapon-category -> attack animation grouping" -- the
 ## CharacterVisual.STATES id (minus the "attack_" prefix) a weapon
 ## category's basic attack plays, recorded here once that category's
-## animation group is actually produced and approved. Only Fist Weapons
-## has one so far ("fist" -> CharacterVisual.trigger_fist_attack()'s
-## alternating right punch/left hook); every other category is still
-## unassigned.
-const ATTACK_GROUPS: Array[String] = ["fist"]
+## animation group is actually produced and approved. "fist" ->
+## CharacterVisual.trigger_fist_attack()'s alternating right punch/left
+## hook (Fist Weapons/Claws); "slash1h" -> trigger_slash1h_attack()'s
+## single one-handed swing (Dagger/One-Handed Sword/One-Handed Axe/Mace).
+## Every other category is still unassigned.
+const ATTACK_GROUPS: Array[String] = ["fist", "slash1h"]
 ## DESIGN.md explicitly calls its own 14/32/65 reference numbers
 ## "illustrative relative distances", not fixed world-unit requirements --
 ## these px/sec knockback-impulse speeds (that scale, x10) are a
@@ -736,6 +737,8 @@ static func _validate_weapon_categories(errors: Array[String]) -> void:
 			errors.append("weapon category %s: unknown impact tier %s" % [id, w["impact"]])
 		if w.has("attack_group") and not ATTACK_GROUPS.has(w["attack_group"]):
 			errors.append("weapon category %s: unknown attack_group %s" % [id, w["attack_group"]])
+		if w.has("projectile") and typeof(w["projectile"]) != TYPE_BOOL:
+			errors.append("weapon category %s: projectile must be a bool" % id)
 
 
 static func _validate_item(errors: Array[String], id: String, item: Dictionary) -> void:

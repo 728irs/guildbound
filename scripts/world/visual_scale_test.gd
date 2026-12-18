@@ -148,13 +148,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				## force-plays the left hook specifically regardless of
 				## the alternation (manual override for comparing/testing
 				## it against the right punch without mashing X); Z plays
-				## the one-handed sword/dagger-style swing
-				## ("attack_slash1h").
+				## One-Handed Sword's real basic attack the same way,
+				## resolving to the shared one-handed swing
+				## ("attack_slash1h", also Dagger/One-Handed Axe/Mace's
+				## attack_group).
 				var cv: CharacterVisual = _characters[_controlled_index].get_node("CharacterVisual")
 				match event.keycode:
 					KEY_X: _attack_state = cv.trigger_basic_attack(GameDB.weapon_category_def("fist_weapons").get("attack_group", ""))
 					KEY_C: _attack_state = "attack_left"
-					_: _attack_state = "attack_slash1h"
+					_: _attack_state = cv.trigger_basic_attack(GameDB.weapon_category_def("one_handed_sword").get("attack_group", ""))
 				var frames := cv.frame_count(_attack_state)
 				_attack_timer = (float(frames) / cv.fps) if frames > 0 else 0.0
 		_refresh_hud()

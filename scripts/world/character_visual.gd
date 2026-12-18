@@ -24,14 +24,13 @@ extends Node2D
 const FRAME_SIZE := Vector2(240, 240)
 const FRAME_FOOT_MARGIN := 20.0
 ## "attack" and "attack_left" are both Fist Weapons punches (right/left
-## hook); trigger_fist_attack() below alternates between them -- other
+## hook); trigger_fist_attack() below alternates between them.
+## "attack_slash1h" is Dagger/One-Handed Sword/One-Handed Axe/Mace's
+## shared single swing, played by trigger_slash1h_attack(). Other
 ## weapon-category attack animation groups (DESIGN.md's Skins & Visual
 ## Identity weapon grips addendum) get their own "attack_<group>" entries
-## here as they're produced and approved; "attack_slash1h" (one-handed
-## sword/dagger-style swing) is the first non-fist one. Which group plays
-## for a given equipped weapon isn't wired up yet (see DESIGN.md's open
-## questions); non-fist states are still only reachable by calling
-## set_state() directly, e.g. from the calibration scene.
+## here as they're produced and approved -- see trigger_basic_attack()
+## for which attack_group values currently resolve to one.
 const STATES: Array[String] = ["idle", "run", "jump", "attack", "attack_left", "attack_slash1h", "hurt", "death", "knockback"]
 
 var gender: String = "male"            # "male" / "female" -- GameDB.SKIN_GENDERS
@@ -87,19 +86,29 @@ func trigger_fist_attack() -> String:
 	return state
 
 
+## Dagger/One-Handed Sword/One-Handed Axe/Mace's shared basic attack --
+## one swing ("attack_slash1h"), no alternating left/right variant like
+## Fist Weapons since only a single grip-calibrated animation exists.
+func trigger_slash1h_attack() -> String:
+	set_state("attack_slash1h")
+	return "attack_slash1h"
+
+
 ## The real entry point a caller holding an equipped weapon's category
 ## should use -- DESIGN.md's "Weapon-category -> attack animation
 ## grouping": `attack_group` is GameDB.weapon_category_def()'s optional
 ## field (e.g. Combatant.weapon_category("main_hand").get("attack_group",
-## "")), not a CharacterVisual state name. Only "fist" has an approved
-## animation group so far, so every other value (including "" for an
-## empty/non-weapon slot) is a no-op that leaves the current state alone
-## and returns "" -- there's nothing else to play yet. Extend this match
-## as each further group lands and is approved the same way.
+## "")), not a CharacterVisual state name. "fist" and "slash1h" are the
+## only approved animation groups so far, so every other value (including
+## "" for an empty/non-weapon slot) is a no-op that leaves the current
+## state alone and returns "" -- there's nothing else to play yet. Extend
+## this match as each further group lands and is approved the same way.
 func trigger_basic_attack(attack_group: String) -> String:
 	match attack_group:
 		"fist":
 			return trigger_fist_attack()
+		"slash1h":
+			return trigger_slash1h_attack()
 		_:
 			return ""
 

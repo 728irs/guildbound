@@ -1917,6 +1917,37 @@ guess.
 
 ## Resolved
 
+* **One-handed slash animation group approved and wired; Wand given a
+  projectile basic attack (2026-12-18), ahead of the still-unreceived
+  weapon-category reorganization doc flagged 2026-12-15 below -- explicit
+  user direction to wire these five now rather than keep holding off.**
+  `attack_slash1h` (drawn and grip-calibrated for both skins already) is
+  now a second approved `attack_group`, `"slash1h"`: `data/weapons.json`'s
+  `dagger`, `one_handed_sword`, `one_handed_axe`, and `mace` entries all
+  carry `"attack_group": "slash1h"`, and `CharacterVisual.
+  trigger_basic_attack("slash1h")` resolves to the new
+  `trigger_slash1h_attack()` (a single swing, no left/right alternation
+  like Fist Weapons since only one grip-calibrated animation exists).
+  Wand took a different path instead of a new animation group -- no cast-
+  pose art exists for it yet, and "releases a projectile" is a gameplay
+  mechanic, not just a sprite swap: its weapon-category entry instead
+  carries a new boolean field, `"projectile": true`. `CombatBody2D.
+  _perform_attack()` checks the attacker's main-hand weapon category for
+  it and, when set, spawns a `Projectile2D` (new world script) instead of
+  the usual instant hitbox -- a small placeholder-drawn Area2D that
+  actually travels in `facing` at a fixed speed and resolves the hit (or
+  heal) the moment it touches a valid target, through the same
+  `CombatMath`/`CombatBody2D.receive_hit()` entry points the instant
+  hitbox uses, then frees itself (single target, no pierce/AoE); it also
+  frees itself after travelling the skill's own range so it can never
+  outlive the attack. This generalizes to any future weapon category that
+  wants the same traveling-bolt treatment, not just Wand. Still not wired
+  to real combat for the *character sprite* side -- `CharacterVisual`
+  itself remains unreachable from `Combatant`/`CombatBody2D` in actual
+  gameplay (only the calibration scene calls `trigger_basic_attack()`),
+  though `_perform_attack()`'s own hit-resolution (the mechanical half)
+  has used weapon-category basic attacks for a long time already. 17
+  categories remain with no animation group and no special mechanic.
 * **Fist Weapons' basic attack alternates right punch and left hook; its
   weapon category now carries the first approved
   `attack_group` (2026-12-14).** The left hook delivery landed as
@@ -2496,14 +2527,25 @@ because it isn't repeated in this section.
   2026-12-15 as sharing it rather than getting its own animation), and
   `CharacterVisual.trigger_basic_attack(attack_group)` is the lookup
   function the plan above called for, resolving `"fist"` to
-  `trigger_fist_attack()`'s alternating right punch/left hook. Still
-  open: the remaining 22 categories' animation/grouping decisions, and
-  the actual equipped-weapon -> `trigger_basic_attack()` call site, since
-  `Combatant`/`CombatBody2D` aren't wired to `CharacterVisual` in real
-  gameplay yet. **2026-12-15: a broader weapon-category reorganization/
-  condensation doc is incoming** (not yet received) -- the 24-category
-  list above may not survive it unchanged, so hold off assigning any
-  further animation groups to today's category ids until that doc lands.
+  `trigger_fist_attack()`'s alternating right punch/left hook.
+  **One-handed slash resolved (2026-12-18)**: see Resolved above --
+  `dagger`/`one_handed_sword`/`one_handed_axe`/`mace` now share
+  `"attack_group": "slash1h"`, and Wand instead got a `"projectile": true`
+  flag plus a real `Projectile2D` mechanic rather than an animation
+  group, since no cast-pose art exists for it. Still open: the remaining
+  17 categories' animation/grouping decisions (and whether any of them
+  also want the projectile treatment instead), and the actual equipped-
+  weapon -> `trigger_basic_attack()` call site, since `Combatant`/
+  `CombatBody2D` still aren't wired to `CharacterVisual` in real gameplay
+  (`_perform_attack()`'s own *mechanical* hit resolution, including the
+  new projectile path, is separate from this and already weapon-category-
+  driven). **2026-12-15: a broader weapon-category reorganization/
+  condensation doc is incoming** (still not received as of 2026-12-18) --
+  the 24-category list above may not survive it unchanged; the five
+  categories resolved today were an explicit exception made on direct
+  user request, not a reversal of this caution -- continue holding off
+  assigning further animation groups to today's remaining category ids
+  until that doc lands.
 * Reboot-specific screen resolution and exact sprite dimensions/anchor
   points/animation frame counts. (Hide-helmet/hide-cape is moot now --
   equipment never renders at all, see Skins & Visual Identity.)

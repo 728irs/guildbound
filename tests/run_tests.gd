@@ -1544,6 +1544,41 @@ func test_character_visual_trigger_basic_attack_resolves_claws_to_the_same_fist_
 	check(String(GameDB.weapon_category_def("claws").get("attack_group", "")) == "fist", "claws carries the same \"fist\" attack_group as fist_weapons")
 
 
+## DESIGN.md's "one-handed slash" resolution (2026-12-18): a single swing,
+## no left/right alternation like Fist Weapons -- repeated calls all play
+## the same state.
+func test_character_visual_trigger_slash1h_attack_always_plays_the_same_swing() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("male", "kael_default")
+	check(cv.trigger_slash1h_attack() == "attack_slash1h", "starts the one-handed swing")
+	check(cv.trigger_slash1h_attack() == "attack_slash1h", "and stays on it every call, unlike Fist Weapons' alternation")
+	cv.free()
+
+
+## Dagger/One-Handed Sword/One-Handed Axe/Mace all share the "slash1h"
+## attack_group (2026-12-18) -- same real call path as the fist_weapons
+## test above, through trigger_basic_attack() rather than calling
+## trigger_slash1h_attack() directly.
+func test_character_visual_trigger_basic_attack_resolves_slash1h_weapon_categories() -> void:
+	var cv := CharacterVisual.new()
+	cv.configure("male", "kael_default")
+	for category_id in ["dagger", "one_handed_sword", "one_handed_axe", "mace"]:
+		var attack_group := String(GameDB.weapon_category_def(category_id).get("attack_group", ""))
+		check(attack_group == "slash1h", "%s's weapon category carries the approved \"slash1h\" attack_group" % category_id)
+		check(cv.trigger_basic_attack(attack_group) == "attack_slash1h", "resolving %s's attack_group plays the one-handed swing" % category_id)
+	cv.free()
+
+
+## Wand releases a projectile instead of getting its own animation group
+## (2026-12-18, no cast-pose art exists) -- CombatBody2D._perform_attack()
+## reads this flag to decide whether to spawn a Projectile2D instead of
+## the usual instant hitbox; see GameDB._validate_weapon_categories for
+## the type check and test_data_is_consistent for overall data validity.
+func test_wand_weapon_category_carries_the_projectile_flag() -> void:
+	check(bool(GameDB.weapon_category_def("wand").get("projectile", false)), "wand's weapon category carries \"projectile\": true")
+	check(not bool(GameDB.weapon_category_def("one_handed_sword").get("projectile", false)), "a melee category has no projectile flag")
+
+
 ## No other weapon category has an approved animation group yet, so
 ## trigger_basic_attack() must not silently play something wrong for
 ## them -- it's a no-op that leaves whatever's currently showing alone.
@@ -1552,7 +1587,7 @@ func test_character_visual_trigger_basic_attack_is_a_noop_for_unassigned_groups(
 	cv.configure("male", "kael_default")
 	var before := cv.current_frame_name()
 	check(cv.trigger_basic_attack("") == "", "empty attack_group (empty/non-weapon slot) returns no state")
-	check(cv.trigger_basic_attack("slash1h") == "", "an unapproved attack_group also returns no state")
+	check(cv.trigger_basic_attack("rapier") == "", "an unapproved attack_group also returns no state")
 	check(cv.current_frame_name() == before, "and the character's current animation is left untouched")
 	cv.free()
 

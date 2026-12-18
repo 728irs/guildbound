@@ -106,6 +106,13 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 	if kind == "buff":
 		return
 
+	## DESIGN.md's Skins & Visual Identity weapon grips addendum: a weapon
+	## category can opt into "projectile" (so far just Wand) instead of
+	## the usual instant hitbox below -- see Projectile2D.
+	if combatant.weapon_category("main_hand").get("projectile", false):
+		_fire_projectile(skill)
+		return
+
 	_fit_hitbox_to_skill(hitbox, skill)
 	hitbox.monitoring = true
 	await get_tree().create_timer(0.08).timeout
@@ -123,10 +130,29 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 				CombatMath.resolve_heal(combatant, skill, target.combatant)
 				target.queue_redraw()
 				var effective_heal := target.combatant.current_hp - before_hp
-				_credit_heal_threat(effective_heal)
+				credit_heal_threat(effective_heal)
 		elif target.team != team:
 			target.receive_hit(combatant, skill, self)
 	hitbox.monitoring = false
+
+
+## The "projectile" alternative to the instant hitbox above: spawns a
+## Projectile2D that actually travels in `facing` from this body's edge
+## and resolves the hit (or heal) the moment it touches a valid target,
+## instead of resolving instantly against whatever's already standing in
+## the hitbox 0.08s from now. Added as a sibling (get_parent(), same
+## spirit as Enemy2D._drop_loot()'s ItemPickup2D) rather than a child of
+## this body, so it keeps traveling independently of this body's own
+## later movement.
+func _fire_projectile(skill: Dictionary) -> void:
+	var projectile := Projectile2D.new()
+	projectile.skill = skill
+	projectile.attacker = combatant
+	projectile.attacker_body = self
+	projectile.team = team
+	projectile.facing = facing
+	projectile.global_position = global_position + Vector2(body_size.x / 2.0 * facing, 0.0)
+	get_parent().add_child(projectile)
 
 
 ## DESIGN.md's "effective healing generates 50% threat, overheal zero" --
@@ -134,7 +160,11 @@ func _perform_attack(skill: Dictionary, hitbox: Area2D) -> void:
 ## Threat only exists on Enemy2D (world layer, not Combatant), so this
 ## credits every living enemy the party is currently fighting; there's no
 ## broader aggro-group concept yet than "every enemy in the 'enemy' group".
-func _credit_heal_threat(effective_heal: int) -> void:
+## Public (not `_`-prefixed) because Projectile2D's own delayed heal-kind
+## resolution needs to call it back on whichever body fired it, same as
+## Enemy2D's own add_heal_threat()/add_threat() are public for the
+## opposite direction.
+func credit_heal_threat(effective_heal: int) -> void:
 	if effective_heal <= 0:
 		return
 	for node in get_tree().get_nodes_in_group("enemy"):
