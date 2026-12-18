@@ -1834,6 +1834,27 @@ alike.** `scripts/experimental/skeletal_character_poc.gd`,
 along with their tests; `CharacterVisual` (see Art integration above)
 remains the one and only character-rendering approach going forward.
 
+**2026-12-18 Second mesh-rig POC round (isolated `claude/mesh-rig-poc`
+branch, never merged) also evaluated and rejected -- frame-by-frame
+reconfirmed as production approach.** A separate, more thorough attempt
+than the one above: a full Bone2D skeleton driving weighted `Polygon2D`
+meshes per body part, built on a real (not placeholder) mannequin art
+kit, covering both a profile view and the actual gameplay three-quarter
+view with all 8 real gameplay animations (idle/walk/run/jump/slide/
+punch/one- and two-handed slash). Two real art skins were tested against
+it (a segmented per-joint kit and, after diagnosing a double-outline
+seam problem at every joint as inherent to segmented per-part art, a
+second continuous-mesh kit skinning a single piece of art across two
+bones at once), the latter reaching genuinely seamless deformation with
+no tearing or pinching even at extreme poses. Despite that quality bar
+being met on this test branch, the decision after this round of testing
+is the same as 2026-12-11: **frame-by-frame remains the production
+approach**, judged the most effective for the game. The
+`claude/mesh-rig-poc` branch is left as-is (isolated, unmerged,
+untouched production code) rather than deleted, in case it's useful
+reference later; nothing on it affects `CharacterVisual` or any other
+production system.
+
 ## Suggested Godot Implementation (handoff notes, not new design)
 
 These are the incoming spec's own suggestions for how this should
